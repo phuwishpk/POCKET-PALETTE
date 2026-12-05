@@ -854,3 +854,1037 @@
     height: calc(var(--dot) * 6);
   }
 }
+
+/* ── pass & play: hand the device to the caller ────────────────────────── */
+.hand__rule {
+  margin-left: auto;
+}
+.hand__who {
+  /* The name is sized from the width of this block, however long it is. */
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+}
+.hand__who .peg {
+  width: 48px;
+  height: 84px;
+}
+.hand__to {
+  font-family: var(--thai);
+  font-weight: 700;
+  font-size: 20px;
+  color: var(--moss);
+}
+.hand__name {
+  max-width: 100%;
+  font-size: min(60px, calc(100cqw / (var(--len) * 0.86)));
+  font-weight: 700;
+  line-height: 1.05;
+  text-shadow: 5px 5px 0 var(--leaf);
+  white-space: nowrap;
+}
+.hand__lead {
+  font-family: var(--thai);
+  font-weight: 600;
+  font-size: 16px;
+  line-height: 1.35;
+}
+.hand__do {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 12px;
+}
+.slots {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.slots--one {
+  grid-template-columns: minmax(0, 1fr);
+}
+/* A covered colour is a block of ink with a question mark. */
+.slot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 84px;
+  border: 4px solid var(--ink);
+  background: var(--ink);
+}
+.slot--picked {
+  box-shadow: 0 0 0 4px var(--leaf);
+}
+.slot__n {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-right: 3px solid var(--ink);
+  border-bottom: 3px solid var(--ink);
+  background: var(--glass);
+  font-size: 14px;
+  font-weight: 700;
+}
+.slot__label {
+  color: var(--glass);
+  font-size: 36px;
+  font-weight: 700;
+}
+.slot__label--open {
+  padding: 2px 8px;
+  background: var(--glint);
+  color: var(--ink);
+  font-size: 16px;
+}
+/* Held down, the button turns dark: the colours are showing. */
+.hold {
+  min-height: 60px;
+  border: 4px solid var(--ink);
+  background: var(--glass);
+  color: var(--ink);
+  font-family: var(--thai);
+  font-weight: 700;
+  font-size: 20px;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.hold--on {
+  background: var(--ink);
+  color: var(--glass);
+}
+.hand__pick {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.seg--big {
+  border-width: 4px;
+}
+.seg--big .seg__btn {
+  height: 52px;
+  font-size: 20px;
+}
+.seg--big .seg__btn + .seg__btn {
+  border-left: 4px solid var(--ink);
+}
+.hand__say {
+  text-align: center;
+}
+@media (min-width: 900px) {
+  .page.hand {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    gap: 16px 56px;
+    max-width: 1000px;
+  }
+  .hand > .chips {
+    grid-column: 1 / -1;
+  }
+  .hand__who,
+  .hand__do {
+    align-self: center;
+  }
+  .hand__who {
+    gap: 10px;
+  }
+  .hand__who .peg {
+    width: 72px;
+    height: 126px;
+  }
+  .hand__name {
+    font-size: min(76px, calc(100cqw / (var(--len) * 0.86)));
+  }
+  .hand__lead {
+    font-size: 18px;
+  }
+  .hand__do .page__end {
+    margin-top: 4px;
+  }
+}
+
+/* ── placing pegs ──────────────────────────────────────────────────────────
+   Four bands: the top bar, whose turn it is, the board, and the bar the peg is placed from.
+   The board takes whatever the other three leave. */
+.play {
+  display: grid;
+  grid-template: 'top' auto 'turn' auto 'board' minmax(0, 1fr) 'bar' auto / minmax(0, 1fr);
+  overflow: hidden;
+}
+.play > .board {
+  grid-area: board;
+  margin: 0 16px;
+}
+.play__top {
+  grid-area: top;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 58px;
+  padding: 4px 16px;
+  border-bottom: 4px solid var(--ink);
+}
+.play__brand {
+  font-size: 16px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.play__chips {
+  flex-wrap: nowrap;
+  min-width: 0;
+  margin-right: auto;
+  overflow: hidden;
+}
+/* A wrapper for the chips that only show where there is room. */
+.play__extra {
+  display: contents;
+}
+.burger {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 3px solid var(--ink);
+  background: var(--glass);
+  cursor: pointer;
+}
+.burger span {
+  width: 22px;
+  height: 4px;
+  background: var(--ink);
+}
+
+.play__turn {
+  grid-area: turn;
+  display: grid;
+  grid-template: 'face who clues clock order' auto / auto auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 6px 12px;
+  min-height: 68px;
+  padding: 6px 16px;
+}
+.play__face {
+  grid-area: face;
+}
+.play__who {
+  grid-area: who;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.play__lead {
+  font-family: var(--thai);
+  font-weight: 700;
+  font-size: 20px;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.play__name {
+  font-family: var(--pixel);
+  font-size: 26px;
+}
+.play__sub {
+  font-family: var(--thai);
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 1.25;
+  color: var(--moss);
+}
+.play__clues {
+  grid-area: clues;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  min-width: 0;
+}
+.clue {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.clue__n {
+  flex: none;
+  padding: 3px 6px;
+  background: var(--moss);
+  color: var(--glass);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.clue__text {
+  min-width: 0;
+  font-family: var(--thai);
+  font-weight: 700;
+  font-size: 16px;
+  line-height: 1.15;
+  color: var(--moss);
+  overflow-wrap: anywhere;
+}
+.clue--now .clue__n {
+  background: var(--ink);
+}
+.clue--now .clue__text {
+  font-size: 24px;
+  color: var(--ink);
+}
+.play__clock {
+  grid-area: clock;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.play__clock .chip {
+  justify-content: center;
+  min-height: 30px;
+  font-size: 16px;
+  font-weight: 700;
+}
+/* The last seconds blink. */
+.play__time--low {
+  animation: pp-blink 0.5s steps(1) infinite;
+}
+.play__ticks .ticks {
+  height: 8px;
+  gap: 2px;
+}
+.play__ticks .ticks__tick {
+  border-width: 1px;
+}
+.order {
+  grid-area: order;
+  display: flex;
+  gap: 4px;
+}
+.order__tile {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 46px;
+  border: 3px dashed var(--moss);
+}
+.order__tile--done {
+  border: 3px solid var(--ink);
+  background: var(--leaf);
+}
+.order__tile--now {
+  border: 4px solid var(--ink);
+}
+
+/* The bar the peg is placed from. Its height depends on the screen alone, never on what it
+   holds, so the board does not change size when the bar's content does. */
+.play__bar {
+  grid-area: bar;
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 84px;
+  padding: 8px 16px;
+  border-top: 4px solid var(--ink);
+}
+.play__swatch {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border: 3px solid var(--ink);
+}
+.play__swatch--none {
+  border: 3px dashed var(--moss);
+}
+.play__cell {
+  flex: none;
+  width: 84px;
+  font-size: 28px;
+  font-weight: 700;
+}
+.play__hint {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--thai);
+  font-weight: 600;
+  font-size: 17px;
+  line-height: 1.25;
+  color: var(--moss);
+}
+.play__hint--done {
+  color: var(--ink);
+  font-weight: 700;
+}
+.play__acts {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+  margin-left: auto;
+}
+.play__acts .btn {
+  min-height: 56px;
+}
+.play__go {
+  min-width: 220px;
+}
+/* Why a peg was refused: a note pinned above the bar, over the foot of the board. */
+.play__toast {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 10px);
+  max-width: calc(100% - 32px);
+  padding: 8px 14px;
+  background: var(--ink);
+  color: var(--glass);
+  box-shadow: 4px 4px 0 var(--leaf);
+  font-family: var(--thai);
+  font-weight: 700;
+  font-size: 16px;
+  text-align: center;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+/* Small cells on a big screen: the loupe and four arrows in a row, where the swatch would be. */
+.play__bar:not(.play__bar--pads) .assist {
+  flex-direction: row-reverse;
+  margin-right: auto;
+}
+.play__bar:not(.play__bar--pads) .dpad {
+  display: flex;
+  gap: 4px;
+  width: auto;
+  height: auto;
+}
+.play__bar:not(.play__bar--pads) .dpad__btn {
+  position: static;
+}
+.play__bar:not(.play__bar--pads) .dpad__btn--left {
+  order: 1;
+}
+.play__bar:not(.play__bar--pads) .dpad__btn--up {
+  order: 2;
+}
+.play__bar:not(.play__bar--pads) .dpad__btn--down {
+  order: 3;
+}
+.play__bar:not(.play__bar--pads) .dpad__btn--right {
+  order: 4;
+}
+.play__bar:not(.play__bar--pads) .dpad__hub {
+  display: none;
+}
+.play__bar:not(.play__bar--pads) .loupe {
+  flex-direction: row;
+  gap: 10px;
+  width: auto;
+}
+.play__bar:not(.play__bar--pads) .loupe__glass {
+  width: 60px;
+  height: 60px;
+}
+.play__bar:not(.play__bar--pads) .loupe__label {
+  width: 56px;
+}
+
+/* The round A and B of the handheld, each with its job written underneath. */
+.pads {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex: none;
+  margin-left: auto;
+}
+.pad {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 64px;
+  font-family: var(--thai);
+  font-weight: 700;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.pad__btn {
+  padding: 0;
+  border: 4px solid var(--ink);
+  border-radius: 50%;
+  font-size: 20px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.pad--b .pad__btn {
+  width: 52px;
+  height: 52px;
+  background: var(--glass);
+  color: var(--ink);
+}
+.pad--a .pad__btn {
+  width: 64px;
+  height: 64px;
+  background: var(--ink);
+  color: var(--glass);
+  box-shadow: 4px 4px 0 var(--leaf);
+}
+.pad--a .pad__btn:active:not(:disabled) {
+  transform: translate(4px, 4px);
+  box-shadow: none;
+}
+.pad__btn:disabled {
+  border: 4px dashed var(--moss);
+  background: var(--glass);
+  color: var(--moss);
+  box-shadow: none;
+  cursor: default;
+}
+
+/* Tablets held upright: the clue gets a line of its own under the turn. */
+@media (max-width: 1023px) {
+  .play__turn {
+    grid-template: 'face who clock order' auto 'clues clues clues clues' auto / auto minmax(0, 1fr) auto auto;
+  }
+  .play__clues {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 16px;
+  }
+  .play__go {
+    min-width: 180px;
+  }
+  .play__bar:not(.play__bar--pads) .play__hint:not(.play__hint--done) {
+    font-size: 15px;
+  }
+}
+
+/* Phones: no room for anything but the turn, the clue, the board and the controls. */
+@media (max-width: 719px), (max-height: 519px) {
+  .play > .board {
+    margin: 0 12px;
+  }
+  .play__top {
+    min-height: 56px;
+    padding: 3px 12px;
+    border-bottom-width: 3px;
+  }
+  .play__brand {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .play__extra,
+  .play__sub,
+  .order,
+  .play__ticks {
+    display: none;
+  }
+  .play__turn {
+    grid-template: 'face who clock' auto 'clues clues clues' auto / auto minmax(0, 1fr) auto;
+    gap: 4px 10px;
+    min-height: 0;
+    padding: 6px 12px 4px;
+  }
+  .play__face {
+    width: 30px;
+    height: 38px;
+  }
+  .play__face .peg {
+    width: 16px;
+    height: 28px;
+  }
+  .play__lead {
+    font-size: 17px;
+  }
+  .play__name {
+    font-size: 20px;
+  }
+  .clue__word {
+    display: none;
+  }
+  .clue__text {
+    font-size: 15px;
+  }
+  .clue--now .clue__text {
+    font-size: 20px;
+  }
+  .play__bar {
+    gap: 10px;
+    min-height: 164px;
+    padding: 8px 12px 10px;
+    border-top-width: 3px;
+  }
+  .play__bar--done {
+    flex-direction: column;
+    justify-content: center;
+    text-align: center;
+  }
+  .play__bar--done .play__hint {
+    flex: none;
+  }
+  .play__bar--done .play__acts {
+    margin: 0;
+  }
+  .play__go {
+    min-width: 140px;
+  }
+}
+
+/* A phone on its side: the board on the left, everything else in a column on the right. */
+@media (max-height: 519px) and (min-width: 560px) {
+  .play {
+    grid-template: 'top top' auto 'board turn' auto 'board bar' minmax(0, 1fr) / minmax(0, 1fr) 248px;
+  }
+  .play > .board {
+    margin: 0 4px 0 12px;
+  }
+  .play__turn {
+    padding: 4px 12px 0 8px;
+  }
+  .play__bar {
+    flex-wrap: wrap;
+    align-content: flex-start;
+    justify-content: center;
+    gap: 6px;
+    min-height: 0;
+    padding: 6px 12px 6px 8px;
+    border-top: 0;
+    overflow-y: auto;
+  }
+  .play__bar .assist {
+    gap: 8px;
+  }
+  .play__bar .pads {
+    margin: 0;
+  }
+  .play__toast {
+    right: calc(100% + 8px);
+    left: auto;
+    bottom: 8px;
+    max-width: 60vw;
+    transform: none;
+    white-space: nowrap;
+  }
+}
+
+/* ── the reveal ──────────────────────────────────────────────────────────
+   Upright screens: one column with a close-up of the target.
+   Screens lying down: the whole board, in the same three bands as the placing screen. */
+.reveal__page {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  max-width: 600px;
+  min-height: 100%;
+  margin: 0 auto;
+  padding: 10px 16px 14px;
+}
+.reveal__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 50px;
+}
+.reveal__head .head__sub {
+  margin-right: auto;
+}
+.reveal__title {
+  font-size: 22px;
+  font-weight: 700;
+  text-shadow: 3px 3px 0 var(--leaf);
+}
+.reveal__goal {
+  display: none;
+}
+.reveal__stage {
+  display: flex;
+  flex-direction: column;
+}
+.target {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border: 4px solid var(--ink);
+  background: var(--glass);
+}
+.target__swatch {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border: 3px solid var(--ink);
+}
+.target__label {
+  flex: none;
+  font-size: 26px;
+  font-weight: 700;
+}
+.target__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.target__clues {
+  font-family: var(--thai);
+  font-weight: 700;
+  font-size: 15px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.target__legend {
+  font-family: var(--thai);
+  font-weight: 600;
+  font-size: 13px;
+  line-height: 1.25;
+  color: var(--moss);
+}
+.rrows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* Each line measures itself: with room it spells the rings out, without it shows them as marks. */
+.rrow {
+  container-type: inline-size;
+}
+.rrow__in {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 6px;
+  border: 2px solid var(--ink);
+  background: var(--glass);
+}
+.rrow__name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rrow--caller .rrow__name {
+  padding: 2px 4px;
+  background: var(--ink);
+  color: var(--glass);
+}
+.rrow__marks {
+  display: flex;
+  gap: 3px;
+  flex: none;
+  margin-right: auto;
+}
+.mark {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--ink);
+}
+.mark--bull {
+  background: var(--ink);
+}
+.mark--near {
+  background: var(--moss);
+}
+.mark--far {
+  background: var(--leaf);
+}
+.mark--miss {
+  border: 2px dashed var(--moss);
+}
+.rrow__note {
+  display: none;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--thai);
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--moss);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@container (min-width: 250px) {
+  .rrow__marks {
+    display: none;
+  }
+  .rrow__note {
+    display: block;
+  }
+}
+.rrow__gain {
+  flex: none;
+  min-height: 22px;
+  padding: 0 5px;
+  border-width: 2px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.rrow__total {
+  flex: none;
+  min-width: 26px;
+  font-size: 16px;
+  font-weight: 700;
+  text-align: right;
+}
+.reveal__end {
+  display: flex;
+  flex-direction: column;
+  margin-top: auto;
+  padding-top: 2px;
+}
+.reveal__end .btn {
+  flex-direction: column;
+  gap: 2px;
+  min-height: 58px;
+}
+/* Upright tablets have the room for bigger lines. */
+@media (min-width: 600px) {
+  .reveal__goal {
+    display: block;
+  }
+  .rrow__in {
+    min-height: 38px;
+  }
+}
+
+.reveal--wide {
+  overflow: hidden;
+}
+.reveal--wide .reveal__page {
+  display: grid;
+  grid-template:
+    'head target end' auto
+    'stage stage stage' minmax(0, 1fr)
+    'strip strip strip' auto
+    'rows rows rows' auto
+    / auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 16px;
+  max-width: none;
+  height: 100%;
+  min-height: 0;
+  padding: 8px 16px 12px;
+}
+.reveal--wide .reveal__head {
+  grid-area: head;
+}
+.reveal--wide .reveal__head .head__sub {
+  margin-right: 6px;
+}
+.reveal--wide .reveal__stage {
+  grid-area: stage;
+  align-self: stretch;
+  min-height: 0;
+}
+.reveal--wide .target {
+  grid-area: target;
+  justify-self: start;
+  max-width: 100%;
+}
+.reveal--wide .strip {
+  grid-area: strip;
+}
+.reveal--wide .rrows {
+  grid-area: rows;
+  /* Four to a line at most; fewer players share the line between them. */
+  grid-template-columns: repeat(auto-fit, minmax(max(230px, 25% - 5px), 1fr));
+  gap: 4px 6px;
+}
+.reveal--wide .reveal__end {
+  grid-area: end;
+  margin: 0;
+  padding: 0 6px 6px 0;
+}
+.reveal--wide .reveal__end .btn {
+  min-width: 220px;
+}
+/* A phone on its side: the board on the right, the rest in a column that scrolls. */
+@media (max-height: 519px) {
+  .reveal--wide .reveal__page {
+    grid-template:
+      'head stage' auto
+      'target stage' auto
+      'rows stage' minmax(0, 1fr)
+      'end stage' auto
+      / clamp(240px, 34vw, 300px) minmax(0, 1fr);
+    align-items: stretch;
+    gap: 6px 12px;
+    padding: 6px 12px 8px;
+  }
+  .reveal--wide .reveal__goal,
+  .reveal--wide .strip,
+  .reveal--wide .head__sub {
+    display: none;
+  }
+  .reveal--wide .rrows {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    overflow-y: auto;
+  }
+  .reveal--wide .rrow__in {
+    min-height: 30px;
+  }
+  .reveal--wide .reveal__end .btn {
+    min-width: 0;
+  }
+}
+
+/* ── game over ─────────────────────────────────────────────────────────── */
+.over {
+  gap: 14px;
+}
+.over__show,
+.over__rest {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.over__rest {
+  flex: 1;
+}
+.over__head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+}
+.over__title {
+  font-size: clamp(40px, 13vw, 60px);
+  font-weight: 700;
+  line-height: 1;
+  text-shadow: 5px 5px 0 var(--leaf);
+}
+.over__stage {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.over__pegs {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+  padding-top: 10px;
+}
+.over__peg {
+  animation: pp-cheer 0.6s steps(2) infinite;
+}
+@keyframes pp-cheer {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+.over__name {
+  font-size: min(44px, calc(100cqw / (var(--len) * 0.86)));
+  font-weight: 700;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.rank {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rank--many {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.rank__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 3px solid var(--ink);
+  background: var(--glass);
+}
+.rank__row--win {
+  background: var(--leaf);
+}
+.rank--many .rank__row {
+  gap: 6px;
+  padding: 0 6px;
+}
+.rank--many .rank__name {
+  font-size: 14px;
+}
+.rank__place {
+  flex: none;
+  width: 16px;
+  font-size: 16px;
+  font-weight: 700;
+}
+.rank__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rank__score {
+  font-size: 20px;
+  font-weight: 700;
+}
+.over__acts .btn {
+  flex-direction: column;
+  gap: 2px;
+}
+.over__more {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (min-width: 900px) {
+  .page.over {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 16px 56px;
+    max-width: 1000px;
+  }
+  .over__title {
+    font-size: 72px;
+  }
+  .over__rest {
+    flex: none;
+  }
+  .over__name {
+    font-size: min(56px, calc(100cqw / (var(--len) * 0.86)));
+  }
+}

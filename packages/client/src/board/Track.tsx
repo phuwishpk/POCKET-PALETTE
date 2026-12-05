@@ -1,4 +1,6 @@
 import type { Shape } from '@pocket-palette/core';
+import { useRef } from 'preact/hooks';
+import { useWidth } from '../ui/hooks';
 import { PegSprite } from '../ui/Peg';
 import { TRACK_ROW, fanPegs, trackRows, trackSlot } from './geometry';
 
@@ -61,6 +63,23 @@ export function Track({
           </span>
         );
       })}
+    </div>
+  );
+}
+
+/** Room for the pawn at 0 and the pawn at GOAL to stand inside the strip. */
+const STRIP_PAD = 12;
+
+/** The score track as a strip of its own, as wide as the room it is given: for when the board cannot carry it. */
+export function TrackStrip({ track, label }: { track: TrackData; label: string }) {
+  const box = useRef<HTMLDivElement>(null);
+  const width = useWidth(box);
+  // A short track spreads out, up to a point; a long one folds after 31 cells like the one on the board.
+  const perRow = Math.min(31, track.goal + 1);
+  const pitch = Math.max(9, Math.min(26, Math.floor((width - 2 * STRIP_PAD) / perRow)));
+  return (
+    <div class="strip" ref={box}>
+      {width > 0 && <Track {...track} cellW={pitch} u={pitch >= 16 ? 2.5 : 2} label={label} />}
     </div>
   );
 }

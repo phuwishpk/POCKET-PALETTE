@@ -32,18 +32,21 @@ export function Btn(p: {
   href?: string;
   label?: string;
   class?: string;
+  /** The button makes its own sound: leave out the tap every button gets. */
+  quiet?: boolean;
   children: ComponentChildren;
 }) {
   const cls = cx('btn', p.kind === 'solid' && 'btn--solid', p.big && 'btn--big', p.raised && 'btn--raised', p.thai && 'btn--thai', p.class);
+  const quiet = p.quiet ? '' : undefined;
   if (p.href !== undefined && !p.disabled) {
     return (
-      <a class={cls} href={p.href} aria-label={p.label} onClick={p.onClick}>
+      <a class={cls} href={p.href} aria-label={p.label} data-quiet={quiet} onClick={p.onClick}>
         {p.children}
       </a>
     );
   }
   return (
-    <button type="button" class={cls} disabled={p.disabled} aria-label={p.label} onClick={p.onClick}>
+    <button type="button" class={cls} disabled={p.disabled} aria-label={p.label} data-quiet={quiet} onClick={p.onClick}>
       {p.children}
     </button>
   );

@@ -289,12 +289,15 @@ function commit(state: GameState): void {
 
 const randomSeed = (): number => crypto.getRandomValues(new Uint32Array(1))[0]!;
 
+/** On one shared device the first seat stands in as host: whoever holds the device may press the host's buttons. */
+export const HOST = 'p1';
+
 /** Seat the players of the setup draft and begin round 1. Does nothing while the draft has a problem. */
 export function startGame(seed: number = randomSeed()): boolean {
   const d = setup.value;
   if (setupProblem(d) !== null) return false;
   const players = d.names.slice(0, d.count).map((name, i) => ({ name, shape: d.shapes[i], art: d.arts[i] }));
-  const started = apply(createGame({ mode: 'local', seed, settings: d.settings, players }), { type: 'start', by: 'p1' });
+  const started = apply(createGame({ mode: 'local', seed, settings: d.settings, players }), { type: 'start', by: HOST });
   if (!started.ok) return false;
   commit(started.state);
   return true;
@@ -308,6 +311,21 @@ export function send(a: Action): ErrorCode | null {
   if (!r.ok) return r.error;
   commit(r.state);
   return null;
+}
+
+/**
+ * After a finished game: the same players, looks and rules, every score back to 0, round 1.
+ * Both steps happen at once, so the save never holds a game that is neither over nor begun.
+ */
+export function playAgain(): boolean {
+  const s = game.value;
+  if (!s) return false;
+  const lobby = apply(s, { type: 'again', by: HOST });
+  if (!lobby.ok) return false;
+  const started = apply(lobby.state, { type: 'start', by: HOST });
+  if (!started.ok) return false;
+  commit(started.state);
+  return true;
 }
 
 export function clearGame(): void {

@@ -180,7 +180,7 @@ test('character: taking a ready-made head another player holds swaps the two', a
   await expect(peg('TON')).toHaveAttribute('data-shape', 'cube');
 
   await page.getByRole('link', { name: 'ออกแบบตัวละครของ MALI', exact: true }).click();
-  const cube = page.getByRole('button', { name: 'แบบสำเร็จ ลูกบาศก์' });
+  const cube = page.getByRole('button', { name: 'แบบสำเร็จ ลูกเต๋า' });
   await expect(cube).toHaveAttribute('aria-pressed', 'false');
   await cube.click();
   await expect(cube).toHaveAttribute('aria-pressed', 'true');
@@ -287,4 +287,230 @@ test('character: a seat that is not playing has no editor', async ({ page }) => 
     await expect(page).toHaveURL(/#\/setup$/);
     await expect(page.getByRole('heading', { name: 'PASS & PLAY' })).toBeVisible();
   }
+});
+
+// ── playing a round ─────────────────────────────────────────────────────────
+
+type Page = import('@playwright/test').Page;
+
+/** Home → PASS & PLAY → set the goal and the number of players → START. */
+async function setupGame(page: Page, want: { goal: number; players: number }): Promise<void> {
+  await page.goto('/');
+  await page.getByRole('link', { name: /PASS & PLAY/ }).click();
+  const dial = async (group: string, value: number): Promise<void> => {
+    const stepper = page.getByRole('group', { name: group, exact: true });
+    for (let guard = 0; guard < 20; guard++) {
+      const now = Number(await stepper.getByRole('status').innerText());
+      if (now === value) return;
+      await stepper.getByRole('button', { name: now > value ? /^ลด/ : /^เพิ่ม/ }).click();
+    }
+    throw new Error(`could not set ${group} to ${value}`);
+  };
+  await dial('แต้มเส้นชัย', want.goal);
+  await dial('จำนวนผู้เล่น', want.players);
+  await page.getByRole('button', { name: /START/ }).click();
+  await expect(page).toHaveURL(/#\/play$/);
+}
+
+/** The caller's hand-over screen: peek at the three colours, take number 1, put the device down. Returns its label. */
+async function pickFirstOption(page: Page, clue?: string): Promise<string> {
+  await page.getByRole('button', { name: 'กดค้างเพื่อดูสี' }).dispatchEvent('pointerdown');
+  const label = await page.getByTestId('option-1').innerText();
+  expect(label).toMatch(/^[A-L]\d{1,2}$/);
+  await page.getByRole('button', { name: 'ปล่อยนิ้วเพื่อปิดสี' }).dispatchEvent('pointerup');
+  await expect(page.getByTestId('option-1')).toHaveText('?');
+  await page.getByRole('button', { name: 'เลือกสีหมายเลข 1' }).click();
+  if (clue !== undefined) await page.getByLabel(/คำใบ้ที่ 1/).fill(clue);
+  await page.getByRole('button', { name: /พร้อมแล้ว/ }).click();
+  return label;
+}
+
+/** The label of the next cell in the same row (the last column steps back instead). */
+const neighbour = (label: string): string => {
+  const column = Number(label.slice(1));
+  return `${label[0]}${column === 24 ? 23 : column + 1}`;
+};
+
+async function placeAt(page: Page, label: string): Promise<void> {
+  await page.getByRole('button', { name: label, exact: true }).click();
+  await page.getByRole('button', { name: /^A / }).click();
+}
+
+/** Pegs standing on the colour board: not the one being aimed, not the pawns on the score track. */
+const placedPegs = (page: Page) => page.locator('.bpeg:not(.bpeg--ghost):not(.bpeg--pawn)');
+
+test('a three-player game runs to the winner', async ({ page }) => {
+  await setupGame(page, { goal: 10, players: 3 });
+  for (let round = 1; round <= 2; round++) {
+    const label = await pickFirstOption(page);
+    for (const peg of [1, 2]) {
+      for (let guesser = 0; guesser < 2; guesser++) await placeAt(page, peg === 1 ? label : neighbour(label));
+      await page.getByRole('button', { name: 'ไปต่อ' }).click();
+      if (peg === 1) await page.getByRole('button', { name: /เริ่มปักหมากตัวที่ 2/ }).click();
+    }
+    // Both guessers: on target (5) and next to it (3).
+    await expect(page.getByRole('heading', { name: 'REVEAL' })).toBeVisible();
+    await expect(page.getByText('+8')).toHaveCount(2);
+    await page.getByRole('button', { name: round === 2 ? /FINISH/ : /NEXT ROUND/ }).click();
+  }
+  // Round 2 leaves FAH alone in front on 16.
+  await expect(page.getByRole('heading', { name: /WINNER/ })).toBeVisible();
+  await expect(page.getByTestId('winner')).toHaveText('FAH');
+});
+
+test('reload mid-round resumes without showing the target', async ({ page }) => {
+  await setupGame(page, { goal: 30, players: 3 });
+  const label = await pickFirstOption(page, 'ทะเล');
+  const turn = page.getByTestId('turn');
+  await expect(turn).toContainText('TON');
+  await expect(page.getByTestId('clue-1')).toHaveText('ทะเล');
+  await placeAt(page, label);
+  await expect(turn).toContainText('FAH');
+
+  await page.reload();
+  await expect(page.getByTestId('turn')).toContainText('FAH');
+  await expect(page.getByTestId('clue-1')).toHaveText('ทะเล');
+  await expect(placedPegs(page)).toHaveCount(1);
+  // Nothing on the page gives the target away: no rings, and no cell is aimed for the next player.
+  await expect(page.locator('.ring')).toHaveCount(0);
+  await expect(page.locator('.cell[aria-pressed="true"]')).toHaveCount(0);
+});
+
+test('undo gives the turn back, and SKIP in the menu passes it on', async ({ page }) => {
+  await setupGame(page, { goal: 30, players: 4 });
+  const label = await pickFirstOption(page);
+  const turn = page.getByTestId('turn');
+  const undo = page.getByRole('button', { name: /ย้อน 1 คน/ });
+  await expect(turn).toContainText('TON');
+  await expect(undo).toBeDisabled();
+
+  await placeAt(page, label);
+  await expect(turn).toContainText('FAH');
+  await expect(placedPegs(page)).toHaveCount(1);
+  // After a peg goes in, nothing is aimed: the next player is not led to the same cell.
+  await expect(page.locator('.cell[aria-pressed="true"]')).toHaveCount(0);
+
+  await undo.click();
+  await expect(turn).toContainText('TON');
+  await expect(placedPegs(page)).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'เมนู' }).click();
+  await page.getByRole('button', { name: /SKIP/ }).click();
+  await expect(turn).toContainText('FAH');
+  await expect(placedPegs(page)).toHaveCount(0);
+});
+
+test('a second peg may not stand on your own first peg', async ({ page }) => {
+  await setupGame(page, { goal: 30, players: 3 });
+  const label = await pickFirstOption(page);
+  await placeAt(page, label);
+  await placeAt(page, label); // FAH shares the cell: allowed, and the stack is counted
+  await expect(placedPegs(page).locator('.bpeg__badge')).toHaveText('x2');
+  await page.getByRole('button', { name: 'ไปต่อ' }).click();
+  await page.getByRole('button', { name: /เริ่มปักหมากตัวที่ 2/ }).click();
+
+  const turn = page.getByTestId('turn');
+  await expect(turn).toContainText('TON');
+  await placeAt(page, label);
+  await expect(page.getByRole('alert')).toHaveText('ห้ามซ้ำหมากตัวแรกของตัวเอง');
+  await expect(turn).toContainText('TON');
+  await expect(placedPegs(page)).toHaveCount(2);
+
+  await placeAt(page, neighbour(label));
+  await expect(turn).toContainText('FAH');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+test('the first clue is one word, and a clue that was not typed is spoken', async ({ page }) => {
+  await setupGame(page, { goal: 30, players: 3 });
+  await page.getByRole('button', { name: 'เลือกสีหมายเลข 2' }).click();
+  const clue = page.getByLabel(/คำใบ้ที่ 1/);
+  const ready = page.getByRole('button', { name: /พร้อมแล้ว/ });
+  await clue.fill('น้ำ ทะเล');
+  await expect(ready).toBeDisabled();
+  await expect(page.getByText('คำใบ้ที่ 1 ใช้ได้คำเดียว')).toBeVisible();
+  await clue.fill('');
+  await ready.click();
+  await expect(page.getByTestId('clue-1')).toHaveText('ฟังจากผู้ใบ้');
+});
+
+test('a guesser who runs out of time is passed over', async ({ page }) => {
+  await page.clock.install();
+  await setupGame(page, { goal: 30, players: 3 });
+  await pickFirstOption(page);
+  const turn = page.getByTestId('turn');
+  await expect(turn).toContainText('TON');
+  // The clock keeps running in real time between the steps below, so each reading allows a second or two.
+  const clock = page.getByRole('timer');
+  await expect(clock).toContainText(/00:(30|29)/);
+  await page.clock.runFor(12_000);
+  await expect(clock).toContainText(/00:1[678]/);
+  await expect(turn).toContainText('TON');
+  await page.clock.runFor(19_000);
+  await expect(turn).toContainText('FAH');
+  await expect(placedPegs(page)).toHaveCount(0);
+  // The next player starts with a full clock, not with what was left of the last one.
+  await expect(clock).toContainText(/00:(30|2[789])/);
+});
+
+test('the aim moves with the arrow keys, Enter places and Escape lets go', async ({ page }) => {
+  await setupGame(page, { goal: 30, players: 3 });
+  await pickFirstOption(page);
+  const aimed = page.locator('.cell[aria-pressed="true"]');
+  await page.keyboard.press('ArrowRight');
+  await expect(aimed).toHaveCount(1);
+  const first = await aimed.getAttribute('aria-label');
+  await page.keyboard.press('Escape');
+  await expect(aimed).toHaveCount(0);
+  await expect(page).toHaveURL(/#\/play$/);
+
+  await page.getByRole('button', { name: 'C11', exact: true }).click();
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowUp'); // row A is the edge: the third press stays there
+  await expect(aimed).toHaveAttribute('aria-label', /^A11$|^C\d+$/);
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('turn')).toContainText('FAH');
+  await expect(placedPegs(page)).toHaveCount(1);
+  expect(first).toMatch(/^[A-L]\d{1,2}$/);
+});
+
+test('leaving the game keeps it, and CONTINUE returns to the same turn', async ({ page }) => {
+  await setupGame(page, { goal: 30, players: 3 });
+  const label = await pickFirstOption(page);
+  await placeAt(page, label);
+  await page.getByRole('button', { name: 'เมนู' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.getByRole('button', { name: /ออกจากเกม/ }).click();
+  await expect(page).toHaveURL(/#\/$/);
+  await page.getByRole('link', { name: /CONTINUE/ }).click();
+  await expect(page.getByTestId('turn')).toContainText('FAH');
+  await expect(placedPegs(page)).toHaveCount(1);
+});
+
+test('PLAY AGAIN keeps the players and starts from zero', async ({ page }) => {
+  await setupGame(page, { goal: 10, players: 3 });
+  for (let round = 1; round <= 2; round++) {
+    const label = await pickFirstOption(page);
+    for (const peg of [1, 2]) {
+      for (let guesser = 0; guesser < 2; guesser++) await placeAt(page, peg === 1 ? label : neighbour(label));
+      await page.getByRole('button', { name: 'ไปต่อ' }).click();
+      if (peg === 1) await page.getByRole('button', { name: /เริ่มปักหมากตัวที่ 2/ }).click();
+    }
+    await page.getByRole('button', { name: /FINISH|NEXT ROUND/ }).click();
+  }
+  await page.getByRole('button', { name: /PLAY AGAIN/ }).click();
+  await expect(page.getByRole('heading', { name: 'MALI' })).toBeVisible(); // the device goes to the first caller again
+  await expect(page.getByText('ROUND 1')).toBeVisible();
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('pp.local.v1')!));
+  expect(saved.players.map((p: { name: string; score: number }) => [p.name, p.score])).toEqual([
+    ['MALI', 0],
+    ['TON', 0],
+    ['FAH', 0],
+  ]);
+});
+
+test('with no game to play, the play screen leads to the setup', async ({ page }) => {
+  await page.goto('/#/play');
+  await expect(page).toHaveURL(/#\/setup$/);
 });

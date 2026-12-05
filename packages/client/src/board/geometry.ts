@@ -59,15 +59,23 @@ function fitOne(avail: { w: number; h: number }, grid: Grid, orient: Orient, fla
   return { orient, cell, nx, ny, tilt, trayW: nx * cell + chromeW, trayH: ny * cell + chromeH, track: trackRowCount > 0 };
 }
 
+/** A preferred orientation is kept while its cells are at least this share of the other one's. */
+const PREFER_KEEPS = 0.8;
+
 /**
  * The biggest board that fits `avail`, trying both orientations (a tie goes to `land`).
  * The score track is only offered lying down, and is dropped when it would cost too much cell size.
+ * `prefer` names the way the board lay a moment ago: it stays that way unless turning it
+ * gains a lot, so the board does not flip between two screens of the same game.
  */
-export function fitBoard(avail: { w: number; h: number }, grid: Grid, o: { flat: boolean; trackRows: number }): Fit {
+export function fitBoard(avail: { w: number; h: number }, grid: Grid, o: { flat: boolean; trackRows: number; prefer?: Orient }): Fit {
   let land = fitOne(avail, grid, 'land', o.flat, o.trackRows);
   if (land.track && land.cell < TRACK_MIN_CELL) land = fitOne(avail, grid, 'land', o.flat, 0);
   const port = fitOne(avail, grid, 'port', o.flat, 0);
-  return port.cell > land.cell ? port : land;
+  const best = port.cell > land.cell ? port : land;
+  if (o.prefer === undefined || o.prefer === best.orient) return best;
+  const kept = o.prefer === 'land' ? land : port;
+  return kept.cell >= best.cell * PREFER_KEEPS ? kept : best;
 }
 
 /** Where a cell sits on screen, in cells from the top-left corner. */
@@ -174,4 +182,48 @@ export function ringBox(g: Grid, o: Orient, target: number, reach: number): { x:
   const x = Math.max(0, at.x - reach);
   const y = Math.max(0, at.y - reach);
   return { x, y, w: Math.min(nx - 1, at.x + reach) - x + 1, h: Math.min(ny - 1, at.y + reach) - y + 1 };
+}
+
+/** Cells along each side of the close-up window: the target, the two rings, and one more cell all round. */
+export const WINDOW_SIDE = 7;
+const WINDOW_MAX_CELL = 64;
+const WINDOW_MIN_CELL = 20;
+/** Degrees the window leans back in 3D view. */
+const WINDOW_LEAN = 38;
+/** The share of the width the cells take: the rest is air on both sides. */
+const WINDOW_SHARE = 0.8;
+/** Ink between the frame and the cells. */
+const WINDOW_INSET = 4;
+
+export interface WindowFit {
+  cell: number;
+  /** One side of the square tray, frame included. */
+  tray: number;
+  /** From the corner of the tray to its first cell. */
+  origin: number;
+  tilt: number;
+  /** How tall the window stands on screen with these cells. */
+  height: number;
+  /** The least and the most height the window can use at this width. */
+  min: number;
+  max: number;
+}
+
+/**
+ * The close-up window in a box `w` wide: its cells are as big as the width allows, and in a box
+ * of a known height `h` they shrink until the window fits that too (never below 20px:
+ * a box shorter than `min` is overflowed, and the page scrolls).
+ */
+export function fitWindow(avail: { w: number; h: number | null }, flat: boolean): WindowFit {
+  const tilt = flat ? 0 : WINDOW_LEAN;
+  const lean = (tilt * Math.PI) / 180;
+  const origin = FRAME + WINDOW_INSET;
+  const trayOf = (cell: number): number => WINDOW_SIDE * cell - 2 + 2 * origin;
+  // Whole pixels, so a box of exactly this height measures as big enough.
+  const heightOf = (cell: number): number => Math.ceil(HEADROOM + trayOf(cell) * Math.cos(lean) + SLAB * Math.sin(lean));
+
+  const widest = clamp(Math.floor((avail.w * WINDOW_SHARE) / WINDOW_SIDE), WINDOW_MIN_CELL, WINDOW_MAX_CELL);
+  let cell = widest;
+  if (avail.h !== null) while (cell > WINDOW_MIN_CELL && heightOf(cell) > avail.h) cell--;
+  return { cell, tray: trayOf(cell), origin, tilt, height: heightOf(cell), min: heightOf(WINDOW_MIN_CELL), max: heightOf(widest) };
 }

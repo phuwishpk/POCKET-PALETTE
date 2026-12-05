@@ -3,6 +3,7 @@ import { t } from '../i18n';
 import { clearGame, game } from '../local/store';
 import { prefs, setPref } from '../prefs';
 import { Row, ScreenHeader, Segmented } from '../ui/controls';
+import { ViewSwitch } from '../ui/ViewSwitch';
 
 /** Deleting a game cannot be undone, so it takes two presses. Looking away from the button disarms it. */
 function ClearSave() {
@@ -26,7 +27,7 @@ function ClearSave() {
 }
 
 export function Options() {
-  const { sound, lang, flat } = prefs.value;
+  const { sound, lang } = prefs.value;
   return (
     <main class="screen">
       <div class="page">
@@ -55,15 +56,7 @@ export function Options() {
             />
           </Row>
           <Row label="VIEW" hint={t('opt.view')}>
-            <Segmented
-              label={t('opt.view.label')}
-              value={flat ? '2d' : '3d'}
-              options={[
-                { value: '3d', text: '3D' },
-                { value: '2d', text: '2D' },
-              ]}
-              onPick={(value) => setPref({ flat: value === '2d' })}
-            />
+            <ViewSwitch />
           </Row>
           <Row label="SAVED GAME" hint={t('opt.save')}>
             <ClearSave />

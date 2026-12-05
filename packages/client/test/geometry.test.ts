@@ -1,6 +1,6 @@
 import { cellLabel, cellOf, gridOf } from '@pocket-palette/core';
 import { expect, test } from 'vitest';
-import { cellAtXY, cellXY, fanPegs, fitBoard, loupe, moveAim, pegUnit, ringBox, trackRows, trackSlot } from '../src/board/geometry';
+import { cellAtXY, cellXY, fanPegs, fitBoard, fitWindow, loupe, moveAim, pegUnit, ringBox, trackRows, trackSlot } from '../src/board/geometry';
 
 const M = gridOf('M');
 
@@ -104,4 +104,43 @@ test('score rings are boxes in screen cells, cut off at the board edge', () => {
   expect(ringBox(M, 'land', cellOf(M, 23, 11), 1)).toEqual({ x: 22, y: 10, w: 2, h: 2 });
   // Upright, columns run down the screen.
   expect(ringBox(M, 'port', cellOf(M, 23, 0), 1)).toEqual({ x: 0, y: 22, w: 2, h: 2 });
+});
+
+test('a preferred orientation is kept unless it costs more than a fifth of the cell size', () => {
+  // Nearly a tie: upright wins by nature, lying down is close enough to be kept when asked for.
+  const near = { w: 1000, h: 860 };
+  expect(fitBoard(near, M, { flat: false, trackRows: 1 })).toMatchObject({ orient: 'port', cell: 42 });
+  expect(fitBoard(near, M, { flat: false, trackRows: 1, prefer: 'land' })).toMatchObject({ orient: 'land', cell: 40, track: true });
+  expect(fitBoard(near, M, { flat: false, trackRows: 1, prefer: 'port' })).toMatchObject({ orient: 'port', cell: 42 });
+  // Far from a tie: the preference gives way.
+  expect(fitBoard({ w: 780, h: 900 }, M, { flat: false, trackRows: 1, prefer: 'land' })).toMatchObject({ orient: 'port', cell: 44 });
+  expect(fitBoard({ w: 1114, h: 640 }, M, { flat: false, trackRows: 1, prefer: 'port' })).toMatchObject({ orient: 'land', cell: 44 });
+});
+
+test('the close-up window takes four fifths of the width', () => {
+  // Seven cells of 40px, an 8px frame on each side, and room above for the pegs.
+  expect(fitWindow({ w: 358, h: null }, true)).toMatchObject({ cell: 40, tray: 294, height: 324, tilt: 0 });
+  // Leaning back, the same cells need less height.
+  expect(fitWindow({ w: 358, h: null }, false)).toMatchObject({ cell: 40, tray: 294, height: 271, tilt: 38 });
+});
+
+test('a short box shrinks the close-up until it fits', () => {
+  // 33px cells need 275px; 34px cells would need 282.
+  expect(fitWindow({ w: 358, h: 280 }, true)).toMatchObject({ cell: 33, height: 275 });
+  expect(fitWindow({ w: 358, h: 275 }, true).cell).toBe(33);
+  expect(fitWindow({ w: 358, h: 274 }, true).cell).toBe(32);
+  // A box with room to spare changes nothing.
+  expect(fitWindow({ w: 358, h: 900 }, true).cell).toBe(40);
+});
+
+test('the close-up says how much height it can use at its width', () => {
+  // From 20px cells up to what the width allows, whatever height it has now.
+  expect(fitWindow({ w: 358, h: 280 }, true)).toMatchObject({ min: 184, max: 324 });
+  expect(fitWindow({ w: 358, h: null }, true)).toMatchObject({ min: 184, max: 324 });
+});
+
+test('the cells of the close-up stay between 20 and 64 pixels', () => {
+  expect(fitWindow({ w: 2000, h: null }, true).cell).toBe(64);
+  expect(fitWindow({ w: 0, h: 0 }, true)).toMatchObject({ cell: 20, height: 184 });
+  expect(fitWindow({ w: 358, h: 50 }, false).cell).toBe(20);
 });

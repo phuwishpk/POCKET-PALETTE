@@ -6,6 +6,10 @@ export default defineConfig({
   testDir: 'e2e',
   outputDir: 'test-results',
   fullyParallel: true,
+  // The installed Chrome now and then fails to start when several are launched at the same moment
+  // (it dies in its own start-up, before any page opens). One more try covers that; a test that
+  // only passes on its second try is listed as "flaky" at the end of the run and wants a look.
+  retries: 1,
   reporter: [['list']],
   use: {
     baseURL: `http://localhost:${PORT}`,

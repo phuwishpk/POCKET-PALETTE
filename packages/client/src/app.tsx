@@ -1,3 +1,4 @@
+import { LocalGame } from './local/LocalGame';
 import { patchSettings, setup } from './local/store';
 import { route } from './router';
 import { DevBoard } from './screens/DevBoard';
@@ -17,6 +18,8 @@ function Screen({ path }: { path: string }) {
   switch (path) {
     case '/setup':
       return <PassSetup />;
+    case '/play':
+      return <LocalGame />;
     case '/rules':
       return <Rules settings={setup.value.settings} mode="local" onChange={patchSettings} back="/setup" />;
     case '/how':

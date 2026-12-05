@@ -295,6 +295,117 @@
   background: var(--glass);
 }
 
+.peg-tile--lg {
+  width: 36px;
+  height: 46px;
+  border-width: 3px;
+}
+
+/* ── a text field with its label above ─────────────────────────────────── */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.field__label {
+  font-family: var(--thai);
+  font-weight: 700;
+  font-size: 14px;
+}
+.field__input {
+  width: 100%;
+  min-width: 0;
+  height: 48px;
+  padding: 0 12px;
+  border: 4px solid var(--ink);
+  background: var(--glass);
+  font-family: var(--thai);
+  font-weight: 700;
+  /* 16px and up keeps iOS from zooming the page when the field is tapped. */
+  font-size: 18px;
+}
+.field__input[aria-invalid='true'] {
+  border-style: dashed;
+}
+
+/* A key cap inside a button. The A and B of the handheld are round. */
+.key--round {
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 50%;
+}
+.btn--solid .key {
+  border-color: var(--glass);
+  color: var(--glass);
+}
+.btn:disabled .key {
+  border-color: var(--moss);
+  color: var(--moss);
+}
+
+/* ── a sheet over the page (the game menu) ─────────────────────────────── */
+.sheet {
+  width: min(420px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  border: 4px solid var(--ink);
+  background: var(--glass);
+  color: var(--ink);
+  box-shadow: 8px 8px 0 var(--leaf);
+  overflow-y: auto;
+}
+.sheet::backdrop {
+  background: rgba(22, 41, 28, 0.72);
+}
+.sheet__body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px 16px;
+}
+.sheet__title {
+  font-size: 20px;
+  font-weight: 700;
+}
+.roster {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.roster__row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 3px solid var(--ink);
+}
+.roster__place {
+  flex: none;
+  width: 12px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--moss);
+}
+.roster__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.roster__score {
+  font-size: 18px;
+  font-weight: 700;
+}
+
 /* ── column page (setup, rules, how to play, options) ──────────────────── */
 .page {
   display: flex;

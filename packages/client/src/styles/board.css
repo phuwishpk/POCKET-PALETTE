@@ -92,6 +92,18 @@
 .ring--bull {
   border-width: var(--edge);
   box-shadow: inset 0 0 0 calc(var(--edge) - 1px) var(--glint);
+  animation: pp-target 1s steps(1) infinite;
+}
+/* The target cell flashes between its two frame tones, so it is found at a glance. */
+@keyframes pp-target {
+  0%,
+  49% {
+    border-color: var(--ink);
+  }
+  50%,
+  100% {
+    border-color: var(--glint);
+  }
 }
 
 /* A peg stands on its cell and turns back upright against the lean of the tray. */
@@ -200,6 +212,36 @@
   font-size: 12px;
   line-height: 1;
   text-align: center;
+}
+
+/* The track on its own, outside the tray: a strip of ink for the pale numbers to stand on. */
+.strip {
+  --u: 2px;
+  --edge: 3px;
+  display: flex;
+  justify-content: center;
+  flex: none;
+  /* Room above for the pawns, which stand taller than the track. */
+  padding: 30px 12px 2px;
+  min-height: 70px;
+  background: var(--ink);
+}
+
+/* ── a close-up of the board around the target ─────────────────────────── */
+/* In a column it takes the room that is left, between the heights it sets on itself. */
+.window {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex: 1 1 auto;
+}
+.window__stage {
+  position: relative;
+  flex: none;
+}
+.window .cell {
+  cursor: default;
 }
 
 /* ── help for small cells: d-pad and loupe ─────────────────────────────── */

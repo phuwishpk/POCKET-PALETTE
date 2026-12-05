@@ -13,6 +13,7 @@ import {
   loadSetup,
   patchSettings,
   patchSetup,
+  playAgain,
   seatArtProblem,
   seatProblems,
   send,
@@ -214,4 +215,48 @@ test('a look that cannot be worn never pushes out the seat that had it first', (
   setSeatLook(8, { shape: 'orb', art: BOX });
   setSeatLook(-1, { shape: 'orb', art: BOX });
   expect(setup.value).toBe(before);
+});
+
+test('playing again keeps the players, their looks and the rules, and starts round 1 from zero', () => {
+  patchSetup({ count: 3, arts: [null, DOT, null, null, null, null, null, null] });
+  patchSettings({ goal: 20 });
+  startGame(7);
+  // Play one round so that there are scores to wipe, then end the game.
+  const target = game.value!.round!.options[0]!;
+  send({ type: 'pickTarget', playerId: 'p1', index: 0 });
+  send({ type: 'submitClue', playerId: 'p1', text: '' });
+  send({ type: 'placePeg', playerId: 'p2', cell: target });
+  send({ type: 'placePeg', playerId: 'p3', cell: target });
+  send({ type: 'next', by: 'p1' });
+  send({ type: 'submitClue', playerId: 'p1', text: '' });
+  send({ type: 'timeout', key: view.value!.waiting!.key });
+  send({ type: 'timeout', key: view.value!.waiting!.key });
+  send({ type: 'next', by: 'p1' });
+  expect(game.value!.players.map((p) => p.score)).toEqual([2, 5, 5]);
+  expect(playAgain()).toBe(false); // the game is not over yet
+  expect(game.value!.phase).toBe('reveal');
+
+  send({ type: 'endGame', by: 'p1' });
+  expect(game.value!.phase).toBe('gameover');
+  const seedBefore = game.value!.seed;
+  expect(playAgain()).toBe(true);
+  const again = game.value!;
+  expect(again.phase).toBe('pick');
+  expect(again.round).toMatchObject({ n: 1, callerId: 'p1', pegs: [], clues: [], target: null });
+  expect(again.winners).toEqual([]);
+  expect(again.settings.goal).toBe(20);
+  expect(again.players.map((p) => [p.name, p.score, p.art])).toEqual([
+    ['MALI', 0, null],
+    ['TON', 0, DOT],
+    ['FAH', 0, null],
+  ]);
+  // The random run goes on: the new game does not replay the colours of the last one.
+  expect(again.seed).not.toBe(seedBefore);
+  expect(saved()).toEqual(again);
+});
+
+test('there is nothing to play again without a game', () => {
+  expect(playAgain()).toBe(false);
+  expect(game.value).toBeNull();
+  expect(localStorage.getItem(SAVE_KEY)).toBeNull();
 });

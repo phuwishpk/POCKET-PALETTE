@@ -3,7 +3,7 @@ import type { Grid, Shape } from '@pocket-palette/core';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { PegSprite } from '../ui/Peg';
 import { FRAME, GUTTER, HEADROOM, SLAB, TRACK_GAP, cellAtXY, cellXY, fanPegs, fitBoard, pegUnit, ringBox, trackRows } from './geometry';
-import type { Fit } from './geometry';
+import type { Fit, Orient } from './geometry';
 import { Track } from './Track';
 import type { TrackData } from './Track';
 
@@ -41,6 +41,8 @@ export function Board(p: {
   /** The score track, drawn on the tray when the board lies down and there is room. */
   track: TrackData | null;
   trackLabel?: string;
+  /** Lie this way if it costs little: the way the board lay on the screen before this one. */
+  prefer?: Orient;
   onFit?: (fit: Fit) => void;
 }) {
   const { grid } = p;
@@ -62,7 +64,7 @@ export function Board(p: {
   }, []);
 
   const trackRowCount = p.track ? trackRows(p.track.goal).length : 0;
-  const fit = useMemo(() => fitBoard(avail, grid, { flat: p.flat, trackRows: trackRowCount }), [avail, grid, p.flat, trackRowCount]);
+  const fit = useMemo(() => fitBoard(avail, grid, { flat: p.flat, trackRows: trackRowCount, prefer: p.prefer }), [avail, grid, p.flat, trackRowCount, p.prefer]);
   const { cell, nx, ny, tilt, orient } = fit;
 
   const { onFit } = p;

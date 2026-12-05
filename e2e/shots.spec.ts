@@ -52,3 +52,81 @@ test('shot: home with a saved game', async ({ page }, info) => {
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: `e2e/shots/home-saved-${info.project.name}.png` });
 });
+
+/** The cell `dCol` columns and `dRow` rows from `label`, counted towards the middle of the board so it always exists. */
+const towardsMiddle = (label: string, dCol: number, dRow: number): string => {
+  const row = label.charCodeAt(0) - 65;
+  const col = Number(label.slice(1)) - 1;
+  return String.fromCharCode(65 + row + (row >= 6 ? -dRow : dRow)) + (col + (col >= 12 ? -dCol : dCol) + 1);
+};
+
+/** Where the seven guessers put their first and second pegs, as steps from the target. */
+const FIRST: [number, number][] = [[0, 0], [0, 0], [1, 0], [1, 1], [2, 0], [5, 3], [0, 0]];
+const SECOND: [number, number][] = [[1, 0], [0, 1], [1, 1], [0, 0], [2, 2], [6, 2], [1, 0]];
+
+test('shot: a round of eight players, from the hand-over to the winner', async ({ page }, info) => {
+  test.slow();
+  const shot = async (name: string): Promise<void> => {
+    await page.evaluate(() => document.fonts.ready);
+    // Moving parts are shown where they come to rest: the board after it has tilted, the target frame unlit.
+    await page.screenshot({ path: `e2e/shots/${name}-${info.project.name}.png`, animations: 'disabled' });
+  };
+  const press = (name: string | RegExp) => page.getByRole('button', { name }).click();
+  const place = async (label: string): Promise<void> => {
+    await page.getByRole('button', { name: label, exact: true }).click();
+    await press(/^A /);
+  };
+
+  await page.goto('/#/setup');
+  for (let n = 4; n < 8; n++) await press('เพิ่ม จำนวนผู้เล่น');
+  for (let goal = 30; goal > 10; goal -= 5) await press('ลด แต้มเส้นชัย');
+  await press(/START/);
+
+  // 11: the device goes to the caller.
+  await shot('handoff');
+  await page.getByRole('button', { name: 'กดค้างเพื่อดูสี' }).dispatchEvent('pointerdown');
+  const target = await page.getByTestId('option-1').innerText();
+  await shot('handoff-peek');
+  await page.getByRole('button', { name: 'ปล่อยนิ้วเพื่อปิดสี' }).dispatchEvent('pointerup');
+  await press('เลือกสีหมายเลข 1');
+  await page.getByLabel(/คำใบ้ที่ 1/).fill('ทะเล');
+  await shot('handoff-picked');
+  await press(/พร้อมแล้ว/);
+
+  // 10 / 08: the guessers place in turn.
+  for (let g = 0; g < 4; g++) await place(towardsMiddle(target, ...FIRST[g]!));
+  await page.getByRole('button', { name: towardsMiddle(target, ...FIRST[4]!), exact: true }).click();
+  await shot('play');
+  await press('2D');
+  await shot('play-2d');
+  await press('3D');
+  await press('เมนู');
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await shot('menu');
+  await press(/BACK/);
+  await press(/^A /);
+  for (let g = 5; g < 7; g++) await place(towardsMiddle(target, ...FIRST[g]!));
+  await shot('play-done');
+  await press('ไปต่อ');
+
+  await page.getByLabel(/คำใบ้ที่ 2/).fill('น้ำตื้น ใส');
+  await shot('handoff-clue2');
+  await press(/เริ่มปักหมากตัวที่ 2/);
+  for (let g = 0; g < 7; g++) await place(towardsMiddle(target, ...SECOND[g]!));
+  await press('ไปต่อ');
+
+  // 09: the reveal, once the pawns have walked to their new scores. The caller leads on 10.
+  await expect(page.getByRole('heading', { name: 'REVEAL' })).toBeVisible();
+  await expect(page.locator('.rrow__total').first()).toHaveText('10');
+  await shot('reveal');
+  // Eight players are the longest list there is: the way on stays on screen without scrolling, in either view.
+  await expect(page.getByRole('button', { name: /FINISH/ })).toBeInViewport({ ratio: 1 });
+  await press('2D');
+  await shot('reveal-2d');
+  await expect(page.getByRole('button', { name: /FINISH/ })).toBeInViewport({ ratio: 1 });
+  await press('3D');
+  await press(/FINISH/);
+
+  await expect(page.getByTestId('winner')).toHaveText('MALI');
+  await shot('gameover');
+});

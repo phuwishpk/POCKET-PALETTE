@@ -1,0 +1,88 @@
+import { cellLabel, cellOf, gridOf } from '@pocket-palette/core';
+import { expect, test } from 'vitest';
+import { cellAtXY, cellXY, fanPegs, fitBoard, loupe, moveAim, trackRows, trackSlot } from '../src/board/geometry';
+
+const M = gridOf('M');
+
+test('orientation picks the bigger cell', () => {
+  expect(fitBoard({ w: 1114, h: 640 }, M, { flat: false, trackRows: 1 })).toMatchObject({ orient: 'land', cell: 44, track: true, tilt: 36 });
+  expect(fitBoard({ w: 780, h: 900 }, M, { flat: false, trackRows: 1 })).toMatchObject({ orient: 'port', cell: 44, track: false, tilt: 40 });
+  expect(fitBoard({ w: 366, h: 520 }, M, { flat: false, trackRows: 1 })).toMatchObject({ orient: 'port', cell: 24 });
+  expect(fitBoard({ w: 366, h: 520 }, M, { flat: true, trackRows: 0 })).toMatchObject({ orient: 'port', cell: 18, tilt: 0 });
+});
+
+test('the tray is the cells plus its gutters, and the track when it fits', () => {
+  const wide = fitBoard({ w: 1114, h: 640 }, M, { flat: false, trackRows: 1 });
+  expect(wide).toMatchObject({ nx: 24, ny: 12, trayW: 24 * 44 + 40, trayH: 12 * 44 + 40 + 38 + 10 });
+  const tall = fitBoard({ w: 780, h: 900 }, M, { flat: false, trackRows: 1 });
+  expect(tall).toMatchObject({ nx: 12, ny: 24, trayW: 12 * 44 + 40, trayH: 24 * 44 + 40 });
+});
+
+test('a track that would shrink the cells below 30px is left out', () => {
+  // 30px cells with the track (34px without): big enough, the track stays.
+  expect(fitBoard({ w: 1000, h: 480 }, M, { flat: true, trackRows: 1 })).toMatchObject({ orient: 'land', cell: 30, track: true });
+  // 22px cells with a two-row track, 29px without it.
+  expect(fitBoard({ w: 900, h: 420 }, M, { flat: true, trackRows: 2 })).toMatchObject({ orient: 'land', cell: 29, track: false });
+});
+
+test('a space too small for any board still gives a usable answer', () => {
+  const fit = fitBoard({ w: 0, h: 0 }, M, { flat: false, trackRows: 1 });
+  expect(fit.cell).toBeGreaterThanOrEqual(1);
+  expect(Number.isFinite(fit.trayW) && Number.isFinite(fit.trayH)).toBe(true);
+});
+
+test('a cell keeps its identity when the board turns', () => {
+  const c11 = cellOf(M, 10, 2);
+  expect(cellXY(M, 'land', c11)).toEqual({ x: 10, y: 2 });
+  expect(cellXY(M, 'port', c11)).toEqual({ x: 2, y: 10 });
+  for (const o of ['land', 'port'] as const) {
+    for (const cell of [0, c11, 287]) {
+      const p = cellXY(M, o, cell);
+      expect(cellAtXY(M, o, p.x, p.y)).toBe(cell);
+    }
+  }
+});
+
+test('d-pad moves in screen directions and stops at edges', () => {
+  expect(cellLabel(M, moveAim(M, 'port', cellOf(M, 10, 2), 1, 0))).toBe('D11');
+  expect(cellLabel(M, moveAim(M, 'land', cellOf(M, 10, 2), 1, 0))).toBe('C12');
+  expect(moveAim(M, 'land', 0, -1, -1)).toBe(0);
+  expect(moveAim(M, 'port', 287, 1, 1)).toBe(287);
+  expect(cellLabel(M, moveAim(M, 'land', null, 0, 0))).toBe('G13');
+  expect(cellLabel(M, moveAim(M, 'port', null, 1, 0))).toBe('G13');
+});
+
+test('loupe is 3x3 in screen order with holes off-board', () => {
+  expect(loupe(M, 'land', 0)).toEqual([null, null, null, null, 0, 1, null, 24, 25]);
+  // Upright, the screen's x axis runs along the rows: right of A1 is B1, below it is A2.
+  expect(loupe(M, 'port', 0)).toEqual([null, null, null, null, 0, 24, null, 1, 25]);
+});
+
+test('eight sprites on one cell stay near it and carry one badge', () => {
+  const out = fanPegs(
+    Array.from({ length: 8 }, (_, i) => ({ cell: 5, id: i })),
+    10,
+  );
+  expect(Math.max(...out.map((p) => Math.abs(p.dx)))).toBeCloseTo(12.5);
+  expect(out.map((p) => p.badge).filter(Boolean)).toEqual(['x8']);
+  expect(out.map((p) => p.id)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+  expect(fanPegs([{ cell: 1 }, { cell: 2 }], 10).every((p) => p.dx === 0 && p.badge === '')).toBe(true);
+  expect(fanPegs([{ cell: 1 }, { cell: 1, ghost: true }], 10).map((p) => p.badge)).toEqual(['x2', '']);
+});
+
+test('pegs on different cells fan out separately', () => {
+  const out = fanPegs([{ cell: 1 }, { cell: 2 }, { cell: 1 }, { cell: 2 }, { cell: 2 }], 10);
+  expect(out.map((p) => p.dx)).toEqual([-5, -10, 5, 0, 10]);
+  expect(out.map((p) => p.dy)).toEqual([0, 0, 2, 2, 4]);
+  expect(out.map((p) => p.badge)).toEqual(['', '', 'x2', '', 'x3']);
+});
+
+test('track folds after 31 cells and clamps at GOAL', () => {
+  expect(trackRows(30).map((r) => r.length)).toEqual([31]);
+  expect(trackRows(60).map((r) => r.length)).toEqual([31, 30]);
+  expect(trackRows(35)[1]).toEqual([31, 32, 33, 34, 35]);
+  expect(trackRows(10)[0]).toHaveLength(11);
+  expect(trackSlot(30, 38)).toEqual({ row: 0, col: 30 });
+  expect(trackSlot(60, 31)).toEqual({ row: 1, col: 0 });
+  expect(trackSlot(30, -4)).toEqual({ row: 0, col: 0 });
+});

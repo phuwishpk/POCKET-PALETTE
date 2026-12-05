@@ -1,0 +1,19 @@
+{
+  "name": "Pocket Palette",
+  "short_name": "Palette",
+  "description": "ใบ้ด้วยคำ ทายด้วยสี เกมปาร์ตี้ 3-8 คน",
+  "lang": "th",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#16291c",
+  "theme_color": "#16291c",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -20,3 +20,12 @@ addEventListener('click', (e) => {
 });
 
 render(<App />, document.getElementById('app')!);
+
+// The finished build keeps itself on the device, so the game opens and plays with no network.
+// Not while developing: a worker would hand out yesterday's files.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  addEventListener('load', () => {
+    // Without it the game still runs, only not offline: nothing to tell the player.
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}

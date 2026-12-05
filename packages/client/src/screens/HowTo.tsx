@@ -34,12 +34,12 @@ export function HowTo() {
                   {t('how.bull')}
                 </li>
                 <li class="legend__row">
-                  <Chip kind="leaf">NEAR</Chip>
+                  <Chip kind="moss">NEAR</Chip>
                   <span class="legend__pts">+{near}</span>
                   {t('how.near')}
                 </li>
                 <li class="legend__row">
-                  <Chip>FAR</Chip>
+                  <Chip kind="leaf">FAR</Chip>
                   <span class="legend__pts">+{far}</span>
                   {t('how.far')}
                 </li>

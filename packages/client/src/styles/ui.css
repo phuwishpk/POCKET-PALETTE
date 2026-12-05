@@ -158,6 +158,14 @@
 .seg__btn:disabled {
   cursor: default;
 }
+.seg--fill {
+  display: flex;
+}
+.seg--fill .seg__btn {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0;
+}
 .seg--locked {
   border-style: dashed;
   border-color: var(--moss);
@@ -242,6 +250,13 @@
   line-height: 1.4;
   color: var(--moss);
 }
+/* Something has to be put right before going on. */
+.note--alert {
+  padding: 6px 10px;
+  border: 3px dashed var(--ink);
+  color: var(--ink);
+  font-weight: 700;
+}
 
 /* ── countdown: a row of ticks that empties ────────────────────────────── */
 .ticks {
@@ -291,4 +306,10 @@
 }
 .page__end {
   margin-top: auto;
+}
+/* The closing button spans the column. */
+.page__end--fill {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }

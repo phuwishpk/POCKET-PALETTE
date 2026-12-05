@@ -12,6 +12,8 @@ const TEXT: Record<string, [string, string]> = {
   soon: ['เร็ว ๆ นี้', 'Soon'],
 
   'menu.label': ['เมนูหลัก', 'Main menu'],
+  'menu.continue': ['เล่นต่อจากที่ค้างไว้ · รอบที่ {n}', 'Pick up where you stopped · round {n}'],
+  'menu.continue.over': ['ดูผลเกมที่เพิ่งจบ', 'See how the last game ended'],
   'menu.link': ['ออนไลน์ · ห้องละ 8 คน', 'Online · 8 per room'],
   'menu.pass': ['เครื่องเดียว ส่งต่อกัน', 'One device, passed around'],
   'menu.how': ['วิธีเล่นใน 1 นาที', 'Learn it in a minute'],
@@ -42,6 +44,47 @@ const TEXT: Record<string, [string, string]> = {
   'opt.view': ['มุมมองกระดานตอนเริ่ม สลับได้ระหว่างเล่น', 'Board view at the start; switch any time while playing'],
   'opt.view.label': ['มุมมอง', 'View'],
 
+  'opt.save': ['เกมที่เล่นค้างไว้ในเครื่องนี้', 'The game in progress on this device'],
+  'opt.save.label': ['ล้างเกมที่บันทึกไว้', 'Clear the saved game'],
+  'opt.save.sure': ['กดอีกครั้งเพื่อลบเกมที่บันทึกไว้', 'Press again to delete the saved game'],
+  'opt.save.none': ['ไม่มีเกมที่บันทึกไว้', 'No saved game'],
+
+  'goal.label': ['แต้มเส้นชัย', 'goal score'],
+  'goal.presets': ['แต้มเส้นชัยสำเร็จรูป', 'Goal presets'],
+  'goal.hint': ['เล่นถึงกี่แต้ม ใครถึงก่อนชนะ', 'How many points to play to. First there wins.'],
+  'goal.hint.rules': ['หมากใครถึงก่อน ชนะ', 'The first peg to get there wins'],
+
+  'setup.sub': ['เครื่องเดียว', 'One device'],
+  'setup.players': ['3 ถึง 8 คน แตะชื่อเพื่อแก้', '3 to 8 players. Tap a name to change it.'],
+  'setup.count': ['จำนวนผู้เล่น', 'number of players'],
+  'setup.seats': ['ผู้เล่น', 'Players'],
+  'setup.name': ['ชื่อผู้เล่นคนที่ {n}', 'Name of player {n}'],
+  'setup.empty': ['ว่าง', 'Free seat'],
+  'setup.rules': ['แก้กติกาอื่น', 'More rules'],
+  'setup.note': ['ถึง {goal} แต้ม · {n} คน', 'To {goal} points · {n} players'],
+  'setup.blank': ['ใส่ชื่อให้ครบทุกคนก่อน', 'Every player needs a name first'],
+  'setup.duplicate': ['มีชื่อซ้ำกัน เปลี่ยนให้ไม่ซ้ำก่อน', 'Two players share a name. Change one first.'],
+  'setup.replace': ['เริ่มเกมใหม่จะทับเกมที่เล่นค้างไว้', 'A new game replaces the one in progress'],
+
+  'rules.sub': ['กำหนดแต้ม', 'Scoring and rules'],
+  'rules.points': ['แต้มของหมากตามระยะจากสีเป้าหมาย', 'Points for a peg by its distance from the target'],
+  'rules.bull': ['ตรงเป้า', 'On target'],
+  'rules.near': ['ติดเป้า', 'Next to it'],
+  'rules.far': ['วงนอก', 'One ring out'],
+  'rules.caller': ['แต้มผู้ใบ้ต่อหมากในวง', 'Caller points per peg on or next to the target'],
+  'rules.clues': ['คำใบ้ต่อรอบ', 'Clues per round'],
+  'rules.place': ['ลำดับปักหมาก', 'Placing order'],
+  'rules.place.turns': ['ทีละคน', 'In turn'],
+  'rules.place.together': ['พร้อมกัน', 'Together'],
+  'rules.stack': ['ปักซ้ำช่องเดียวกัน', 'Pegs sharing a cell'],
+  'rules.stack.allow': ['ซ้ำได้', 'Yes'],
+  'rules.stack.forbid': ['ห้ามซ้ำ', 'No'],
+  'rules.timer': ['จับเวลาต่อตา', 'Seconds per turn'],
+  'rules.cart': ['ขนาดกระดาน', 'Board size'],
+  'rules.local': ['เล่นเครื่องเดียว ปักทีละคน ซ้ำช่องได้เสมอ', 'On one device: pegs go in turn and may always share a cell'],
+  'rules.together': ['ปักพร้อมกัน ซ้ำช่องได้เสมอ', 'Placing together: pegs may always share a cell'],
+  'rules.ok': ['ใช้กติกานี้', 'Use these rules'],
+
   'assist.dpad': ['ปุ่มทิศทาง', 'D-pad'],
   'assist.up': ['ขึ้น', 'Up'],
   'assist.down': ['ลง', 'Down'],
@@ -57,9 +100,4 @@ export function t(key: string, vars?: Record<string, string | number>): string {
   if (!pair) return key;
   const text = pair[prefs.value.lang === 'en' ? 1 : 0];
   return vars ? text.replace(/\{(\w+)\}/g, (whole, name: string) => (name in vars ? String(vars[name]) : whole)) : text;
-}
-
-/** Later screens add their own sentences here. */
-export function addText(more: Record<string, [string, string]>): void {
-  Object.assign(TEXT, more);
 }

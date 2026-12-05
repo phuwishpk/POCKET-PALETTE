@@ -2,6 +2,7 @@ import { cellColor } from '@pocket-palette/core';
 import type { Shape } from '@pocket-palette/core';
 import { useEffect, useRef } from 'preact/hooks';
 import { t } from '../i18n';
+import { game } from '../local/store';
 import { prefs, setPref } from '../prefs';
 import { to } from '../router';
 import { Arrow, Chip, Segmented } from '../ui/controls';
@@ -59,6 +60,7 @@ function DemoBoard({ kind, cols, rows, pegs }: { kind: 'mini' | 'hero'; cols: nu
 
 export function Home() {
   const { sound, lang } = prefs.value;
+  const saved = game.value;
   const menu = useRef<HTMLElement>(null);
 
   // Up and down move through the menu from anywhere on the screen, like a D-pad.
@@ -99,9 +101,18 @@ export function Home() {
           </div>
 
           <nav class="menu" ref={menu} aria-label={t('menu.label')}>
-            <a class="menu__item menu__item--primary" href={to('/setup')}>
+            {saved && (
+              <a class="menu__item menu__item--primary" href={to('/play')}>
+                <span class="menu__label">
+                  <Arrow blink />
+                  CONTINUE
+                </span>
+                <span class="menu__sub">{saved.phase === 'gameover' ? t('menu.continue.over') : t('menu.continue', { n: saved.round?.n ?? 1 })}</span>
+              </a>
+            )}
+            <a class={`menu__item${saved ? '' : ' menu__item--primary'}`} href={to('/setup')}>
               <span class="menu__label">
-                <Arrow blink />
+                {!saved && <Arrow blink />}
                 PASS &amp; PLAY
               </span>
               <span class="menu__sub">{t('menu.pass')}</span>

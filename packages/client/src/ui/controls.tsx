@@ -72,9 +72,11 @@ export function Segmented<T extends string | number>(p: {
   options: { value: T; text: string; thai?: boolean }[];
   onPick: (value: T) => void;
   disabled?: boolean;
+  /** Stretch across the row, every choice the same width. */
+  fill?: boolean;
 }) {
   return (
-    <div class={cx('seg', p.disabled && 'seg--locked')} role="group" aria-label={p.label}>
+    <div class={cx('seg', p.disabled && 'seg--locked', p.fill && 'seg--fill')} role="group" aria-label={p.label}>
       {p.options.map((o) => (
         <button
           type="button"

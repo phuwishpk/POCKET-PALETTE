@@ -524,18 +524,21 @@
   align-items: center;
   gap: 14px 18px;
 }
+/* A target seen from above: dark in the middle, lighter with every ring out. */
 .rings {
   display: grid;
-  grid-template-columns: repeat(5, 32px);
-  grid-auto-rows: 32px;
-  gap: 3px;
+  grid-template-columns: repeat(5, 28px);
+  grid-auto-rows: 28px;
+  gap: 2px;
   flex: none;
+  border: 3px solid var(--ink);
+  background: var(--ink);
 }
 .rings__cell {
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 2px solid var(--ink);
+  background: var(--leaf);
   font-size: 14px;
   font-weight: 700;
 }
@@ -544,7 +547,8 @@
   color: var(--glass);
 }
 .rings__cell--1 {
-  background: var(--leaf);
+  background: var(--moss);
+  color: var(--glass);
 }
 .legend {
   display: flex;
@@ -573,4 +577,103 @@
 .rows > * + * {
   padding-top: 10px;
   border-top: 3px dashed var(--moss);
+}
+
+/* ── pass & play setup ─────────────────────────────────────────────────── */
+.setup__players {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.seats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.seat {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 58px;
+  padding: 0 8px;
+  border: 3px solid var(--ink);
+  background: var(--glass);
+}
+.seat--empty {
+  justify-content: center;
+  gap: 10px;
+  border: 3px dashed var(--moss);
+  background: none;
+  color: var(--moss);
+  font-size: 14px;
+  font-weight: 700;
+}
+.seat__name {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 2px;
+  border: 0;
+  border-bottom: 3px solid var(--ink);
+  background: transparent;
+  /* 16px keeps iOS from zooming the page when the field is tapped. */
+  font-size: 16px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.seat__name[aria-invalid='true'] {
+  border-bottom-style: dashed;
+}
+
+.linkrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 6px 12px;
+  border: 3px solid var(--ink);
+  background: var(--glass);
+  text-decoration: none;
+}
+.linkrow__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.linkrow__tag {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--moss);
+}
+.linkrow__value {
+  font-size: 14px;
+  font-weight: 700;
+}
+.linkrow__more {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+  font-family: var(--thai);
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--moss);
+}
+
+/* ── rules ─────────────────────────────────────────────────────────────── */
+/* Beside the steppers where there is room; centred above them on a phone. */
+.points--edit {
+  justify-content: center;
+}
+.points__steps {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 150px;
+  gap: 6px;
+}
+.points__steps .row {
+  min-height: 0;
 }

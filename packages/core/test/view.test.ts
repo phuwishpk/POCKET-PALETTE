@@ -1,0 +1,102 @@
+import { expect, test } from 'vitest';
+import { viewFor } from '../src/index';
+import type { Action } from '../src/index';
+import { deepFreeze, localGame, onlineGame, onlineToPlace1, place, run, toPlace1 } from './helpers';
+
+test('target and options never reach guessers or spectators before reveal', () => {
+  let s = onlineGame(4);
+  const steps: Action[] = [
+    { type: 'pickTarget', playerId: 'a', index: 0 },
+    { type: 'submitClue', playerId: 'a', text: 'sea' },
+    place('b', 1),
+    place('c', 2),
+    place('d', 3),
+    { type: 'submitClue', playerId: 'a', text: 'deep sea' },
+    place('b', 4),
+    place('c', 5),
+  ];
+  for (const a of [null, ...steps]) {
+    if (a) s = run(s, a);
+    for (const who of ['b', 'c', 'd', null, 'nobody']) {
+      const v = viewFor(s, who);
+      expect(v.round!.target).toBeNull();
+      expect(v.round!.options).toBeNull();
+      expect(JSON.stringify(v)).not.toContain('seed');
+      expect(v.you).toBe(who === 'nobody' ? null : who);
+    }
+  }
+  expect(viewFor(onlineGame(4), 'a').round!.options).toHaveLength(3);
+  expect(viewFor(s, 'a').round!.target).toBe(s.round!.target);
+  expect(viewFor(s, 'a').round!.options).toBeNull(); // only needed while picking
+  s = run(s, place('d', 6));
+  expect(s.phase).toBe('reveal');
+  expect(viewFor(s, null).round!.target).toBe(s.round!.target);
+  expect(viewFor(s, 'b').round!.gains).toEqual(s.round!.gains);
+  expect(viewFor(run(s, { type: 'endGame', by: 'a' }), 'c').round!.target).toBe(s.round!.target);
+});
+
+test('the caller sees the options before picking, and no target yet', () => {
+  const v = viewFor(onlineGame(4), 'a');
+  expect(v.round!.target).toBeNull();
+  expect(v.round!.options).toEqual(onlineGame(4).round!.options);
+});
+
+test('together: own peg only until the phase closes', () => {
+  let s = run(onlineToPlace1(onlineGame(4, { place: 'together' })), place('b', 9), place('c', 9));
+  expect(viewFor(s, 'b').round!.pegs).toEqual([{ playerId: 'b', n: 1, cell: 9 }]);
+  expect(viewFor(s, 'a').round!.pegs).toEqual([]); // the caller gets no early look either
+  expect(viewFor(s, null).round!.pegs).toEqual([]);
+  expect(viewFor(s, 'd').round!.done).toEqual(['b', 'c']);
+  s = run(s, place('d', 9));
+  expect(s.phase).toBe('clue2');
+  expect(viewFor(s, null).round!.pegs).toHaveLength(3);
+  s = run(s, { type: 'submitClue', playerId: 'a', text: 'deep' }, place('c', 10));
+  expect(viewFor(s, 'b').round!.pegs).toHaveLength(3); // first pegs stay public; c's second is hidden
+  expect(viewFor(s, 'c').round!.pegs).toHaveLength(4);
+});
+
+test('turn by turn every peg is public at once', () => {
+  const s = run(onlineToPlace1(onlineGame(4)), place('b', 9));
+  expect(viewFor(s, 'd').round!.pegs).toEqual([{ playerId: 'b', n: 1, cell: 9 }]);
+});
+
+test('final flag and view extras', () => {
+  const v = viewFor(toPlace1(localGame(3)), null);
+  expect(v).toMatchObject({ mode: 'local', phase: 'place1', paused: false, final: false, hostId: 'p1', you: null, winners: [] });
+  expect(v.round).toMatchObject({ n: 1, callerId: 'p1', turnId: 'p2', placing: 1, void: false, gains: null, clues: ['ทะเล'] });
+  expect(v.waiting!.key).toBe('1:place1:p2');
+  expect(v.players.map((p) => p.name)).toEqual(['MALI', 'TON', 'FAH']);
+  expect(viewFor(localGame(3), null).round!.placing).toBeNull();
+});
+
+test('final is true only at a reveal that ends the game', () => {
+  let s = toPlace1(localGame(3, { goal: 10, clues: 1 }));
+  s = { ...s, players: s.players.map((p, i) => ({ ...p, score: [0, 9, 0][i] })) };
+  expect(viewFor(s, null).final).toBe(false);
+  s = run(s, place('p2', s.round!.target!), place('p3', 0), { type: 'next', by: 'p1' });
+  expect(viewFor(s, null).final).toBe(true);
+  expect(viewFor(run(s, { type: 'next', by: 'p1' }), null)).toMatchObject({ phase: 'gameover', final: false, winners: ['p2'] });
+});
+
+test('paused shows in the view', () => {
+  const v = viewFor(run(onlineGame(3), { type: 'disconnect', playerId: 'c' }), 'a');
+  expect(v.paused).toBe(true);
+  expect(v.waiting).toBeNull();
+});
+
+test('a view shares nothing with the state it came from', () => {
+  const s = deepFreeze(run(onlineToPlace1(onlineGame(4)), place('b', 9)));
+  const v = viewFor(s, 'a');
+  v.players[0].score = 99;
+  v.round!.pegs[0].cell = 0;
+  v.round!.clues.push('x');
+  v.settings.goal = 5;
+  expect(s.players[0].score).toBe(0);
+  expect(s.round!.pegs[0].cell).toBe(9);
+  expect(s.settings.goal).toBe(30);
+});
+
+test('the lobby has no round', () => {
+  const s = run(run(toPlace1(localGame(3)), { type: 'endGame', by: 'p1' }), { type: 'again', by: 'p1' });
+  expect(viewFor(s, null)).toMatchObject({ phase: 'lobby', round: null, waiting: null, final: false });
+});

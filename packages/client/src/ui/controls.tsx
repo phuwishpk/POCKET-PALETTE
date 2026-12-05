@@ -95,8 +95,8 @@ export function Segmented<T extends string | number>(p: {
   );
 }
 
-/** Title bar with an optional back button. Escape goes back too. */
-export function ScreenHeader({ title, sub, back }: { title: string; sub?: string; back?: string }) {
+/** Title bar with an optional back button. Escape goes back too. `end` sits at the far side. */
+export function ScreenHeader({ title, sub, back, end }: { title: string; sub?: string; back?: string; end?: ComponentChildren }) {
   useEffect(() => {
     if (back === undefined) return;
     const onKey = (e: KeyboardEvent): void => {
@@ -115,6 +115,7 @@ export function ScreenHeader({ title, sub, back }: { title: string; sub?: string
       )}
       <h1 class="head__title">{title}</h1>
       {sub !== undefined && <span class="head__sub">{sub}</span>}
+      {end !== undefined && <span class="head__end">{end}</span>}
     </header>
   );
 }

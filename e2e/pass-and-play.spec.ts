@@ -9,6 +9,22 @@ test('home shows the menu', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'HOW TO PLAY' })).toBeVisible();
 });
 
+test('a browser that cannot run the game is told so by the page itself', async ({ browser, page }) => {
+  // The nearest thing to a browser too old for the game's code: one that runs none of it.
+  const old = await browser.newContext({ javaScriptEnabled: false });
+  const stuck = await old.newPage();
+  await stuck.goto('/');
+  await expect(stuck.getByText(/เบราว์เซอร์นี้เก่าเกินไป/)).toBeVisible();
+  await expect(stuck.getByText(/too old/)).toBeVisible();
+  await old.close();
+
+  // Where the game runs, the line makes way for it.
+  await page.goto('/');
+  await expect(page.getByRole('link', { name: /PASS & PLAY/ })).toBeVisible();
+  await expect(page.getByText(/เบราว์เซอร์นี้เก่าเกินไป/)).toHaveCount(0);
+  await expect(page.getByText(/too old/)).toHaveCount(0);
+});
+
 test('language and sound choices stick after a reload', async ({ page }) => {
   await page.goto('/#/options');
   await page.getByRole('button', { name: 'EN', exact: true }).click();

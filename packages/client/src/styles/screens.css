@@ -96,12 +96,6 @@
 .menu__item--primary .menu__sub {
   color: var(--leaf);
 }
-.menu__soon {
-  margin-left: auto;
-  padding: 2px 6px;
-  border: 3px solid var(--moss);
-  font-size: 12px;
-}
 /* The two small entries share a row when the menu is a column of big buttons. */
 .menu__item--half {
   grid-column: span 1;
@@ -420,9 +414,6 @@
     display: block;
     font-size: 15px;
     text-align: right;
-  }
-  .menu__soon {
-    margin-left: 0;
   }
   .home__foot {
     margin-top: auto;
@@ -1948,4 +1939,372 @@
   .over .strip {
     display: none;
   }
+}
+
+/* ── home: back to a room, and the code row ────────────────────────────── */
+/* A phone is where a friend's code arrives: it can be typed on the first screen. */
+.menu__code {
+  grid-column: span 2;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.menu__coderow {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+.menu__coderow .field {
+  flex: 1;
+  min-width: 0;
+}
+.menu__coderow .field__label {
+  font-weight: 600;
+  color: var(--moss);
+}
+.menu__coderow .btn {
+  min-height: 48px;
+}
+@media (min-width: 720px) {
+  .menu__code {
+    display: none;
+  }
+}
+/* With something to go back to, the menu is longer: the little board makes way for it. */
+.home--long .home__mini {
+  display: none;
+}
+/* A game and a room to go back to make six rows: on a wide screen that is not tall they sit closer. */
+@media (min-width: 1024px) and (min-height: 700px) and (max-height: 899px) {
+  .home--full .menu {
+    gap: 8px;
+  }
+  .home--full .menu__item {
+    min-height: 52px;
+  }
+}
+
+/* ── link play: who you are, and the door of a room ────────────────────── */
+.who__row {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+}
+.who__row .field {
+  flex: 1;
+  min-width: 0;
+}
+/* The peg is the way into the character editor: it sits on a shadow like every other button. */
+.who__peg {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 48px;
+  height: 48px;
+}
+.who__peg .peg-tile {
+  box-shadow: 3px 3px 0 var(--leaf);
+}
+.who__peg:active .peg-tile {
+  transform: translate(3px, 3px);
+  box-shadow: none;
+}
+
+.roomcard {
+  align-items: center;
+  gap: 4px;
+}
+.roomcard__tag,
+.room__tag {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--moss);
+}
+.roomcard__code,
+.room__code {
+  font-size: 44px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 4px;
+}
+
+/* The way to a room of your own: what went wrong with the last try, then the button. */
+.newroom {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.door__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+}
+.door__row .field {
+  grid-column: span 2;
+}
+.door__row .btn {
+  min-height: 48px;
+}
+@media (min-width: 600px) {
+  .door__row {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: end;
+  }
+  .door__row .field {
+    grid-column: auto;
+  }
+}
+
+/* ── lobby ─────────────────────────────────────────────────────────────── */
+/* The link light of the handheld: three bars and a word. */
+.sign {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.sign__bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 14px;
+}
+.sign__bars i {
+  width: 4px;
+  height: 6px;
+  background: var(--ink);
+}
+.sign__bars i:nth-child(2) {
+  height: 10px;
+}
+.sign__bars i:nth-child(3) {
+  height: 14px;
+}
+.sign--off {
+  color: var(--moss);
+}
+.sign--off .sign__bars i {
+  background: var(--leaf);
+}
+
+.room {
+  gap: 8px;
+}
+.room__top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.room__id {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+}
+.room__id .btn {
+  flex-direction: column;
+  gap: 0;
+  min-height: 48px;
+  margin-top: 4px;
+  padding: 2px 12px;
+  font-size: 15px;
+}
+.room__id .btn__note {
+  font-size: 13px;
+}
+.qr {
+  display: block;
+  flex: none;
+  width: 116px;
+  height: 116px;
+}
+.room__link {
+  font-family: var(--pixel);
+  font-size: 16px;
+}
+
+.lobby__players {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.lobby__count {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: 14px;
+  font-weight: 700;
+}
+.lobby__title {
+  font-size: 14px;
+  font-weight: 700;
+}
+.lseats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lseats__slot {
+  display: flex;
+  min-height: 52px;
+}
+.lseats__slot--free {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  border: 3px dashed var(--moss);
+  color: var(--moss);
+  font-size: 13px;
+  font-weight: 700;
+}
+.lseats__slot--free .thai {
+  font-size: 12px;
+}
+.lseat {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  gap: 8px;
+  min-width: 0;
+  padding: 4px 8px;
+  border: 3px solid var(--ink);
+  background: var(--glass);
+  color: var(--ink);
+  font-family: var(--pixel);
+  text-align: left;
+  text-decoration: none;
+}
+button.lseat {
+  cursor: pointer;
+}
+/* Your own seat is the way to your character: lit, and on a shadow like every other button. */
+.lseat--me {
+  background: var(--ink);
+  color: var(--glass);
+  box-shadow: 3px 3px 0 var(--leaf);
+}
+.lseat--me:active {
+  transform: translate(3px, 3px);
+  box-shadow: none;
+}
+.lseat--off {
+  border-style: dashed;
+}
+.lseat--armed {
+  border-style: dashed;
+  background: var(--leaf);
+}
+/* The words of a seat are sized by the room they have: eight of the widest letters fit on one line. */
+.lseat__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  container-type: inline-size;
+}
+.lseat__name {
+  font-size: 15px;
+  font-size: clamp(11px, calc(100cqw / 8.2), 15px);
+  font-weight: 700;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+.lseat__tags {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--moss);
+}
+.lseat__tags:empty {
+  display: none;
+}
+.lseat--me .lseat__tags {
+  color: var(--leaf);
+}
+.lseat--armed .lseat__tags {
+  color: var(--ink);
+}
+.linkrow__also {
+  font-family: var(--thai);
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--moss);
+}
+.lobby__wait {
+  text-align: center;
+}
+
+/* On a narrow screen the rules in short take the whole row; the way on sits up beside the title. */
+@media (max-width: 479px) {
+  .lobby__rules {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 10px;
+  }
+  .lobby__rules .linkrow__text {
+    display: contents;
+  }
+  .lobby__rules .linkrow__more {
+    grid-area: 1 / 2;
+    margin-left: 0;
+  }
+  .lobby__rules .linkrow__value,
+  .lobby__rules .linkrow__also {
+    grid-column: 1 / -1;
+  }
+}
+
+/* One column: the table comes before the rules, as on the handheld's own screen. */
+@media (max-width: 899px) {
+  .lobby .split__col {
+    display: contents;
+  }
+  .lobby .room {
+    order: 1;
+  }
+  .lobby .lobby__players {
+    order: 2;
+  }
+  .lobby .lobby__rules {
+    order: 3;
+  }
+}
+@media (min-width: 900px) {
+  .qr {
+    width: 148px;
+    height: 148px;
+  }
+  .room__code {
+    font-size: 56px;
+  }
+  .lseats__slot {
+    min-height: 58px;
+  }
+}
+
+/* The line to the room is down and being remade: said over whatever screen is up. */
+.netbar {
+  position: fixed;
+  z-index: 5;
+  top: calc(env(safe-area-inset-top) + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 24px);
+  padding: 6px 12px;
+  border: 3px solid var(--glass);
+  background: var(--ink);
+  color: var(--glass);
+  font-family: var(--thai);
+  font-weight: 700;
+  font-size: 14px;
+  white-space: nowrap;
 }

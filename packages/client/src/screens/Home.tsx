@@ -1,11 +1,13 @@
-import { cellColor } from '@pocket-palette/core';
+import { cellColor, readRoomCode } from '@pocket-palette/core';
 import type { Shape } from '@pocket-palette/core';
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { t } from '../i18n';
 import { game } from '../local/store';
+import { lastRoom } from '../net/seat';
 import { prefs, setPref } from '../prefs';
-import { to } from '../router';
+import { go, to } from '../router';
 import { Arrow, Chip, Segmented } from '../ui/controls';
+import { CodeField, isBadCode } from '../ui/fields';
 import { PegSprite } from '../ui/Peg';
 
 interface DemoPeg {
@@ -61,6 +63,13 @@ function DemoBoard({ kind, cols, rows, pegs }: { kind: 'mini' | 'hero'; cols: nu
 export function Home() {
   const { sound, lang } = prefs.value;
   const saved = game.value;
+  /** The room this device sat in last, while its seat is likely still kept. */
+  const room = lastRoom();
+  const [code, setCode] = useState('');
+  const typed = readRoomCode(code);
+  /** What was going on comes first, and the first entry is the one lit up. */
+  const first = saved ? 'continue' : room !== null ? 'rejoin' : 'link';
+  const lit = (entry: string): string => (entry === first ? 'menu__item menu__item--primary' : 'menu__item');
   const menu = useRef<HTMLElement>(null);
 
   // Up and down move through the menu from anywhere on the screen, like a D-pad.
@@ -81,7 +90,7 @@ export function Home() {
 
   return (
     <main class="screen">
-      <div class="home">
+      <div class={saved && room !== null ? 'home home--long home--full' : saved || room !== null ? 'home home--long' : 'home'}>
         <div class="home__left">
           <div class="home__brand">
             <div class="chips">
@@ -102,7 +111,7 @@ export function Home() {
 
           <nav class="menu" ref={menu} aria-label={t('menu.label')}>
             {saved && (
-              <a class="menu__item menu__item--primary" href={to('/play')}>
+              <a class={lit('continue')} href={to('/play')}>
                 <span class="menu__label">
                   <Arrow blink />
                   CONTINUE
@@ -110,21 +119,46 @@ export function Home() {
                 <span class="menu__sub">{saved.phase === 'gameover' ? t('menu.continue.over') : t('menu.continue', { n: saved.round?.n ?? 1 })}</span>
               </a>
             )}
-            <a class={`menu__item${saved ? '' : ' menu__item--primary'}`} href={to('/setup')}>
+            {room !== null && (
+              <a class={lit('rejoin')} href={to(`/r/${room}`)}>
+                <span class="menu__label">
+                  {first === 'rejoin' && <Arrow blink />}
+                  REJOIN {room}
+                </span>
+                <span class="menu__sub">{t('menu.rejoin')}</span>
+              </a>
+            )}
+            <a class={lit('link')} href={to('/link')}>
               <span class="menu__label">
-                {!saved && <Arrow blink />}
-                PASS &amp; PLAY
-              </span>
-              <span class="menu__sub">{t('menu.pass')}</span>
-            </a>
-            {/* Link Play arrives with the room server. */}
-            <button type="button" class="menu__item" disabled>
-              <span class="menu__label">
+                {first === 'link' && <Arrow blink />}
                 LINK PLAY
-                <span class="menu__soon">SOON</span>
               </span>
               <span class="menu__sub">{t('menu.link')}</span>
-            </button>
+            </a>
+            {/* A phone is what a friend's code arrives on: there it can be typed straight away. */}
+            <form
+              class="menu__code"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (typed !== null) go(`/r/${typed}`);
+              }}
+            >
+              <div class="menu__coderow">
+                <CodeField label={t('home.code')} value={code} onChange={setCode} invalid={isBadCode(code)} />
+                <button type="submit" class="btn" disabled={typed === null}>
+                  JOIN
+                </button>
+              </div>
+              {isBadCode(code) && (
+                <p class="note note--alert" role="status">
+                  {t('code.bad')}
+                </p>
+              )}
+            </form>
+            <a class="menu__item" href={to('/setup')}>
+              <span class="menu__label">PASS &amp; PLAY</span>
+              <span class="menu__sub">{t('menu.pass')}</span>
+            </a>
             <a class="menu__item menu__item--half" href={to('/how')}>
               <span class="menu__label">HOW TO PLAY</span>
               <span class="menu__sub">{t('menu.how')}</span>

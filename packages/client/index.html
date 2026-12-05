@@ -16,7 +16,16 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app">
+      <!-- The game takes this place as soon as it runs. A browser that cannot run it is left with these lines. -->
+      <div class="boot">
+        <p class="boot__name">POCKET PALETTE</p>
+        <div class="boot__late">
+          <p lang="th">ถ้าหน้านี้ค้างอยู่อย่างนี้ แปลว่าเบราว์เซอร์นี้เก่าเกินไปสำหรับเกม หรือปิด JavaScript ไว้ ลองอัปเดตเบราว์เซอร์ หรือเปิดด้วย Chrome, Safari, Edge หรือ Firefox รุ่นล่าสุด</p>
+          <p lang="en">If this page stays as it is, the browser is too old for the game, or has JavaScript switched off. Update it, or open the game in a current Chrome, Safari, Edge or Firefox.</p>
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

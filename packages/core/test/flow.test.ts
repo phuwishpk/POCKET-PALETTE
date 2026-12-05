@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { SHAPES, apply, cellOf, checkClue, checkName, createGame, gridOf, guessOrder, isCell, placingN, reduce, turnOf } from '../src/index.ts';
-import { deepFreeze, err, localGame, place, run, toPlace1 } from './helpers.ts';
+import { deepFreeze, err, localGame, onlineLobby, place, run, toPlace1 } from './helpers.ts';
 
 const g = gridOf('M');
 const T = cellOf(g, 10, 5);
@@ -127,6 +127,31 @@ test('clues and names', () => {
   expect(checkName('สมชาย')).toBe('สมชาย');
   expect(checkName('ก้'.repeat(9))).toBe('ก้'.repeat(8)); // a tone mark is never cut off its consonant
   expect(checkName('a​b\tc')).toBe('ab c'); // invisible characters cannot disguise a duplicate
+});
+
+test('a name nobody can see is no name, and unseen characters cannot tell two names apart', () => {
+  // Fillers that show as a gap, and marks that show as nothing at all.
+  const unseen = ['ㅤ', 'ᅟᅠ', 'ﾠ', '⠀⠀', '͏', '️', '\u{E0100}', '឴឵', '᠋', ' ㅤ​⠀ '];
+  for (const name of unseen) {
+    const said = Array.from(name, (c) => c.codePointAt(0)!.toString(16)).join(' ');
+    expect(checkName(name), said).toBeNull();
+    expect(checkClue(name, 1, true), said).toBeNull();
+  }
+  expect(checkName('TONㅤ')).toBe('TON');
+  expect(checkName('⠀TON')).toBe('TON');
+  expect(checkName('T️O͏N')).toBe('TON');
+  // A filler shows as a gap, and is kept as one.
+  expect(checkName('TㅤON')).toBe('T ON');
+  expect(checkClue('sea️', 1, true)).toBe('sea');
+  expect(checkClue('sea⠀blue', 1, true)).toBeNull(); // two words
+  expect(checkClue('sea⠀blue', 2, true)).toBe('sea blue');
+
+  // In a room: the second TON is the first one in disguise, and a blank name is none.
+  const lobby = onlineLobby(2);
+  expect(err(lobby, { type: 'join', playerId: 'x', name: 'TONㅤ' })).toBe('name-taken');
+  expect(err(lobby, { type: 'join', playerId: 'x', name: 'T͏ON' })).toBe('name-taken');
+  expect(err(lobby, { type: 'join', playerId: 'x', name: 'ㅤ⠀' })).toBe('name-invalid');
+  expect(err(lobby, { type: 'join', playerId: 'x', name: 'TㅤON' })).toBeNull();
 });
 
 test('local setup rejects duplicate or blank names', () => {

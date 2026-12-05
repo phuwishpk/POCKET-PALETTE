@@ -7,8 +7,11 @@ import { GoalCard } from '../ui/GoalCard';
 /**
  * Every rule that can be changed. The screen only proposes: `onChange` owns the settings and may
  * correct them (one shared device always places in turn; placing together always allows sharing a cell).
+ * `readOnly`: the rules are someone else's to set, and are only shown.
  */
-export function Rules({ settings, mode, onChange, back }: { settings: Settings; mode: Mode; onChange: (patch: Partial<Settings>) => void; back: string }) {
+export function Rules(p: { settings: Settings; mode: Mode; onChange: (patch: Partial<Settings>) => void; back: string; readOnly?: boolean }) {
+  const { settings, mode, onChange, back } = p;
+  const locked = p.readOnly === true;
   const { bull, near, far, caller, clues, place, stack, timer, cart } = settings;
   const local = mode === 'local';
   const note = local ? t('rules.local') : place === 'together' ? t('rules.together') : null;
@@ -17,10 +20,15 @@ export function Rules({ settings, mode, onChange, back }: { settings: Settings; 
     <main class="screen">
       <div class="page page--split">
         <ScreenHeader title="RULES" sub={t('rules.sub')} back={back} />
+        {locked && (
+          <p class="note note--alert" role="status">
+            {t('rules.readonly')}
+          </p>
+        )}
 
         <div class="split">
           <div class="split__col">
-            <GoalCard goal={settings.goal} hint={t('goal.hint.rules')} onChange={(goal) => onChange({ goal })} />
+            <GoalCard goal={settings.goal} hint={t('goal.hint.rules')} locked={locked} onChange={(goal) => onChange({ goal })} />
 
             <section class="card">
               <div class="row__text">
@@ -31,13 +39,13 @@ export function Rules({ settings, mode, onChange, back }: { settings: Settings; 
                 <RingDiagram bull={bull} near={near} far={far} />
                 <div class="points__steps">
                   <Row label="BULL" hint={t('rules.bull')}>
-                    <Stepper value={bull} label="BULL" canDec={bull > near + 1} canInc={bull < 9} onDec={() => onChange({ bull: bull - 1 })} onInc={() => onChange({ bull: bull + 1 })} />
+                    <Stepper value={bull} label="BULL" canDec={!locked && bull > near + 1} canInc={!locked && bull < 9} onDec={() => onChange({ bull: bull - 1 })} onInc={() => onChange({ bull: bull + 1 })} />
                   </Row>
                   <Row label="NEAR" hint={t('rules.near')}>
-                    <Stepper value={near} label="NEAR" canDec={near > far} canInc={near < bull - 1} onDec={() => onChange({ near: near - 1 })} onInc={() => onChange({ near: near + 1 })} />
+                    <Stepper value={near} label="NEAR" canDec={!locked && near > far} canInc={!locked && near < bull - 1} onDec={() => onChange({ near: near - 1 })} onInc={() => onChange({ near: near + 1 })} />
                   </Row>
                   <Row label="FAR" hint={t('rules.far')}>
-                    <Stepper value={far} label="FAR" canDec={far > 0} canInc={far < near} onDec={() => onChange({ far: far - 1 })} onInc={() => onChange({ far: far + 1 })} />
+                    <Stepper value={far} label="FAR" canDec={!locked && far > 0} canInc={!locked && far < near} onDec={() => onChange({ far: far - 1 })} onInc={() => onChange({ far: far + 1 })} />
                   </Row>
                 </div>
               </div>
@@ -50,6 +58,7 @@ export function Rules({ settings, mode, onChange, back }: { settings: Settings; 
                 <Segmented
                   label={t('rules.caller')}
                   value={caller}
+                  disabled={locked}
                   options={[
                     { value: 0, text: '0' },
                     { value: 1, text: '+1' },
@@ -62,6 +71,7 @@ export function Rules({ settings, mode, onChange, back }: { settings: Settings; 
                 <Segmented
                   label={t('rules.clues')}
                   value={clues}
+                  disabled={locked}
                   options={[
                     { value: 1, text: '1' },
                     { value: 2, text: '2' },
@@ -73,7 +83,7 @@ export function Rules({ settings, mode, onChange, back }: { settings: Settings; 
                 <Segmented
                   label={t('rules.place')}
                   value={place}
-                  disabled={local}
+                  disabled={locked || local}
                   options={[
                     { value: 'turns', text: t('rules.place.turns'), thai: true },
                     { value: 'together', text: t('rules.place.together'), thai: true },
@@ -85,7 +95,7 @@ export function Rules({ settings, mode, onChange, back }: { settings: Settings; 
                 <Segmented
                   label={t('rules.stack')}
                   value={stack}
-                  disabled={local || place === 'together'}
+                  disabled={locked || local || place === 'together'}
                   options={[
                     { value: 'allow', text: t('rules.stack.allow'), thai: true },
                     { value: 'forbid', text: t('rules.stack.forbid'), thai: true },
@@ -97,6 +107,7 @@ export function Rules({ settings, mode, onChange, back }: { settings: Settings; 
                 <Segmented
                   label={t('rules.timer')}
                   value={timer}
+                  disabled={locked}
                   options={[
                     { value: 0, text: 'OFF' },
                     { value: 30, text: '30S' },
@@ -109,6 +120,7 @@ export function Rules({ settings, mode, onChange, back }: { settings: Settings; 
                 <Segmented
                   label={t('rules.cart')}
                   value={cart}
+                  disabled={locked}
                   options={[
                     { value: 'S', text: 'S 16x8' },
                     { value: 'M', text: 'M 24x12' },
@@ -125,7 +137,7 @@ export function Rules({ settings, mode, onChange, back }: { settings: Settings; 
         <div class="page__end page__end--fill">
           <Btn kind="solid" big raised href={to(back)}>
             OK
-            <span class="btn__note">{t('rules.ok')}</span>
+            <span class="btn__note">{t(locked ? 'rules.ok.back' : 'rules.ok')}</span>
           </Btn>
         </div>
       </div>

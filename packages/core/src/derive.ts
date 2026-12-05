@@ -13,9 +13,14 @@ const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 /** User-perceived characters, so Thai vowels and tone marks stay with their consonant. */
 const graphemes = (text: string): string[] => Array.from(segmenter.segment(text), (s) => s.segment);
 
-/** Drop invisible characters, turn control characters into spaces, collapse runs of whitespace. */
+/** Fillers that show as an empty gap: four from Hangul and the blank Braille cell. A name made of them looks like no name. */
+const GAPS = /[\u115F\u1160\u2800\u3164\uFFA0]/gu;
+/** Characters that show nothing and take no room: joiners, direction marks, variation selectors and their like. */
+const UNSEEN = /[\p{Cf}\p{Default_Ignorable_Code_Point}]/gu;
+
+/** What is left of a text for the eye: gaps become spaces, unseen characters go, runs of whitespace collapse. */
 const tidy = (raw: string): string =>
-  raw.normalize('NFC').replace(/\p{Cf}/gu, '').replace(/[\p{Cc}\s]+/gu, ' ').trim();
+  raw.normalize('NFC').replace(GAPS, ' ').replace(UNSEEN, '').replace(/[\p{Cc}\s]+/gu, ' ').trim();
 
 /** A displayable player name of at most NAME_MAX characters, or null when nothing is left. */
 export function checkName(raw: unknown): string | null {

@@ -170,6 +170,43 @@ a {
   white-space: nowrap;
 }
 
+/* What the page shows until the game has started. A browser that cannot run the game keeps it:
+   after a moment, the lines that say so appear. (The wait is no motion to be spared anyone.) */
+.boot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 24px;
+  color: var(--glass);
+  font-family: var(--thai);
+  text-align: center;
+}
+.boot__name {
+  font-family: var(--pixel);
+  font-size: 28px;
+  font-weight: 700;
+}
+.boot__late {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 32em;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.5;
+  visibility: hidden;
+  animation: boot-late 0s 3s forwards !important;
+}
+@keyframes boot-late {
+  to {
+    visibility: visible;
+  }
+}
+
 @keyframes pp-blink {
   0%,
   49% {

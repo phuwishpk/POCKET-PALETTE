@@ -19,7 +19,10 @@ addEventListener('click', (e) => {
   if (hit && !hit.closest('[data-quiet]')) sfx('tap');
 });
 
-render(<App />, document.getElementById('app')!);
+const root = document.getElementById('app')!;
+// The page came with a line for browsers that cannot run this. This one can.
+root.textContent = '';
+render(<App />, root);
 
 // The finished build keeps itself on the device, so the game opens and plays with no network.
 // Not while developing: a worker would hand out yesterday's files.

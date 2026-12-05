@@ -12,7 +12,7 @@ import { t } from '../i18n';
 import { standings } from '../play/summary';
 import { prefs, setPref } from '../prefs';
 import { Btn, Chip, Ticks } from '../ui/controls';
-import { useMedia } from '../ui/hooks';
+import { useMedia, usePageVisible } from '../ui/hooks';
 import { PegSprite } from '../ui/Peg';
 import { ViewSwitch } from '../ui/ViewSwitch';
 
@@ -25,25 +25,10 @@ const TICKS = 12;
 
 const clock = (seconds: number): string => `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
 
-/**
- * Time left until `deadline` (a Date.now() value), counted down on the page's own clock.
- * Give it the wait as `key`, so a new wait starts a new countdown and `onTimeUp` fires once per wait.
- */
-function Countdown({ deadline, total, onTimeUp }: { deadline: number; total: number; onTimeUp?: () => void }) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const tick = setInterval(() => setNow(Date.now()), 250);
-    return () => clearInterval(tick);
-  }, []);
+/** Two ticks further apart than this: the page was not running in between (a locked screen, another app). */
+const ASLEEP_MS = 2000;
 
-  const left = Math.max(0, Math.ceil((deadline - now) / 1000));
-  const up = left === 0;
-  const fire = useRef(onTimeUp);
-  fire.current = onTimeUp;
-  useEffect(() => {
-    if (up) fire.current?.();
-  }, [up]);
-
+function ClockFace({ left, total }: { left: number; total: number }) {
   return (
     <div class="play__clock">
       <span class={`chip chip--solid${left <= 5 ? ' play__time--low' : ''}`} role="timer" aria-label={t('play.left', { n: left })}>
@@ -54,6 +39,51 @@ function Countdown({ deadline, total, onTimeUp }: { deadline: number; total: num
       </span>
     </div>
   );
+}
+
+/**
+ * Time left until `deadline` (a Date.now() value), for a wait that is timed somewhere else
+ * (online, by the room). Give it the wait as `key`, so a new wait starts a new countdown.
+ */
+function Countdown({ deadline, total }: { deadline: number; total: number }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const tick = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(tick);
+  }, []);
+  return <ClockFace left={Math.max(0, Math.ceil((deadline - now) / 1000))} total={total} />;
+}
+
+/**
+ * A clock the page keeps itself, for one shared device. Give it the wait as `key`.
+ * It only runs while the players can see the board: `held` (the menu is open, the page is in the
+ * background) stops it, and so does a page that slept without being told, which shows as a gap
+ * between two ticks. Whoever was up comes back to the whole time. `onTimeUp` fires once.
+ */
+function OwnClock({ total, held, onTimeUp }: { total: number; held: boolean; onTimeUp?: () => void }) {
+  const whole = total * 1000;
+  const [ms, setMs] = useState(whole);
+  useEffect(() => {
+    setMs(whole);
+    if (held) return;
+    let last = Date.now();
+    const tick = setInterval(() => {
+      const now = Date.now();
+      const gone = now - last;
+      last = now;
+      setMs((left) => (gone > ASLEEP_MS ? whole : Math.max(0, left - gone)));
+    }, 250);
+    return () => clearInterval(tick);
+  }, [held, whole]);
+
+  const up = ms === 0;
+  const fire = useRef(onTimeUp);
+  fire.current = onTimeUp;
+  useEffect(() => {
+    if (up) fire.current?.();
+  }, [up]);
+
+  return <ClockFace left={Math.ceil(ms / 1000)} total={total} />;
 }
 
 /** The game menu: the scores so far, pass over whoever the game waits for, sound, leave. */
@@ -131,11 +161,14 @@ export function Play(p: {
   onNext?: () => void;
   /** Pass over whoever the game is waiting for (the SKIP entry of the menu). */
   onSkip?: () => void;
-  /** The countdown reached zero. Leave it out where something else keeps the time. */
-  onTimeUp?: () => void;
   onQuit: () => void;
-  /** When the current wait runs out, as a Date.now() time. */
+  /** One shared device: this screen keeps the time itself, and says so when it has run out. */
+  ownClock?: boolean;
+  onTimeUp?: () => void;
+  /** A clock kept somewhere else: when the current wait runs out, as a Date.now() time. */
   deadline?: number | null;
+  /** Something the players should know about what just happened, shown where a refusal would be. */
+  notice?: string | null;
 }) {
   const { view } = p;
   const round = view.round;
@@ -148,6 +181,7 @@ export function Play(p: {
   const [fit, setFit] = useState<Fit | null>(null);
   const [menu, setMenu] = useState(false);
   const handheld = useMedia(HANDHELD);
+  const visible = usePageVisible();
 
   const grid = gridOf(view.settings.cart);
   const players = new Map(view.players.map((player) => [player.id, player]));
@@ -314,7 +348,13 @@ export function Play(p: {
           ))}
         </div>
 
-        {deadline !== null && seconds !== null && !allDone && <Countdown key={waitKey} deadline={deadline} total={seconds} onTimeUp={p.onTimeUp} />}
+        {seconds !== null &&
+          !allDone &&
+          (p.ownClock ? (
+            <OwnClock key={waitKey} total={seconds} held={menu || !visible} onTimeUp={p.onTimeUp} />
+          ) : (
+            deadline !== null && <Countdown key={waitKey} deadline={deadline} total={seconds} />
+          ))}
 
         <div
           class="order"
@@ -346,10 +386,16 @@ export function Play(p: {
       />
 
       <footer class={`play__bar${handheld ? ' play__bar--pads' : ''}${allDone ? ' play__bar--done' : ''}`}>
-        {error !== null && (
+        {error !== null ? (
           <p class="play__toast" role="alert">
             {t(error === 'own-cell' || error === 'cell-taken' ? `err.${error}` : 'err.other')}
           </p>
+        ) : (
+          p.notice && (
+            <p class="play__toast" role="status">
+              {p.notice}
+            </p>
+          )
         )}
 
         {allDone ? (

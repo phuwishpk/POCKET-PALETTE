@@ -37,3 +37,15 @@ export function useSize(ref: RefObject<HTMLElement | null>): { width: number; he
 export const useWidth = (ref: RefObject<HTMLElement | null>): number => useSize(ref).width;
 
 export const prefersReducedMotion = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** Is the page on screen right now? False while its tab is in the background or the device is locked. */
+export function usePageVisible(): boolean {
+  const [visible, setVisible] = useState(() => document.visibilityState === 'visible');
+  useEffect(() => {
+    const update = (): void => setVisible(document.visibilityState === 'visible');
+    update();
+    document.addEventListener('visibilitychange', update);
+    return () => document.removeEventListener('visibilitychange', update);
+  }, []);
+  return visible;
+}

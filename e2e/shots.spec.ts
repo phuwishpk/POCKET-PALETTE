@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { expectSoundLayout } from './audit';
+import { sizeOf } from './sizes';
 
 /**
  * Pictures of every screen at every size, for checking the layout by eye:
@@ -25,7 +26,7 @@ for (const screen of SCREENS) {
     await page.evaluate(() => document.fonts.ready);
     await page.screenshot({ path: `e2e/shots/${screen.name}-${info.project.name}.png` });
 
-    const scrolls = screen.scrolls?.includes(info.project.name) ?? false;
+    const scrolls = screen.scrolls?.includes(sizeOf(info)) ?? false;
     await expectSoundLayout(page, { fits: !scrolls });
     if (scrolls) {
       // A screen taller than the window gets a second picture of its lower end.
@@ -81,7 +82,7 @@ test('shot: a round of eight players, from the hand-over to the winner', async (
     // Moving parts are shown where they come to rest: the board after it has tilted, the target frame unlit.
     await page.screenshot({ path: `e2e/shots/${name}-${info.project.name}.png`, animations: 'disabled' });
     // The screens of a game show everything at once, even with all eight players.
-    await expectSoundLayout(page, { fits: !(form && info.project.name === SHORT) });
+    await expectSoundLayout(page, { fits: !(form && sizeOf(info) === SHORT) });
   };
   const press = (name: string | RegExp) => page.getByRole('button', { name }).click();
   const place = async (label: string): Promise<void> => {
@@ -113,7 +114,7 @@ test('shot: a round of eight players, from the hand-over to the winner', async (
   // (A2 is then under A1, not beside it). Cells too small for a fingertip get the D-pad and loupe; big ones do not.
   const a1 = (await page.getByRole('button', { name: 'A1', exact: true }).boundingBox())!;
   const a2 = (await page.getByRole('button', { name: 'A2', exact: true }).boundingBox())!;
-  expect(Math.abs(a2.y - a1.y) < 1 ? 'lying down' : 'upright').toBe(LYING.includes(info.project.name) ? 'lying down' : 'upright');
+  expect(Math.abs(a2.y - a1.y) < 1 ? 'lying down' : 'upright').toBe(LYING.includes(sizeOf(info)) ? 'lying down' : 'upright');
   await expect(page.locator('.dpad')).toHaveCount(a1.width < 40 ? 1 : 0);
   await press('2D');
   await shot('play-2d');

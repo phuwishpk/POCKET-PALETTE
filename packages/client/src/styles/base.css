@@ -72,6 +72,8 @@ html,
 body {
   margin: 0;
   height: 100%;
+  /* No rubber band and no pull-to-reload in the middle of a turn. Safari reads this from the root element. */
+  overscroll-behavior: none;
 }
 
 body {
@@ -83,7 +85,6 @@ body {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   -webkit-tap-highlight-color: transparent;
-  overscroll-behavior: none;
 }
 
 #app {

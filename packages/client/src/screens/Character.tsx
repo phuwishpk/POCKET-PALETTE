@@ -49,7 +49,8 @@ export function Character(p: {
   const grid = useRef<HTMLDivElement>(null);
   /** While a finger or the mouse is down: the tone being laid, and the last dot it touched. */
   const stroke = useRef<{ tone: Tone; last: number } | null>(null);
-  const byPointer = useRef(false);
+  /** A press has painted its dot already: the click that ends the same press must not paint it again. */
+  const pressed = useRef(false);
 
   // A canvas that shows a ready-made head means "I want that head", not a drawing of it.
   const stock = SHAPES.find((shape) => STOCK_ART[shape] === canvas) ?? null;
@@ -78,7 +79,7 @@ export function Character(p: {
     if (dot === null) return;
     const tone = toneFor(dot);
     stroke.current = { tone, last: dot };
-    byPointer.current = true;
+    pressed.current = true;
     // The stroke goes on when the pointer strays off the grid and comes back.
     grid.current?.setPointerCapture(e.pointerId);
     setAt(dot);
@@ -96,15 +97,18 @@ export function Character(p: {
 
   const endStroke = (): void => {
     stroke.current = null;
-    // The click that follows a press comes before this timer; the next key press comes after it.
-    setTimeout(() => {
-      byPointer.current = false;
-    }, 0);
   };
 
-  /** Space and Enter on a dot, and screen readers that click without pressing. */
+  /**
+   * Space and Enter on a dot, and screen readers that click without pressing.
+   * A click made with a finger or the mouse counts its presses in `detail`, and is the end of a press
+   * that has painted already. How long the browser takes to send it does not matter: an iPad sends it
+   * well after the finger has lifted.
+   */
   const onClick = (e: MouseEvent): void => {
-    if (byPointer.current) return;
+    const endsPress = e.detail !== 0 && pressed.current;
+    pressed.current = false;
+    if (endsPress) return;
     const hit = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-dot]') : null;
     if (!hit) return;
     const dot = Number(hit.dataset.dot);

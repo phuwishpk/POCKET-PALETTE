@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { sfx } from '../audio';
+import { t } from '../i18n';
 import { go, redirect } from '../router';
 import { GameOver } from '../screens/GameOver';
 import { Handoff } from '../screens/Handoff';
@@ -15,12 +16,9 @@ export function LocalGame() {
   const v = view.value;
   const round = v?.round ?? null;
   const waitKey = v?.waiting?.key ?? null;
-  const seconds = v?.waiting?.seconds ?? null;
 
-  // The clock of a wait starts when the wait is first shown here. It is not saved:
-  // coming back to a turn gives that player the full time again.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const deadline = useMemo(() => (seconds === null ? null : Date.now() + seconds * 1000), [waitKey, seconds]);
+  /** Whoever ran out of time last, until something else happens: the turn did not move on by itself. */
+  const [passed, setPassed] = useState<string | null>(null);
 
   /** A reveal that was already up when this screen opened has been seen: its pawns do not walk again. */
   const seen = useRef(v?.phase === 'reveal' ? (round?.n ?? null) : null);
@@ -33,14 +31,22 @@ export function LocalGame() {
 
   /** "Go on" from a finished placing phase or from the reveal, with the jingle for where it leads. */
   const next = (): void => {
+    setPassed(null);
     if (send({ type: 'next', by: HOST }) !== null) return;
     const phase = game.value?.phase;
     if (phase === 'reveal') sfx('reveal');
     else if (phase === 'gameover') sfx('win');
   };
   /** Pass over whoever the game is waiting for. Quoting the wait makes a late timer harmless. */
-  const skip = (): void => {
-    if (waitKey !== null) send({ type: 'timeout', key: waitKey });
+  const skip = (): boolean => {
+    setPassed(null);
+    return waitKey !== null && send({ type: 'timeout', key: waitKey }) === null;
+  };
+  /** The clock of the placing screen ran out. That screen keeps the time: it is not saved, and
+   *  coming back to a turn (a reload, the menu, a locked device) gives that player the whole time again. */
+  const timeUp = (): void => {
+    const late = v.players.find((p) => p.id === v.waiting?.ids[0]);
+    if (skip() && late) setPassed(late.name);
   };
 
   if (v.phase === 'gameover') {
@@ -78,12 +84,21 @@ export function LocalGame() {
         <Play
           view={v}
           seat={round.turnId}
-          deadline={deadline}
-          onPlace={(cell) => (round.turnId === null ? 'not-your-turn' : send({ type: 'placePeg', playerId: round.turnId, cell }))}
-          onUndo={() => send({ type: 'undo' })}
+          ownClock
+          notice={passed === null ? null : t('play.timeup', { name: passed })}
+          onPlace={(cell) => {
+            if (round.turnId === null) return 'not-your-turn';
+            const refused = send({ type: 'placePeg', playerId: round.turnId, cell });
+            if (refused === null) setPassed(null);
+            return refused;
+          }}
+          onUndo={() => {
+            setPassed(null);
+            send({ type: 'undo' });
+          }}
           onNext={next}
           onSkip={skip}
-          onTimeUp={skip}
+          onTimeUp={timeUp}
           onQuit={() => go('/')}
         />
       );

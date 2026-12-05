@@ -68,6 +68,8 @@ const TEXT: Record<string, [string, string]> = {
   'setup.blank': ['ใส่ชื่อให้ครบทุกคนก่อน', 'Every player needs a name first'],
   'setup.duplicate': ['มีชื่อซ้ำกัน เปลี่ยนให้ไม่ซ้ำก่อน', 'Two players share a name. Change one first.'],
   'setup.replace': ['เริ่มเกมใหม่จะทับเกมที่เล่นค้างไว้', 'A new game replaces the one in progress'],
+  'setup.replace.sure': ['กด START อีกครั้งเพื่อเริ่มเกมใหม่ · เกมที่ค้างไว้จะหายไป', 'Press START again for a new game · the one in progress will be gone'],
+  'setup.again': ['กดอีกครั้งเพื่อยืนยัน', 'Press again to confirm'],
 
   'char.canvas': ['ตารางวาดหัวตัวละคร 8 x 8 จุด', 'Drawing grid for the head, 8 by 8 dots'],
   'char.dot': ['แถว {y} ช่อง {x} {tone}', 'Row {y}, column {x}, {tone}'],
@@ -157,6 +159,7 @@ const TEXT: Record<string, [string, string]> = {
   'play.aim.taken': ['ช่องนี้มีหมากแล้ว เลือกช่องอื่น', 'This cell is taken. Choose another.'],
   'play.spoken': ['ฟังจากผู้ใบ้', 'Listen to the caller'],
   'play.left': ['เหลือ {n} วินาที', '{n} seconds left'],
+  'play.timeup': ['หมดเวลา · ข้าม {name}', 'Out of time · {name} was passed over'],
   'play.order': ['ลำดับปักหมาก', 'Placing order'],
   'play.order.done': ['ปักแล้ว', 'done'],
   'play.order.now': ['กำลังปัก', 'placing now'],

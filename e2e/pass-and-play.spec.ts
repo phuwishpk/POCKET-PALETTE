@@ -211,7 +211,7 @@ test('character: a copy of someone else is refused, and going back keeps the old
   await expect(page.getByRole('link', { name: 'ออกแบบตัวละครของ FAH', exact: true }).locator('svg')).toHaveAttribute('data-shape', 'pyra');
 });
 
-test('character: dragging paints a line, and tapping a dot of the brush tone rubs it out', async ({ page }) => {
+test('character: dragging paints a line, and tapping a dot of the brush tone rubs it out', async ({ page, browserName }) => {
   await page.goto('/#/setup/peg/1');
   await page.getByRole('button', { name: 'ล้าง' }).click();
   await page.getByRole('button', { name: 'วาดสมมาตร' }).click();
@@ -225,13 +225,20 @@ test('character: dragging paints a line, and tapping a dot of the brush tone rub
   const from = await centre(1, 2);
   const to = await centre(6, 2);
 
-  // A finger, as on a phone or an iPad.
-  const touch = await page.context().newCDPSession(page);
-  const finger = (type: string, at?: { x: number; y: number }) =>
-    touch.send('Input.dispatchTouchEvent', { type: type as 'touchStart', touchPoints: at ? [{ x: Math.round(at.x), y: Math.round(at.y) }] : [] });
-  await finger('touchStart', from);
-  for (let step = 1; step <= 10; step++) await finger('touchMove', { x: from.x + ((to.x - from.x) * step) / 10, y: from.y });
-  await finger('touchEnd');
+  if (browserName === 'chromium') {
+    // A finger, as on a phone or an iPad. Only Chrome lets a test put down a raw touch and move it.
+    const touch = await page.context().newCDPSession(page);
+    const finger = (type: string, at?: { x: number; y: number }) =>
+      touch.send('Input.dispatchTouchEvent', { type: type as 'touchStart', touchPoints: at ? [{ x: Math.round(at.x), y: Math.round(at.y) }] : [] });
+    await finger('touchStart', from);
+    for (let step = 1; step <= 10; step++) await finger('touchMove', { x: from.x + ((to.x - from.x) * step) / 10, y: from.y });
+    await finger('touchEnd');
+  } else {
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 10 });
+    await page.mouse.up();
+  }
   expect((await drawn(page)).slice(16, 24)).toBe('01111110');
 
   // A mouse, with the highlight brush: the stroke goes over the ink.
@@ -453,6 +460,12 @@ test('a guesser who runs out of time is passed over', async ({ page }) => {
   await expect(placedPegs(page)).toHaveCount(0);
   // The next player starts with a full clock, not with what was left of the last one.
   await expect(clock).toContainText(/00:(30|2[789])/);
+  // Nobody has to guess why the turn moved on. The note goes when the next peg is in.
+  const note = page.getByText('หมดเวลา · ข้าม TON');
+  await expect(note).toBeVisible();
+  await placeAt(page, 'C11');
+  await expect(placedPegs(page)).toHaveCount(1);
+  await expect(note).toHaveCount(0);
 });
 
 test('the aim moves with the arrow keys, Enter places and Escape lets go', async ({ page }) => {
@@ -515,4 +528,163 @@ test('PLAY AGAIN keeps the players and starts from zero', async ({ page }) => {
 test('with no game to play, the play screen leads to the setup', async ({ page }) => {
   await page.goto('/#/play');
   await expect(page).toHaveURL(/#\/setup$/);
+});
+
+// ── fingers, clocks and second thoughts ─────────────────────────────────────
+
+/** Who has finished placing, as the saved game has it. */
+const savedDone = (page: Page): Promise<string[]> => page.evaluate(() => JSON.parse(localStorage.getItem('pp.local.v1')!).round.done);
+
+/** Three players, the first clue is out, and TON is up with thirty seconds on a clock the test can move. */
+async function tonIsUp(page: Page): Promise<void> {
+  await page.clock.install();
+  await setupGame(page, { goal: 30, players: 3 });
+  await pickFirstOption(page);
+  await expect(page.getByTestId('turn')).toContainText('TON');
+  await expect(page.getByRole('timer')).toContainText(/00:(30|29)/);
+}
+
+/** What the page is told when it is put in the background or brought back. */
+const setVisible = (page: Page, visible: boolean): Promise<void> =>
+  page.evaluate((state) => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, visible ? 'visible' : 'hidden');
+
+for (const late of [false, true]) {
+  test(`character: a press paints a dot once${late ? ', however late the browser sends its click' : ''}`, async ({ page, hasTouch }) => {
+    await page.goto('/#/setup/peg/2');
+    await page.getByRole('button', { name: 'ล้าง' }).click();
+    if (late) {
+      // An iPad sends the click of a tap only after the page has finished with the touch itself.
+      // Here every click is held back for a moment, to arrive the same way.
+      await page.evaluate(() => {
+        addEventListener(
+          'click',
+          (e) => {
+            if (!e.isTrusted) return;
+            e.stopImmediatePropagation();
+            const again = new MouseEvent('click', { bubbles: true, cancelable: true, detail: e.detail, clientX: e.clientX, clientY: e.clientY });
+            setTimeout(() => e.target?.dispatchEvent(again), 50);
+          },
+          true,
+        );
+      });
+    }
+    const dot = page.locator('.canvas [data-dot="27"]');
+    const press = (): Promise<void> => (hasTouch ? dot.tap() : dot.click());
+    await press();
+    await expect(dot).toHaveAttribute('data-tone', '1');
+    await page.waitForTimeout(200);
+    await expect(dot).toHaveAttribute('data-tone', '1');
+    // A second press on the same dot rubs it out, once.
+    await press();
+    await page.waitForTimeout(200);
+    await expect(dot).toHaveAttribute('data-tone', '0');
+  });
+}
+
+test('with fingers alone: hold to peek, tap a colour to aim, tap A to place', async ({ page, hasTouch, browserName }) => {
+  test.skip(!hasTouch || browserName !== 'chromium', 'a raw touch needs a touch screen and Chrome');
+  await setupGame(page, { goal: 30, players: 3 });
+
+  const touch = await page.context().newCDPSession(page);
+  const finger = (type: string, at?: { x: number; y: number }) =>
+    touch.send('Input.dispatchTouchEvent', { type: type as 'touchStart', touchPoints: at ? [{ x: Math.round(at.x), y: Math.round(at.y) }] : [] });
+  const peek = page.getByRole('button', { name: 'กดค้างเพื่อดูสี' });
+  await peek.scrollIntoViewIfNeeded();
+  const box = (await peek.boundingBox())!;
+  await finger('touchStart', { x: box.x + box.width / 2, y: box.y + box.height / 2 });
+  const option = page.getByTestId('option-1');
+  await expect(option).toHaveText(/^[A-L]\d{1,2}$/);
+  const label = await option.innerText();
+  // A long hold: the colours stay up for as long as the finger is down.
+  await page.waitForTimeout(700);
+  await expect(option).toHaveText(label);
+  await finger('touchEnd');
+  await expect(option).toHaveText('?');
+
+  await page.getByRole('button', { name: 'เลือกสีหมายเลข 1' }).tap();
+  await page.getByRole('button', { name: /พร้อมแล้ว/ }).tap();
+  await expect(page.getByTestId('turn')).toContainText('TON');
+  await page.getByRole('button', { name: label, exact: true }).tap();
+  await expect(page.locator('.cell[aria-pressed="true"]')).toHaveAttribute('aria-label', label);
+  await page.getByRole('button', { name: /^A / }).tap();
+  await expect(page.getByTestId('turn')).toContainText('FAH');
+  await expect(placedPegs(page)).toHaveCount(1);
+});
+
+test('a turn is not lost while the device sleeps: the player comes back to the whole time', async ({ page }) => {
+  await tonIsUp(page);
+  await page.clock.runFor(12_000);
+  // Ten minutes go by without the page running at all, as when an iPad is locked.
+  await page.clock.fastForward(600_000);
+  await expect(page.getByRole('timer')).toContainText(/00:(30|29)/);
+  await expect(page.getByTestId('turn')).toContainText('TON');
+  expect(await savedDone(page)).toEqual([]);
+});
+
+test('the clock waits while the page is in the background, and starts again with the whole time', async ({ page }) => {
+  await tonIsUp(page);
+  await page.clock.runFor(12_000);
+  await setVisible(page, false);
+  await page.clock.runFor(45_000);
+  await expect(page.getByTestId('turn')).toContainText('TON');
+  await setVisible(page, true);
+  await expect(page.getByRole('timer')).toContainText(/00:(30|29)/);
+  await page.clock.runFor(12_000);
+  await expect(page.getByRole('timer')).toContainText(/00:1[678]/);
+  expect(await savedDone(page)).toEqual([]);
+});
+
+test('the clock waits while the game menu is open, and starts again when it closes', async ({ page }) => {
+  await tonIsUp(page);
+  await page.clock.runFor(12_000);
+  await page.getByRole('button', { name: 'เมนู' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.clock.runFor(31_000);
+  await expect(page.getByRole('button', { name: /SKIP/ })).toContainText('ข้ามตาของ TON');
+  await page.getByRole('button', { name: /BACK/ }).click();
+  await expect(page.getByTestId('turn')).toContainText('TON');
+  await expect(page.getByRole('timer')).toContainText(/00:(30|29)/);
+  expect(await savedDone(page)).toEqual([]);
+});
+
+test('START takes a second press when it would throw away a game in progress', async ({ page }) => {
+  await setupGame(page, { goal: 30, players: 3 });
+  const label = await pickFirstOption(page);
+  await placeAt(page, label);
+  // The browser's Back, or a swipe from the edge of an iPad, lands on the setup screen.
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/setup$/);
+  await expect(page.getByText('เริ่มเกมใหม่จะทับเกมที่เล่นค้างไว้')).toBeVisible();
+
+  const start = page.getByRole('button', { name: /START/ });
+  await start.click();
+  await expect(page.getByRole('status').filter({ hasText: 'กด START อีกครั้ง' })).toBeVisible();
+  await expect(page).toHaveURL(/#\/setup$/);
+  expect(await savedDone(page)).toEqual(['p2']); // the game is still there
+
+  // Going on to something else takes the question back.
+  await page.getByLabel('ชื่อผู้เล่นคนที่ 1').focus();
+  await expect(page.getByText('กด START อีกครั้ง')).toHaveCount(0);
+  await start.click();
+  await expect(page).toHaveURL(/#\/setup$/);
+
+  await start.click();
+  await expect(page).toHaveURL(/#\/play$/);
+  await expect(page.getByText('ROUND 1')).toBeVisible();
+  expect(await savedDone(page)).toEqual([]);
+});
+
+test('with no game in progress START starts at once', async ({ page }) => {
+  await page.goto('/#/setup');
+  await page.getByRole('button', { name: /START/ }).click();
+  await expect(page).toHaveURL(/#\/play$/);
+});
+
+test('the page cannot be pulled down to reload: overscroll is off on the root, where Safari looks for it', async ({ page }) => {
+  await page.goto('/');
+  const overscroll = await page.evaluate(() => [document.documentElement, document.body].map((el) => getComputedStyle(el).overscrollBehaviorY));
+  expect(overscroll).toEqual(['none', 'none']);
 });

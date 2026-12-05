@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { sizeOf } from './sizes';
 
 test('the aimed cell stays the same cell when the screen turns', async ({ page }) => {
   await page.setViewportSize({ width: 1180, height: 820 });
@@ -24,11 +25,11 @@ test('small cells get a d-pad and loupe; big cells do not', async ({ page }, inf
   const right = page.getByRole('button', { name: 'ขวา', exact: true });
   // Only a phone has cells under 40 pixels, whichever way it is held.
   const cell = (await page.getByRole('button', { name: 'C11', exact: true }).boundingBox())!.width;
-  expect(cell < 40).toBe(info.project.name.startsWith('phone'));
+  expect(cell < 40).toBe(sizeOf(info).startsWith('phone'));
   if (cell < 40) {
     await right.click();
     // One step right on screen: the next row letter on an upright board, the next column on one lying down.
-    await expect(page.getByRole('button', { name: info.project.name === 'phone' ? 'D11' : 'C12', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('button', { name: sizeOf(info) === 'phone' ? 'D11' : 'C12', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByRole('img', { name: /แว่นขยาย/ })).toBeVisible();
   } else {
     await expect(right).toHaveCount(0);

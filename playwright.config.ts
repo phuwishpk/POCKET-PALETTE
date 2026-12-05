@@ -1,6 +1,16 @@
-import { defineConfig } from '@playwright/test';
+import { existsSync } from 'node:fs';
+import { defineConfig, webkit } from '@playwright/test';
 
 const PORT = 4173;
+
+/** The Chrome already installed on this machine: no browser download needed. */
+const chrome = { channel: 'chrome' };
+
+/**
+ * Safari's engine, the browser of every iPad and iPhone. It is a separate download
+ * (`npx playwright install webkit`); the two projects below appear once it is there.
+ */
+const safari = existsSync(webkit.executablePath()) ? { browserName: 'webkit' as const } : null;
 
 export default defineConfig({
   testDir: 'e2e',
@@ -13,8 +23,6 @@ export default defineConfig({
   reporter: [['list']],
   use: {
     baseURL: `http://localhost:${PORT}`,
-    // The Chrome already installed on this machine: no browser download needed.
-    channel: 'chrome',
     trace: 'retain-on-failure',
   },
   // Always the production build, so the service worker and hashed assets are what gets tested.
@@ -25,11 +33,17 @@ export default defineConfig({
     timeout: 120_000,
   },
   projects: [
-    { name: 'desktop', use: { viewport: { width: 1440, height: 900 } } },
-    { name: 'ipad', use: { viewport: { width: 1180, height: 820 }, hasTouch: true } },
-    { name: 'tablet', use: { viewport: { width: 820, height: 1180 }, hasTouch: true } },
-    { name: 'phone', use: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 } },
+    { name: 'desktop', use: { ...chrome, viewport: { width: 1440, height: 900 } } },
+    { name: 'ipad', use: { ...chrome, viewport: { width: 1180, height: 820 }, hasTouch: true } },
+    { name: 'tablet', use: { ...chrome, viewport: { width: 820, height: 1180 }, hasTouch: true } },
+    { name: 'phone', use: { ...chrome, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 } },
     // The same phone turned on its side: the shortest screen the game is laid out for.
-    { name: 'phone-land', use: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 } },
+    { name: 'phone-land', use: { ...chrome, viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 } },
+    ...(safari
+      ? [
+          { name: 'ipad-safari', use: { ...safari, viewport: { width: 1180, height: 820 }, hasTouch: true } },
+          { name: 'phone-safari', use: { ...safari, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 } },
+        ]
+      : []),
   ],
 });

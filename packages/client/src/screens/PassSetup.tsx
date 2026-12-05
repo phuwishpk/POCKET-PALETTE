@@ -1,4 +1,5 @@
 import { MAX_PLAYERS, MIN_PLAYERS, SHAPES, checkName } from '@pocket-palette/core';
+import { useState } from 'preact/hooks';
 import { t } from '../i18n';
 import { clipName, game, patchSettings, patchSetup, seatProblems, setup, startGame } from '../local/store';
 import { go, to } from '../router';
@@ -21,13 +22,20 @@ export function PassSetup() {
     patchSetup({ names: names.map((old, i) => (i === seat ? name : old)) });
   };
 
+  /** A new game throws the unfinished one away for good, so then START takes two presses. */
+  const [armed, setArmed] = useState(false);
   const start = (): void => {
+    if (unfinished && !armed) return setArmed(true);
     if (startGame()) go('/play');
+  };
+  /** Turning to anything else on the screen takes the question back. */
+  const elsewhere = (e: Event): void => {
+    if (armed && !(e.target instanceof Element && e.target.closest('.setup__start'))) setArmed(false);
   };
 
   return (
     <main class="screen">
-      <div class="page">
+      <div class="page" onFocusIn={elsewhere} onPointerDown={elsewhere}>
         <ScreenHeader title="PASS & PLAY" sub={t('setup.sub')} back="/" />
 
         <GoalCard goal={settings.goal} hint={t('goal.hint')} onChange={(goal) => patchSettings({ goal })} />
@@ -105,11 +113,15 @@ export function PassSetup() {
               {t(`setup.${problem}`)}
             </p>
           ) : (
-            unfinished && <p class="note">{t('setup.replace')}</p>
+            unfinished && (
+              <p class={armed ? 'note note--alert' : 'note'} role="status">
+                {t(armed ? 'setup.replace.sure' : 'setup.replace')}
+              </p>
+            )
           )}
-          <Btn kind="solid" big raised disabled={problem !== null} onClick={start}>
+          <Btn kind="solid" big raised class="setup__start" disabled={problem !== null} onClick={start}>
             START
-            <span class="btn__note">{t('setup.note', { goal: settings.goal, n: count })}</span>
+            <span class="btn__note">{armed ? t('setup.again') : t('setup.note', { goal: settings.goal, n: count })}</span>
           </Btn>
         </div>
       </div>

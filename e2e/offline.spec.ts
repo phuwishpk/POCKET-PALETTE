@@ -57,14 +57,16 @@ test('an older version of the app is cleared away, and nothing else on the site'
   await expect.poll(() => page.evaluate(() => caches.keys().then((names) => names.sort()))).toEqual([expect.stringMatching(/^pocket-palette-[0-9a-f]{10}$/), 'someone-else']);
 });
 
-test('the app can be installed: the manifest and its icons are served', async ({ page, context }) => {
+test('the app can be installed: the manifest and its icons are served', async ({ page, context, browserName }) => {
   await page.goto('/');
 
-  // Chrome's own verdict. A test window is a private one, which is the only thing it may hold against the app.
-  const chrome = await context.newCDPSession(page);
-  expect((await chrome.send('Page.getAppManifest')).errors).toEqual([]);
-  const against = (await chrome.send('Page.getInstallabilityErrors')).installabilityErrors.map((error) => error.errorId);
-  expect(against.filter((id) => id !== 'in-incognito')).toEqual([]);
+  if (browserName === 'chromium') {
+    // Chrome's own verdict. A test window is a private one, which is the only thing it may hold against the app.
+    const chrome = await context.newCDPSession(page);
+    expect((await chrome.send('Page.getAppManifest')).errors).toEqual([]);
+    const against = (await chrome.send('Page.getInstallabilityErrors')).installabilityErrors.map((error) => error.errorId);
+    expect(against.filter((id) => id !== 'in-incognito')).toEqual([]);
+  }
 
   const href = await page.locator('link[rel="manifest"]').getAttribute('href');
   expect(href).toBeTruthy();

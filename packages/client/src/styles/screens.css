@@ -1,0 +1,576 @@
+/* ── home ──────────────────────────────────────────────────────────────────
+   Three arrangements, picked by the space there is:
+   - one column (phones and tablets held upright), the default
+   - brand beside menu (anything short: a phone on its side)
+   - menu left, big board right (>= 1024 wide and >= 700 high)                */
+.home {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+.home__left {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  max-width: 480px;
+  /* Centred when there is room to spare, top-aligned and scrollable when there is not. */
+  margin: auto;
+  padding: 28px 24px 24px;
+}
+.home__brand {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.home__right {
+  display: none;
+}
+
+.logo {
+  font-size: clamp(38px, 11.8vw, 46px);
+  font-weight: 700;
+  line-height: 0.98;
+  letter-spacing: -1px;
+  text-shadow: 4px 4px 0 var(--leaf);
+}
+.tagline {
+  font-family: var(--thai);
+  font-weight: 600;
+  font-size: 17px;
+  line-height: 1.35;
+  color: var(--moss);
+}
+
+.menu {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+}
+.menu__item {
+  grid-column: span 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-height: 64px;
+  padding: 6px 16px;
+  border: 4px solid var(--ink);
+  background: var(--glass);
+  color: var(--ink);
+  font-family: var(--pixel);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.menu__item--primary {
+  background: var(--ink);
+  color: var(--glass);
+  box-shadow: 6px 6px 0 var(--leaf);
+}
+.menu__item--primary:active {
+  transform: translate(6px, 6px);
+  box-shadow: none;
+}
+.menu__item:disabled {
+  border-style: dashed;
+  border-color: var(--moss);
+  color: var(--moss);
+  cursor: default;
+}
+.menu__label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.menu__sub {
+  font-family: var(--thai);
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 1.3;
+  color: var(--moss);
+}
+.menu__item--primary .menu__sub {
+  color: var(--leaf);
+}
+.menu__soon {
+  margin-left: auto;
+  padding: 2px 6px;
+  border: 3px solid var(--moss);
+  font-size: 12px;
+}
+/* The two small entries share a row when the menu is a column of big buttons. */
+.menu__item--half {
+  grid-column: span 1;
+  min-height: 52px;
+  padding: 4px 10px;
+  align-items: center;
+  text-align: center;
+}
+.menu__item--half .menu__label {
+  font-size: 15px;
+}
+.menu__item--half .menu__sub {
+  display: none;
+}
+
+.home__foot {
+  display: flex;
+  align-items: center;
+}
+.home__quick {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+}
+.toggle {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 3px solid var(--ink);
+  background: var(--glass);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.toggle[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--glass);
+}
+.home__hints {
+  display: none;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  font-family: var(--thai);
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--moss);
+}
+.home__hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 26px;
+  padding: 0 6px;
+  border: 3px solid var(--ink);
+  color: var(--ink);
+  font-family: var(--pixel);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* ── the little boards that decorate the home screen ───────────────────────
+   Everything is sized from two lengths: --c (one cell) and --u (one peg pixel). */
+.demo {
+  position: relative;
+  pointer-events: none;
+}
+.demo__tray {
+  position: absolute;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), var(--c));
+  grid-auto-rows: var(--c);
+  width: calc(var(--c) * var(--cols));
+  height: calc(var(--c) * var(--rows));
+  outline: var(--edge) solid var(--ink);
+  transform: rotateX(var(--tx)) rotateZ(var(--tz));
+  transform-style: preserve-3d;
+}
+/* The thickness of the board: two faces folded down from its near edges. */
+.demo__front,
+.demo__side {
+  position: absolute;
+}
+.demo__front {
+  left: calc(var(--edge) * -1);
+  right: calc(var(--edge) * -1);
+  top: calc(100% + var(--edge));
+  height: var(--slab);
+  background: var(--moss);
+  transform-origin: 50% 0;
+  transform: rotateX(-90deg);
+}
+.demo__side {
+  top: calc(var(--edge) * -1);
+  bottom: calc(var(--edge) * -1);
+  right: calc(100% + var(--edge));
+  width: var(--slab);
+  background: var(--ink);
+  transform-origin: 100% 50%;
+  transform: rotateY(-90deg);
+}
+.demo__cursor {
+  position: absolute;
+  left: calc(var(--c) * var(--pc));
+  top: calc(var(--c) * var(--pr));
+  width: var(--c);
+  height: var(--c);
+  border: calc(var(--c) * 0.1) solid var(--ink);
+  box-shadow: inset 0 0 0 calc(var(--c) * 0.08) var(--glint);
+}
+.demo__shadow {
+  position: absolute;
+  left: calc(var(--c) * (var(--pc) + 0.5) - var(--u) * 3.5);
+  top: calc(var(--c) * (var(--pr) + 0.6) - var(--u) * 2);
+  width: calc(var(--u) * 7);
+  height: calc(var(--u) * 4);
+  background: rgba(22, 41, 28, 0.45);
+}
+/* A peg stands on its cell and turns back to face the viewer, undoing the tilt of the tray. */
+.demo__peg {
+  position: absolute;
+  left: calc(var(--c) * (var(--pc) + 0.5) - var(--u) * 4);
+  top: calc(var(--c) * (var(--pr) + 0.7) - var(--u) * 14);
+  transform-origin: 50% 100%;
+  transform: translateZ(1px) rotateZ(calc(var(--tz) * -1)) rotateX(calc(var(--tx) * -1));
+}
+.demo__peg .peg {
+  width: calc(var(--u) * 8);
+  height: calc(var(--u) * 14);
+}
+.demo__peg--bob .peg {
+  animation: pp-bob 1.2s steps(4) infinite;
+}
+@keyframes pp-bob {
+  0%,
+  100% {
+    transform: translateY(calc(var(--u) * -4.3));
+  }
+  50% {
+    transform: translateY(calc(var(--u) * -6.3));
+  }
+}
+
+.demo--mini {
+  --c: clamp(22px, calc((100vw - 54px) / 12), 28px);
+  --u: 3px;
+  --tx: 42deg;
+  --tz: 0deg;
+  --edge: 4px;
+  --slab: 22px;
+  height: calc(var(--c) * 7);
+}
+.demo--mini .demo__tray {
+  left: 3px;
+  top: calc(var(--c) * 1.55);
+}
+.demo--mini .demo__side {
+  display: none;
+}
+
+.demo--hero {
+  --c: 40px;
+  --u: 5px;
+  --tx: 52deg;
+  --tz: -24deg;
+  --edge: 6px;
+  --slab: 32px;
+  position: absolute;
+  left: 63%;
+  top: 54%;
+  width: 0;
+  height: 0;
+}
+.demo--hero .demo__tray {
+  left: calc(var(--c) * var(--cols) / -2);
+  top: calc(var(--c) * var(--rows) / -2);
+}
+
+.home__cart {
+  position: absolute;
+  top: 40px;
+  right: 40px;
+  justify-content: flex-end;
+}
+
+/* Upright but short (a phone with its browser bars showing): the menu matters more than the picture. */
+@media (max-height: 759px) {
+  .home__mini {
+    display: none;
+  }
+}
+
+/* Tablet held upright: the same column, a size up. */
+@media (min-width: 600px) and (max-width: 1023px) and (min-height: 760px) {
+  .home__left {
+    max-width: 560px;
+    gap: 18px;
+  }
+  .home__brand {
+    gap: 18px;
+  }
+  .logo {
+    font-size: 64px;
+    letter-spacing: -2px;
+    text-shadow: 6px 6px 0 var(--leaf);
+  }
+  .tagline {
+    font-size: 21px;
+  }
+  .demo--mini {
+    --c: 42px;
+    --u: 4px;
+    --slab: 30px;
+  }
+  .menu__label {
+    font-size: 22px;
+  }
+  .menu__sub {
+    font-size: 15px;
+  }
+  .menu__item--half .menu__label {
+    font-size: 18px;
+  }
+}
+
+/* Short and wide (a phone on its side): brand on the left, menu on the right. */
+@media (min-width: 640px) and (max-height: 699px) {
+  .home__left {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 14px 28px;
+    max-width: 860px;
+    padding: 16px 24px;
+  }
+  .home__brand {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .home__foot {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .menu {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+}
+
+/* Wide: menu on the left, the big tilted board on the right. */
+@media (min-width: 1024px) and (min-height: 700px) {
+  .home {
+    flex-direction: row;
+  }
+  .home__left {
+    flex: none;
+    width: min(580px, 52%);
+    max-width: none;
+    margin: 0;
+    padding: 40px 0 32px 40px;
+    gap: 22px;
+  }
+  .home__brand {
+    gap: 22px;
+  }
+  .home__mini {
+    display: none;
+  }
+  .home__right {
+    display: block;
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .logo {
+    font-size: 64px;
+    letter-spacing: -2px;
+    text-shadow: 6px 6px 0 var(--leaf);
+  }
+  .tagline {
+    font-size: 21px;
+  }
+  .menu {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    width: min(492px, 100% - 12px);
+  }
+  .menu__item,
+  .menu__item--half {
+    grid-column: auto;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    min-height: 62px;
+    padding: 4px 18px 4px 46px;
+    text-align: left;
+  }
+  .menu__item--primary {
+    padding-left: 18px;
+  }
+  .menu__label,
+  .menu__item--half .menu__label {
+    font-size: 22px;
+  }
+  .menu__sub,
+  .menu__item--half .menu__sub {
+    display: block;
+    font-size: 15px;
+    text-align: right;
+  }
+  .menu__soon {
+    margin-left: 0;
+  }
+  .home__foot {
+    margin-top: auto;
+  }
+  .home__quick {
+    width: min(492px, 100% - 12px);
+  }
+}
+@media (min-width: 1240px) and (min-height: 760px) {
+  .home__left {
+    padding: 48px 0 40px 56px;
+  }
+  .logo {
+    font-size: 76px;
+  }
+  .tagline {
+    font-size: 24px;
+  }
+  .demo--hero {
+    --c: 52px;
+    --u: 6px;
+    --slab: 40px;
+  }
+  .home__cart {
+    top: 48px;
+    right: 56px;
+  }
+}
+@media (min-width: 1600px) and (min-height: 900px) {
+  .demo--hero {
+    --c: 64px;
+    --u: 8px;
+    --slab: 48px;
+  }
+}
+/* With a keyboard and mouse the footer shows the keys; on touch it keeps the quick switches. */
+@media (min-width: 1024px) and (min-height: 700px) and (hover: hover) and (pointer: fine) {
+  .home__quick {
+    display: none;
+  }
+  .home__hints {
+    display: flex;
+  }
+}
+
+/* ── how to play ───────────────────────────────────────────────────────── */
+.how {
+  display: grid;
+  align-items: start;
+  gap: 18px;
+}
+@media (min-width: 900px) {
+  .page--wide {
+    max-width: 960px;
+  }
+  .how {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    gap: 28px;
+  }
+}
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.step {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  font-family: var(--thai);
+  font-weight: 600;
+  font-size: 16px;
+  line-height: 1.4;
+}
+.step__n {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  background: var(--ink);
+  color: var(--glass);
+  font-family: var(--pixel);
+  font-size: 16px;
+  font-weight: 700;
+}
+.card__title {
+  font-family: var(--thai);
+  font-size: 16px;
+  font-weight: 700;
+}
+.points {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 18px;
+}
+.rings {
+  display: grid;
+  grid-template-columns: repeat(5, 32px);
+  grid-auto-rows: 32px;
+  gap: 3px;
+  flex: none;
+}
+.rings__cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+.rings__cell--0 {
+  background: var(--ink);
+  color: var(--glass);
+}
+.rings__cell--1 {
+  background: var(--leaf);
+}
+.legend {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.legend__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--thai);
+  font-weight: 600;
+  font-size: 15px;
+}
+.legend__pts {
+  min-width: 34px;
+  font-family: var(--pixel);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+/* ── options ───────────────────────────────────────────────────────────── */
+.rows > * + * {
+  padding-top: 10px;
+  border-top: 3px dashed var(--moss);
+}

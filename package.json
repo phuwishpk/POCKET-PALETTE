@@ -10,10 +10,15 @@
     "node": ">=22"
   },
   "scripts": {
+    "dev": "npm run dev -w @pocket-palette/client",
+    "build": "npm run build -w @pocket-palette/client",
     "test": "vitest run",
-    "typecheck": "tsc -p packages/core --noEmit"
+    "e2e": "playwright test",
+    "typecheck": "tsc -p packages/core --noEmit && tsc -p packages/client --noEmit"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^26.6.11",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
   }

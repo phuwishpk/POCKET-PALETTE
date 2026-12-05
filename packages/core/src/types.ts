@@ -31,6 +31,8 @@ export interface Player {
   id: string;
   name: string;
   shape: Shape;
+  /** A head the player drew themselves (see art.ts); null = the stock head of `shape`. */
+  art: string | null;
   score: number;
   connected: boolean;
   /** Disconnected for longer than the grace period: skipped until they return. */
@@ -65,10 +67,11 @@ export interface Round {
  * The room server fills both in from the connection, so a client can never act for someone else.
  */
 export type Action =
-  | { type: 'join'; playerId: string; name: string; shape?: Shape }
+  | { type: 'join'; playerId: string; name: string; shape?: Shape; art?: string | null }
   | { type: 'leave'; playerId: string }
   | { type: 'kick'; by: string; playerId: string }
   | { type: 'pickShape'; playerId: string; shape: Shape }
+  | { type: 'setArt'; playerId: string; art: string | null }
   | { type: 'connect'; playerId: string }
   | { type: 'disconnect'; playerId: string }
   | { type: 'away'; playerId: string }
@@ -98,6 +101,8 @@ export type ErrorCode =
   | 'name-invalid'
   | 'name-taken'
   | 'shape-taken'
+  | 'art-invalid'
+  | 'art-taken'
   | 'need-players'
   | 'bad-index'
   | 'bad-clue'

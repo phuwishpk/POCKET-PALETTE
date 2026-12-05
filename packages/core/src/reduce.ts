@@ -1,3 +1,4 @@
+import { STOCK_ART, artProblem } from './art';
 import { cellCount, gridOf, isCell } from './board';
 import { MAX_PLAYERS, MIN_PLAYERS, checkClue, checkName, inGame, isPaused, pending, placingN, sameName, turnOf, waiting } from './derive';
 import { nextRandom, pickDistinct } from './rng';
@@ -16,6 +17,10 @@ const has = (s: GameState, id: string): boolean => s.players.some((p) => p.id ==
 const isShape = (x: unknown): x is Shape => (SHAPES as readonly unknown[]).includes(x);
 const freeShape = (players: Player[]): Shape => SHAPES.find((shape) => !players.some((p) => p.shape === shape)) ?? SHAPES[0];
 
+/** A drawing brought along when taking a seat: kept if it can be used, quietly dropped if not. */
+const artToKeep = (art: unknown, shape: Shape, others: Player[]): string | null =>
+  artProblem(art, shape, others) === null && art !== STOCK_ART[shape] ? (art as string) : null;
+
 /**
  * A new game in the lobby. Pass & Play seats its players here (ids p1..pn);
  * an online room starts empty and is filled by `join`. Throws on names that cannot be seated.
@@ -24,7 +29,7 @@ export function createGame(o: {
   mode: Mode;
   seed: number;
   settings?: Partial<Settings>;
-  players?: { name: string; shape?: Shape }[];
+  players?: { name: string; shape?: Shape; art?: string | null }[];
 }): GameState {
   const players: Player[] = [];
   for (const [i, wanted] of (o.players ?? []).entries()) {
@@ -33,7 +38,7 @@ export function createGame(o: {
     if (name === null) throw new Error(`player ${i + 1} has no name`);
     if (players.some((p) => sameName(p.name, name))) throw new Error(`the name "${name}" is used twice`);
     const shape = isShape(wanted.shape) && !players.some((p) => p.shape === wanted.shape) ? wanted.shape : freeShape(players);
-    players.push({ id: `p${i + 1}`, name, shape, score: 0, connected: true, away: false });
+    players.push({ id: `p${i + 1}`, name, shape, art: artToKeep(wanted.art, shape, players), score: 0, connected: true, away: false });
   }
   return {
     v: 1,
@@ -160,7 +165,7 @@ function handOver(players: Player[], from: number, keep: string | null): string 
   return heir?.id ?? keep ?? seats[0].id;
 }
 
-function join(s: GameState, playerId: string, name: unknown, shape: unknown): Result {
+function join(s: GameState, playerId: string, name: unknown, shape: unknown, art: unknown): Result {
   if (has(s, playerId)) return fail('already-joined');
   if (s.phase !== 'lobby') return fail('in-game');
   if (s.players.length >= MAX_PLAYERS) return fail('room-full');
@@ -168,7 +173,8 @@ function join(s: GameState, playerId: string, name: unknown, shape: unknown): Re
   if (clean === null) return fail('name-invalid');
   if (s.players.some((p) => sameName(p.name, clean))) return fail('name-taken');
   const mine = isShape(shape) && !s.players.some((p) => p.shape === shape) ? shape : freeShape(s.players);
-  const players = [...s.players, { id: playerId, name: clean, shape: mine, score: 0, connected: true, away: false }];
+  const seat = { id: playerId, name: clean, shape: mine, art: artToKeep(art, mine, s.players), score: 0, connected: true, away: false };
+  const players = [...s.players, seat];
   return ok({ ...s, players, hostId: s.hostId ?? playerId });
 }
 
@@ -176,7 +182,26 @@ function pickShape(s: GameState, playerId: string, shape: unknown): Result {
   if (s.phase !== 'lobby') return fail('bad-phase');
   if (!has(s, playerId)) return fail('unknown-player');
   if (!isShape(shape) || s.players.some((p) => p.id !== playerId && p.shape === shape)) return fail('shape-taken');
-  return ok({ ...s, players: s.players.map((p) => (p.id === playerId ? { ...p, shape } : p)) });
+  // Choosing a stock head means wanting that head: a drawing made over the old one goes.
+  return ok({ ...s, players: s.players.map((p) => (p.id === playerId ? { ...p, shape, art: null } : p)) });
+}
+
+/** Use a head the player drew themselves, or `null` to go back to the stock head. Only before the game starts. */
+function setArt(s: GameState, playerId: string, art: unknown): Result {
+  if (s.phase !== 'lobby') return fail('bad-phase');
+  const me = s.players.find((p) => p.id === playerId);
+  if (!me) return fail('unknown-player');
+  let mine: string | null = null;
+  if (art !== null) {
+    const problem = artProblem(
+      art,
+      me.shape,
+      s.players.filter((p) => p.id !== playerId),
+    );
+    if (problem) return fail(problem);
+    mine = art === STOCK_ART[me.shape] ? null : (art as string);
+  }
+  return ok({ ...s, players: s.players.map((p) => (p.id === playerId ? { ...p, art: mine } : p)) });
 }
 
 function setSettings(s: GameState, by: string, patch: Partial<Settings>): Result {
@@ -354,13 +379,15 @@ export function apply(s: GameState, a: Action): Result {
   if (isPaused(s) && !WHILE_PAUSED.has(a.type)) return fail('paused');
   switch (a.type) {
     case 'join':
-      return join(s, a.playerId, a.name, a.shape);
+      return join(s, a.playerId, a.name, a.shape, a.art);
     case 'leave':
       return leave(s, a.playerId);
     case 'kick':
       return kick(s, a.by, a.playerId);
     case 'pickShape':
       return pickShape(s, a.playerId, a.shape);
+    case 'setArt':
+      return setArt(s, a.playerId, a.art);
     case 'connect':
       return setConnected(s, a.playerId, true);
     case 'disconnect':

@@ -25,12 +25,16 @@ export function localGame(n: number, settings?: Partial<Settings>): GameState {
   return run(s, { type: 'start', by: 'p1' });
 }
 
-/** A started online room: players a, b, c... (names from NAMES), host and first caller `a`. */
-export function onlineGame(n: number, settings?: Partial<Settings>): GameState {
+/** An online room still in the lobby: players a, b, c... (names from NAMES), host `a`. */
+export function onlineLobby(n: number, settings?: Partial<Settings>): GameState {
   let s = createGame({ mode: 'online', seed: 1 });
   for (let i = 0; i < n; i++) s = run(s, { type: 'join', playerId: 'abcdefgh'[i], name: NAMES[i] });
-  if (settings) s = run(s, { type: 'setSettings', by: 'a', settings });
-  return run(s, { type: 'start', by: 'a' });
+  return settings ? run(s, { type: 'setSettings', by: 'a', settings }) : s;
+}
+
+/** A started online room: players a, b, c... (names from NAMES), host and first caller `a`. */
+export function onlineGame(n: number, settings?: Partial<Settings>): GameState {
+  return run(onlineLobby(n, settings), { type: 'start', by: 'a' });
 }
 
 /** Caller `a` picks the first option and gives clue 1 in an online room. */

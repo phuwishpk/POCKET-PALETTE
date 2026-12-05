@@ -1,30 +1,63 @@
+import { ART_SIZE, artOf } from '@pocket-palette/core';
 import type { Shape } from '@pocket-palette/core';
 
-/** A peg is drawn on a grid of 8 x 14 units: an 8-high head on a shared stand. */
+/** A peg is drawn on a grid of 8 x 14 units: an 8 x 8 head (stock or drawn by the player) on a shared stand. */
 export const PEG_W = 8;
 export const PEG_H = 14;
 
-/** [x, y, width, height, highlight?] in units. */
-type Rect = [number, number, number, number, 1?];
+/** [x, y, width, height] in units. */
+type Rect = [number, number, number, number];
 
-const HEADS: Record<Shape, Rect[]> = {
-  orb: [[2, 0, 4, 8], [1, 1, 6, 6], [0, 2, 8, 4], [2, 1, 2, 1, 1], [1, 2, 1, 2, 1]],
-  cube: [[0, 0, 8, 8], [1, 1, 5, 1, 1], [1, 2, 1, 4, 1]],
-  pyra: [[3, 0, 2, 2], [2, 2, 4, 2], [1, 4, 6, 2], [0, 6, 8, 2], [3, 1, 1, 2, 1], [2, 3, 1, 2, 1]],
-  gem: [[3, 0, 2, 8], [2, 1, 4, 6], [1, 2, 6, 4], [0, 3, 8, 2], [3, 1, 1, 2, 1], [2, 2, 1, 2, 1]],
-  plus: [[3, 0, 2, 8], [0, 3, 8, 2], [3, 1, 1, 2, 1]],
-  heart: [[1, 0, 2, 1], [5, 0, 2, 1], [0, 1, 8, 3], [1, 4, 6, 1], [2, 5, 4, 1], [3, 6, 2, 2], [1, 1, 2, 1, 1]],
-  ring: [[1, 0, 6, 2], [0, 1, 2, 6], [6, 1, 2, 6], [1, 6, 6, 2], [2, 0, 3, 1, 1]],
-  crown: [[0, 0, 1, 4], [3, 0, 2, 4], [7, 0, 1, 4], [1, 2, 1, 2], [6, 2, 1, 2], [0, 4, 8, 4], [1, 5, 6, 1, 1]],
-};
+const toPath = (rects: Rect[]): string => rects.map(([x, y, w, h]) => `M${x} ${y}h${w}v${h}h${-w}z`).join('');
 
-const STAND: Rect[] = [[3, 8, 2, 3], [1, 10, 6, 1], [0, 11, 8, 2], [1, 13, 6, 1], [1, 11, 5, 1, 1]];
+/** The stand every peg shares, under the head. */
+const STAND_INK = toPath([
+  [3, 8, 2, 3],
+  [1, 10, 6, 1],
+  [0, 11, 8, 2],
+  [1, 13, 6, 1],
+]);
+const STAND_LEAF = toPath([[1, 11, 5, 1]]);
+
+/** The dots of one tone gathered into as few rectangles as possible, so no seams show when the peg is scaled. */
+function rectsOf(art: string, tone: string): Rect[] {
+  const used = new Set<number>();
+  const free = (x: number, y: number): boolean => art[y * ART_SIZE + x] === tone && !used.has(y * ART_SIZE + x);
+  const rects: Rect[] = [];
+  for (let y = 0; y < ART_SIZE; y++) {
+    for (let x = 0; x < ART_SIZE; x++) {
+      if (!free(x, y)) continue;
+      let w = 1;
+      while (x + w < ART_SIZE && free(x + w, y)) w++;
+      let h = 1;
+      const rowFree = (row: number): boolean => Array.from({ length: w }, (_, i) => free(x + i, row)).every(Boolean);
+      while (y + h < ART_SIZE && rowFree(y + h)) h++;
+      for (let dy = 0; dy < h; dy++) for (let dx = 0; dx < w; dx++) used.add((y + dy) * ART_SIZE + x + dx);
+      rects.push([x, y, w, h]);
+    }
+  }
+  return rects;
+}
+
+const paths = new Map<string, { ink: string; leaf: string }>();
+
+/** SVG path data for a head, worked out once per picture. */
+function headPaths(art: string): { ink: string; leaf: string } {
+  let hit = paths.get(art);
+  if (!hit) {
+    hit = { ink: toPath(rectsOf(art, '1')), leaf: toPath(rectsOf(art, '2')) };
+    paths.set(art, hit);
+  }
+  return hit;
+}
 
 /**
  * A pixel peg, `u` screen pixels per unit. Pegs are ink with a leaf highlight;
  * on the colour board they get a pale outline so they read on every shade.
+ * `art` is the player's own drawing; without it the stock head of `shape` is drawn.
  */
-export function PegSprite({ shape, u, outline = false, class: cls }: { shape: Shape; u: number; outline?: boolean; class?: string }) {
+export function PegSprite({ shape, art, u, outline = false, class: cls }: { shape: Shape; art?: string | null; u: number; outline?: boolean; class?: string }) {
+  const head = headPaths(artOf({ shape, art }));
   return (
     <svg
       class={`peg${outline ? ' peg--outline' : ''}${cls ? ` ${cls}` : ''}`}
@@ -33,10 +66,10 @@ export function PegSprite({ shape, u, outline = false, class: cls }: { shape: Sh
       viewBox={`0 0 ${PEG_W} ${PEG_H}`}
       shape-rendering="crispEdges"
       aria-hidden="true"
+      data-art={art ?? undefined}
     >
-      {[...HEADS[shape], ...STAND].map(([x, y, width, height, highlight]) => (
-        <rect x={x} y={y} width={width} height={height} fill={highlight ? 'var(--leaf)' : 'var(--ink)'} />
-      ))}
+      <path d={head.ink + STAND_INK} fill="var(--ink)" />
+      <path d={head.leaf + STAND_LEAF} fill="var(--leaf)" />
     </svg>
   );
 }

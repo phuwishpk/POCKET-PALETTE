@@ -1,5 +1,6 @@
 export * from './types';
 export * from './settings';
+export * from './art';
 export * from './board';
 export * from './rng';
 export * from './derive';

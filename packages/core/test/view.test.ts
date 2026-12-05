@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
-import { viewFor } from '../src/index';
-import type { Action } from '../src/index';
-import { deepFreeze, localGame, onlineGame, onlineToPlace1, place, run, toPlace1 } from './helpers';
+import { viewFor } from '../src/index.ts';
+import type { Action } from '../src/index.ts';
+import { deepFreeze, localGame, onlineGame, onlineToPlace1, place, run, toPlace1 } from './helpers.ts';
 
 test('target and options never reach guessers or spectators before reveal', () => {
   let s = onlineGame(4);

@@ -14,7 +14,7 @@
     "build": "npm run build -w @pocket-palette/client",
     "test": "vitest run",
     "e2e": "playwright test",
-    "typecheck": "tsc -p packages/core --noEmit && tsc -p packages/client --noEmit"
+    "typecheck": "tsc -p packages/core --noEmit && tsc -p packages/core/test --noEmit && tsc -p packages/client --noEmit"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",

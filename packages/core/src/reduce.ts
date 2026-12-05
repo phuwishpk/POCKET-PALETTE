@@ -1,11 +1,11 @@
-import { STOCK_ART, artProblem } from './art';
-import { cellCount, gridOf, isCell } from './board';
-import { MAX_PLAYERS, MIN_PLAYERS, checkClue, checkName, inGame, isPaused, pending, placingN, sameName, turnOf, waiting } from './derive';
-import { nextRandom, pickDistinct } from './rng';
-import { isFinal, leaders, scoreRound } from './scoring';
-import { DEFAULT_SETTINGS, normalizeSettings } from './settings';
-import { SHAPES } from './types';
-import type { Action, ErrorCode, GameState, Mode, Player, Result, Settings, Shape } from './types';
+import { STOCK_ART, artProblem } from './art.ts';
+import { cellCount, gridOf, isCell } from './board.ts';
+import { MAX_PLAYERS, MIN_PLAYERS, checkClue, checkName, inGame, isPaused, pending, placingN, sameName, turnOf, waiting } from './derive.ts';
+import { nextRandom, pickDistinct } from './rng.ts';
+import { isFinal, leaders, scoreRound } from './scoring.ts';
+import { DEFAULT_SETTINGS, normalizeSettings } from './settings.ts';
+import { SHAPES } from './types.ts';
+import type { Action, ErrorCode, GameState, Mode, Player, Result, Settings, Shape } from './types.ts';
 
 const ok = (state: GameState): Result => ({ ok: true, state });
 const fail = (error: ErrorCode): Result => ({ ok: false, error });
@@ -320,6 +320,23 @@ function placePeg(s: GameState, playerId: string, cell: unknown): Result {
   return ok(settle({ ...s, round: { ...round, pegs: [...round.pegs, { playerId, n, cell }], done: [...round.done, playerId] } }));
 }
 
+/**
+ * Placing together, a peg nobody else has seen may be taken back and placed again,
+ * for as long as the phase is open (the last peg closes it).
+ */
+function unplace(s: GameState, playerId: string): Result {
+  const n = placingN(s);
+  const round = s.round;
+  if (n === null || !round || s.settings.place !== 'together') return fail('bad-phase');
+  if (!has(s, playerId)) return fail('unknown-player');
+  if (playerId === round.callerId) return fail('not-guesser');
+  if (!round.done.includes(playerId)) return fail('nothing-to-undo');
+  return ok({
+    ...s,
+    round: { ...round, done: round.done.filter((id) => id !== playerId), pegs: round.pegs.filter((p) => !(p.playerId === playerId && p.n === n)) },
+  });
+}
+
 function undo(s: GameState): Result {
   if (s.mode !== 'local') return fail('local-only');
   const n = placingN(s);
@@ -404,6 +421,8 @@ export function apply(s: GameState, a: Action): Result {
       return submitClue(s, a.playerId, a.text);
     case 'placePeg':
       return placePeg(s, a.playerId, a.cell);
+    case 'unplace':
+      return unplace(s, a.playerId);
     case 'undo':
       return undo(s);
     case 'next':

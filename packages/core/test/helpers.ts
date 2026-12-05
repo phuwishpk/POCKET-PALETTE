@@ -1,5 +1,5 @@
-import { apply, cellOf, createGame, gridOf } from '../src/index';
-import type { Action, ErrorCode, GameState, Settings } from '../src/index';
+import { apply, cellOf, createGame, gridOf } from '../src/index.ts';
+import type { Action, ErrorCode, GameState, Settings } from '../src/index.ts';
 
 export const NAMES = ['MALI', 'TON', 'FAH', 'BOSS', 'NAM', 'JAY', 'PIM', 'KAO'];
 

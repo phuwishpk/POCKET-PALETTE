@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
-import { turnOf, waiting } from '../src/index';
-import { err, localGame, onlineGame, onlineToPlace1, place, run, toPlace1 } from './helpers';
+import { turnOf, waiting } from '../src/index.ts';
+import { err, localGame, onlineGame, onlineToPlace1, place, run, toPlace1 } from './helpers.ts';
 
 test('waits and durations', () => {
   let s = onlineGame(4);

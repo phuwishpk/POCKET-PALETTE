@@ -1,8 +1,16 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
+    // The room server runs these files with node itself, so they are written the way node reads them:
+    // every import names its file, and nothing in them needs more than its types taken out.
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "erasableSyntaxOnly": true,
+    // No DOM and no node: the rules touch neither the page nor the network.
     "lib": ["ES2023"],
     "types": []
   },
-  "include": ["src", "test"]
+  "include": ["src"]
 }

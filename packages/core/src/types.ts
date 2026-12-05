@@ -80,6 +80,8 @@ export type Action =
   | { type: 'pickTarget'; playerId: string; index: number }
   | { type: 'submitClue'; playerId: string; text: string }
   | { type: 'placePeg'; playerId: string; cell: number }
+  /** Placing together: take this phase's peg back, to place it somewhere else. */
+  | { type: 'unplace'; playerId: string }
   | { type: 'undo' }
   | { type: 'next'; by: string }
   | { type: 'timeout'; key: string }

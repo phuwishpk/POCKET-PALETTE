@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { cellColor, cellCount, cellLabel, cellOf, colOf, distance, gridOf, isCell, pickDistinct, nextRandom, rowOf } from '../src/index';
+import { cellColor, cellCount, cellLabel, cellOf, colOf, distance, gridOf, isCell, pickDistinct, nextRandom, rowOf } from '../src/index.ts';
 
 const M = gridOf('M');
 const S = gridOf('S');

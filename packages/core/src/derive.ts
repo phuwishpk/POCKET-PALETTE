@@ -1,4 +1,4 @@
-import type { GameState, Phase } from './types';
+import type { GameState, Phase } from './types.ts';
 
 /** Seconds the caller gets to choose a target when the timer is on. */
 export const PICK_SECONDS = 30;

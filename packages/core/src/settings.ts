@@ -1,4 +1,4 @@
-import type { Mode, Settings } from './types';
+import type { Mode, Settings } from './types.ts';
 
 export const DEFAULT_SETTINGS: Settings = Object.freeze({
   cart: 'M',

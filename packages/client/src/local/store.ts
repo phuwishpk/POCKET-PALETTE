@@ -13,18 +13,14 @@ import {
   STOCK_ART,
   apply,
   artProblem,
-  checkClue,
   checkName,
   createGame,
-  gridOf,
-  inGame,
-  isArt,
-  isCell,
   normalizeSettings,
+  readGameState,
   sameName,
   viewFor,
 } from '@pocket-palette/core';
-import type { Action, ErrorCode, GameState, Grid, Peg, Phase, Player, Round, Settings, Shape, View } from '@pocket-palette/core';
+import type { Action, ErrorCode, GameState, Settings, Shape, View } from '@pocket-palette/core';
 import { readJSON, removeKey, writeJSON } from '../prefs';
 
 export const SAVE_KEY = 'pp.local.v1';
@@ -155,119 +151,18 @@ export function setupProblem(d: SetupDraft): NameProblem | null {
 
 // ── the game in progress ────────────────────────────────────────────────────
 
-const SAVED_PHASES: readonly Phase[] = ['pick', 'clue1', 'place1', 'clue2', 'place2', 'reveal', 'gameover'];
-
-/** How many clues have been given by the time each phase begins; null = it depends on how the round went. */
-const CLUES_GIVEN: Record<Phase, number | null> = { lobby: null, pick: 0, clue1: 0, place1: 1, clue2: 1, place2: 2, reveal: null, gameover: null };
-
-function parseRound(raw: unknown, phase: Phase, grid: Grid, known: (x: unknown) => x is string): Round | null {
-  if (!isRecord(raw)) return null;
-  if (!isCount(raw.n) || raw.n < 1 || !known(raw.callerId) || typeof raw.void !== 'boolean') return null;
-
-  const options: unknown[] = Array.isArray(raw.options) ? raw.options : [];
-  if (options.length !== 3 || new Set(options).size !== 3 || !options.every((cell) => isCell(grid, cell))) return null;
-
-  if (raw.target !== null && !isCell(grid, raw.target)) return null;
-  const target = phase === 'pick' ? null : raw.target;
-  // From the first clue on there is a target; only a round that was called off may end without one.
-  const needsTarget = phase === 'reveal' ? !raw.void : inGame(phase) && phase !== 'pick';
-  if (needsTarget && target === null) return null;
-
-  if (!Array.isArray(raw.clues) || raw.clues.length > 2) return null;
-  const clues: string[] = [];
-  for (const text of raw.clues as unknown[]) {
-    const clue = checkClue(text, 2, false);
-    if (clue === null) return null;
-    clues.push(clue);
-  }
-  const given = CLUES_GIVEN[phase];
-  if (given !== null && clues.length !== given) return null;
-
-  if (!Array.isArray(raw.pegs)) return null;
-  const pegs: Peg[] = [];
-  for (const peg of raw.pegs as unknown[]) {
-    if (!isRecord(peg) || !known(peg.playerId) || (peg.n !== 1 && peg.n !== 2) || !isCell(grid, peg.cell)) return null;
-    if (pegs.some((other) => other.playerId === peg.playerId && other.n === peg.n)) return null;
-    pegs.push({ playerId: peg.playerId, n: peg.n, cell: peg.cell });
-  }
-
-  const done: unknown[] = Array.isArray(raw.done) ? raw.done : [null];
-  if (!done.every(known) || new Set(done).size !== done.length) return null;
-
-  let gains: Record<string, number> | null = null;
-  if (isRecord(raw.gains)) {
-    gains = {};
-    for (const [id, points] of Object.entries(raw.gains)) {
-      if (!known(id) || !isCount(points)) return null;
-      gains[id] = points;
-    }
-  } else if (raw.gains !== null || phase === 'reveal') {
-    return null;
-  }
-
-  return {
-    n: raw.n,
-    callerId: raw.callerId,
-    resumeId: known(raw.resumeId) ? raw.resumeId : null,
-    options: options as number[],
-    target,
-    clues,
-    pegs,
-    done: done as string[],
-    void: raw.void,
-    gains,
-  };
-}
-
-function parseGame(raw: unknown): GameState | null {
-  if (!isRecord(raw) || raw.v !== 1 || raw.mode !== 'local') return null;
-  const phase = SAVED_PHASES.find((p) => p === raw.phase);
-  if (phase === undefined || !isRecord(raw.settings)) return null;
-  if (!isCount(raw.seed) || raw.seed > 0xffffffff) return null;
-  const settings = normalizeSettings(raw.settings, DEFAULT_SETTINGS, 'local');
-
-  if (!Array.isArray(raw.players) || raw.players.length < MIN_PLAYERS || raw.players.length > MAX_PLAYERS) return null;
-  const players: Player[] = [];
-  for (const p of raw.players as unknown[]) {
-    if (!isRecord(p)) return null;
-    const name = checkName(p.name);
-    const shape = SHAPES.find((s) => s === p.shape);
-    if (typeof p.id !== 'string' || p.id === '' || players.some((other) => other.id === p.id)) return null;
-    if (name === null || shape === undefined || !isCount(p.score)) return null;
-    // One shared device: everybody is always here.
-    players.push({ id: p.id, name, shape, art: isArt(p.art) ? p.art : null, score: p.score, connected: true, away: false });
-  }
-  const ids = players.map((p) => p.id);
-  const known = (x: unknown): x is string => typeof x === 'string' && ids.includes(x);
-
-  let round: Round | null = null;
-  if (raw.round !== null && raw.round !== undefined) {
-    round = parseRound(raw.round, phase, gridOf(settings.cart), known);
-    if (round === null) return null;
-  }
-  if (inGame(phase) && round === null) return null;
-
-  if (!Array.isArray(raw.winners) || !raw.winners.every(known)) return null;
-  const winners = raw.winners as string[];
-  if (phase === 'gameover' && winners.length === 0) return null;
-
-  return { v: 1, mode: 'local', settings, players, hostId: known(raw.hostId) ? raw.hostId : ids[0]!, phase, round, winners, seed: raw.seed };
-}
-
 /**
  * The saved game, rebuilt field by field, or null when it is not a Pass & Play game the rules can go on from.
  * Storage can hold anything: an older version, another site's leftovers, a hand-edited value.
  */
 export function loadGame(raw: unknown): GameState | null {
-  try {
-    const state = parseGame(raw);
-    if (state === null) return null;
-    viewFor(state, null);
-    if (state.round) viewFor(state, state.round.callerId);
-    return state;
-  } catch {
-    return null;
-  }
+  const state = readGameState(raw, 'local');
+  if (state === null) return null;
+  // On one shared device a game is saved from its first round on, with everybody who started it:
+  // a lobby, an emptied table or a finished game nobody won is not something this device wrote.
+  if (state.phase === 'lobby' || state.players.length < MIN_PLAYERS) return null;
+  if (state.phase === 'gameover' && state.winners.length === 0) return null;
+  return state;
 }
 
 /** The game on this device, or null when none is in progress. */

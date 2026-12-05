@@ -1,0 +1,8 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    // Only the tests may reach for node (one of them starts a node process).
+    "types": ["node"]
+  },
+  "include": ["."]
+}

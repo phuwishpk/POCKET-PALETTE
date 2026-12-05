@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
-import { ART_MIN_INK, SHAPES, STOCK_ART, artOf, artProblem, createGame, isArt, viewFor } from '../src/index';
-import { err, onlineGame, onlineLobby, run } from './helpers';
+import { ART_MIN_INK, SHAPES, STOCK_ART, artOf, artProblem, createGame, isArt, viewFor } from '../src/index.ts';
+import { err, onlineGame, onlineLobby, run } from './helpers.ts';
 
 /** A plain 2 x 3 block of ink: the smallest head that is allowed. */
 const DOT = '0'.repeat(27) + '11' + '0'.repeat(6) + '11' + '0'.repeat(6) + '11' + '0'.repeat(19);

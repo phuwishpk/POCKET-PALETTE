@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
-import { DEFAULT_SETTINGS, cellOf, gridOf, isFinal, leaders, pegPoints } from '../src/index';
-import { localGame, place, run, toPlace1 } from './helpers';
+import { DEFAULT_SETTINGS, cellOf, gridOf, isFinal, leaders, pegPoints } from '../src/index.ts';
+import { localGame, place, run, toPlace1 } from './helpers.ts';
 
 const g = gridOf('M');
 

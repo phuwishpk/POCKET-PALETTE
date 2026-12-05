@@ -1,5 +1,5 @@
-import { SHAPES } from './types';
-import type { Shape } from './types';
+import { SHAPES } from './types.ts';
+import type { Shape } from './types.ts';
 
 /**
  * A peg's head is a tiny picture, 8 x 8 dots, written row by row as 64 characters:

@@ -1,0 +1,241 @@
+import { SHAPES } from './types.ts';
+import type { Action, ErrorCode, Settings, Shape } from './types.ts';
+import type { View } from './view.ts';
+
+/**
+ * What travels between a player's device and the room server: JSON, one message per frame.
+ * Everything here is data and checks on data; nothing in it opens a connection.
+ */
+
+/** Both ends say which protocol they speak. A page from an older build is told to fetch the new one. */
+export const PROTOCOL = 1;
+
+/** Room codes are read aloud and typed by hand: no I, O, 0 or 1. */
+export const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export const ROOM_CODE_LENGTH = 4;
+
+/** No message is longer than this, in bytes. */
+export const MAX_MESSAGE_BYTES = 4096;
+
+/** How a player wants to sit down: their name and the head of their peg. The rules clean and check both. */
+export interface Me {
+  name: string;
+  shape?: Shape;
+  art?: string | null;
+}
+
+/** The first thing a device says: which room, and as whom. */
+export type Hello =
+  | ({ t: 'create'; v: number } & Me)
+  | ({ t: 'join'; v: number; room: string } & Me)
+  | { t: 'resume'; v: number; room: string; token: string }
+  | { t: 'watch'; v: number; room: string };
+
+/**
+ * The actions a device may ask for. None of them says who is acting: the server knows that from
+ * the connection. (`kick` names its target, which is someone else.)
+ */
+export type WireAction =
+  | { type: 'pickShape'; shape: Shape }
+  | { type: 'setArt'; art: string | null }
+  | { type: 'setSettings'; settings: Partial<Settings> }
+  | { type: 'start' }
+  | { type: 'pickTarget'; index: number }
+  | { type: 'submitClue'; text: string }
+  | { type: 'placePeg'; cell: number }
+  | { type: 'unplace' }
+  | { type: 'next' }
+  | { type: 'skip' }
+  | { type: 'endGame' }
+  | { type: 'again' }
+  | { type: 'kick'; playerId: string }
+  | { type: 'leave' };
+
+/** `id` comes back with the refusal, so the device knows which of its presses was turned down. */
+export type ClientMessage = Hello | { t: 'act'; id: number; a: WireAction } | { t: 'ping' };
+
+/** Refusals that are about the connection or the room, not about the rules of the game. */
+export type ServerFault = 'bad-message' | 'outdated' | 'no-room' | 'bad-token' | 'busy' | 'slow-down' | 'full';
+
+/** Why the server ended a connection. Only `restart` is an invitation to come back. */
+export type Closed = 'kicked' | 'left' | 'replaced' | 'expired' | 'outdated' | 'strikes' | 'restart';
+
+export type ServerMessage =
+  | { t: 'joined'; room: string; you: string; token: string }
+  | { t: 'watching'; room: string }
+  /** `left`: milliseconds until the current wait runs out, or null when nothing is being timed. */
+  | { t: 'view'; view: View; left: number | null }
+  | { t: 'error'; code: ErrorCode | ServerFault; id?: number }
+  | { t: 'closed'; why: Closed }
+  | { t: 'pong' };
+
+const NAME_CHARS = 64;
+const ART_CHARS = 64;
+const CLUE_CHARS = 256;
+const ID_CHARS = 32;
+const TOKEN_MIN = 20;
+const TOKEN_MAX = 64;
+const CLOSED: readonly Closed[] = ['kicked', 'left', 'replaced', 'expired', 'outdated', 'strikes', 'restart'];
+
+const isRecord = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
+const isInt = (x: unknown): x is number => typeof x === 'number' && Number.isSafeInteger(x);
+const isCount = (x: unknown): x is number => isInt(x) && x >= 0;
+const isText = (x: unknown, max: number): x is string => typeof x === 'string' && x.length <= max;
+const isId = (x: unknown): x is string => isText(x, ID_CHARS) && x !== '';
+const isToken = (x: unknown): x is string => typeof x === 'string' && x.length >= TOKEN_MIN && x.length <= TOKEN_MAX;
+const isShape = (x: unknown): x is Shape => (SHAPES as readonly unknown[]).includes(x);
+
+/** A room code as typed or pasted: spaces and dashes dropped, any letter case. Null when it is not one. */
+export function readRoomCode(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const code = raw.replace(/[\s-]/g, '').toUpperCase();
+  if (code.length !== ROOM_CODE_LENGTH) return null;
+  for (const letter of code) if (!ROOM_ALPHABET.includes(letter)) return null;
+  return code;
+}
+
+function readMe(m: Record<string, unknown>): Me | null {
+  if (!isText(m.name, NAME_CHARS)) return null;
+  const me: Me = { name: m.name };
+  if (m.shape !== undefined) {
+    if (!isShape(m.shape)) return null;
+    me.shape = m.shape;
+  }
+  if (m.art !== undefined) {
+    if (m.art !== null && !isText(m.art, ART_CHARS)) return null;
+    me.art = m.art;
+  }
+  return me;
+}
+
+function readWireAction(a: unknown): WireAction | null {
+  if (!isRecord(a)) return null;
+  switch (a.type) {
+    case 'pickShape':
+      return isShape(a.shape) ? { type: 'pickShape', shape: a.shape } : null;
+    case 'setArt':
+      return a.art === null || isText(a.art, ART_CHARS) ? { type: 'setArt', art: a.art } : null;
+    case 'setSettings':
+      // The values inside are sorted out by `normalizeSettings`, which trusts none of them.
+      return isRecord(a.settings) ? { type: 'setSettings', settings: a.settings as Partial<Settings> } : null;
+    case 'pickTarget':
+      return isInt(a.index) ? { type: 'pickTarget', index: a.index } : null;
+    case 'submitClue':
+      return isText(a.text, CLUE_CHARS) ? { type: 'submitClue', text: a.text } : null;
+    case 'placePeg':
+      return isInt(a.cell) ? { type: 'placePeg', cell: a.cell } : null;
+    case 'kick':
+      return isId(a.playerId) ? { type: 'kick', playerId: a.playerId } : null;
+    case 'start':
+    case 'unplace':
+    case 'next':
+    case 'skip':
+    case 'endGame':
+    case 'again':
+    case 'leave':
+      return { type: a.type };
+    default:
+      // Joining, coming and going, and running out of time are the server's to say, never a device's.
+      return null;
+  }
+}
+
+/**
+ * A message from a device, rebuilt from its known fields, or null when it is not one.
+ * Whatever else was sent along (such as a player id inside an action) is left behind.
+ */
+export function readClientMessage(raw: unknown): ClientMessage | null {
+  if (!isRecord(raw)) return null;
+  if (raw.t === 'ping') return { t: 'ping' };
+  if (raw.t === 'act') {
+    if (!isCount(raw.id)) return null;
+    const a = readWireAction(raw.a);
+    return a === null ? null : { t: 'act', id: raw.id, a };
+  }
+
+  if (!isInt(raw.v)) return null;
+  const v = raw.v;
+  if (raw.t === 'create') {
+    const me = readMe(raw);
+    return me === null ? null : { t: 'create', v, ...me };
+  }
+  const room = readRoomCode(raw.room);
+  if (room === null) return null;
+  switch (raw.t) {
+    case 'join': {
+      const me = readMe(raw);
+      return me === null ? null : { t: 'join', v, room, ...me };
+    }
+    case 'resume':
+      return isToken(raw.token) ? { t: 'resume', v, room, token: raw.token } : null;
+    case 'watch':
+      return { t: 'watch', v, room };
+    default:
+      return null;
+  }
+}
+
+/**
+ * A message from the server, or null when it is not one this build understands.
+ * The view is checked only as far as telling it from something else: both ends are the same build.
+ */
+export function readServerMessage(raw: unknown): ServerMessage | null {
+  if (!isRecord(raw)) return null;
+  switch (raw.t) {
+    case 'view': {
+      const view = raw.view;
+      if (!isRecord(view) || typeof view.phase !== 'string' || !Array.isArray(view.players)) return null;
+      if (raw.left !== null && !(typeof raw.left === 'number' && Number.isFinite(raw.left))) return null;
+      return { t: 'view', view: view as unknown as View, left: raw.left };
+    }
+    case 'joined': {
+      const room = readRoomCode(raw.room);
+      return room !== null && isId(raw.you) && isToken(raw.token) ? { t: 'joined', room, you: raw.you, token: raw.token } : null;
+    }
+    case 'watching': {
+      const room = readRoomCode(raw.room);
+      return room === null ? null : { t: 'watching', room };
+    }
+    case 'error': {
+      if (!isId(raw.code)) return null;
+      const code = raw.code as ErrorCode | ServerFault;
+      return isCount(raw.id) ? { t: 'error', code, id: raw.id } : { t: 'error', code };
+    }
+    case 'closed':
+      return CLOSED.includes(raw.why as Closed) ? { t: 'closed', why: raw.why as Closed } : null;
+    case 'pong':
+      return { t: 'pong' };
+    default:
+      return null;
+  }
+}
+
+/** The action the rules understand, with the person the connection belongs to filled in. */
+export function toAction(a: WireAction, playerId: string): Action {
+  switch (a.type) {
+    case 'pickShape':
+      return { type: 'pickShape', playerId, shape: a.shape };
+    case 'setArt':
+      return { type: 'setArt', playerId, art: a.art };
+    case 'setSettings':
+      return { type: 'setSettings', by: playerId, settings: a.settings };
+    case 'pickTarget':
+      return { type: 'pickTarget', playerId, index: a.index };
+    case 'submitClue':
+      return { type: 'submitClue', playerId, text: a.text };
+    case 'placePeg':
+      return { type: 'placePeg', playerId, cell: a.cell };
+    case 'unplace':
+      return { type: 'unplace', playerId };
+    case 'leave':
+      return { type: 'leave', playerId };
+    case 'kick':
+      return { type: 'kick', by: playerId, playerId: a.playerId };
+    case 'start':
+    case 'next':
+    case 'skip':
+    case 'endGame':
+    case 'again':
+      return { type: a.type, by: playerId };
+  }
+}

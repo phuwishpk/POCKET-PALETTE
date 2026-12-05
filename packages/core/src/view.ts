@@ -1,7 +1,7 @@
-import { isPaused, placingN, turnOf, waiting } from './derive';
-import type { Waiting } from './derive';
-import { isFinal } from './scoring';
-import type { GameState, Mode, Peg, Phase, Player, Settings } from './types';
+import { isPaused, placingN, turnOf, waiting } from './derive.ts';
+import type { Waiting } from './derive.ts';
+import { isFinal } from './scoring.ts';
+import type { GameState, Mode, Peg, Phase, Player, Settings } from './types.ts';
 
 export interface RoundView {
   n: number;

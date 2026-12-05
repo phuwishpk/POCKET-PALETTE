@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { DEFAULT_SETTINGS, GOAL_MAX, GOAL_MIN, GOAL_PRESETS, GOAL_STEP, normalizeSettings } from '../src/index';
+import { DEFAULT_SETTINGS, GOAL_MAX, GOAL_MIN, GOAL_PRESETS, GOAL_STEP, normalizeSettings } from '../src/index.ts';
 
 const D = DEFAULT_SETTINGS;
 

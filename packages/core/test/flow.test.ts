@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
-import { SHAPES, apply, cellOf, checkClue, checkName, createGame, gridOf, guessOrder, isCell, placingN, reduce, turnOf } from '../src/index';
-import { deepFreeze, err, localGame, place, run, toPlace1 } from './helpers';
+import { SHAPES, apply, cellOf, checkClue, checkName, createGame, gridOf, guessOrder, isCell, placingN, reduce, turnOf } from '../src/index.ts';
+import { deepFreeze, err, localGame, place, run, toPlace1 } from './helpers.ts';
 
 const g = gridOf('M');
 const T = cellOf(g, 10, 5);

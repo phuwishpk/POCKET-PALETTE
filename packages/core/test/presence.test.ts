@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
-import { createGame, isPaused, turnOf, waiting } from '../src/index';
-import { NAMES, err, localGame, onlineGame, onlineToPlace1, place, run } from './helpers';
+import { createGame, isPaused, turnOf, waiting } from '../src/index.ts';
+import { NAMES, err, localGame, onlineGame, onlineToPlace1, place, run } from './helpers.ts';
 
 test('joining', () => {
   let s = createGame({ mode: 'online', seed: 1 });

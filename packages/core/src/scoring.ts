@@ -1,5 +1,5 @@
-import { distance, gridOf } from './board';
-import type { GameState, Settings } from './types';
+import { distance, gridOf } from './board.ts';
+import type { GameState, Settings } from './types.ts';
 
 /** Points for a peg `d` cells from the target: BULL on it, NEAR next to it, FAR one ring out. */
 export const pegPoints = (st: Settings, d: number): number => (d === 0 ? st.bull : d === 1 ? st.near : d === 2 ? st.far : 0);

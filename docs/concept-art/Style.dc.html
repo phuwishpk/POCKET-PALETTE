@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>Pocket Palette — ชีตสไตล์</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Silkscreen:wght@400;700&display=swap">
+<style>
+body{margin:0}
+a{color:#16291c}a:hover{color:#2f5738}
+button{font-family:inherit}
+@keyframes pp-blink{0%,49%{opacity:1}50%,100%{opacity:0}}
+</style>
+</helmet>
+<div style="width: 1280px; height: 800px; box-sizing: border-box; padding: 20px; background: #16291c; font-family: 'Silkscreen', 'Chakra Petch', monospace; color: #16291c">
+<div style="width: 100%; height: 100%; box-sizing: border-box; border: 4px solid #2f5738; padding: 32px; background-color: #cbdc7a; background-image: linear-gradient(rgba(22,41,28,0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(22,41,28,0.07) 1px, transparent 1px); background-size: 4px 4px; display: flex; flex-direction: column; gap: 20px">
+
+<header style="display: flex; align-items: baseline; gap: 20px">
+<h1 style="margin: 0; font-size: 40px; font-weight: 700; text-shadow: 4px 4px 0 #8fae45">STYLE SHEET</h1>
+<p style="margin: 0; font-family: 'Chakra Petch', sans-serif; font-weight: 600; font-size: 20px; color: #2f5738">จอ LCD เขียว 4 เฉด เส้นหนา 4px เงาแข็ง ไม่มีมุมโค้ง ไม่มีไล่สี</p>
+</header>
+
+<div style="flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px">
+
+<section style="display: flex; flex-direction: column; gap: 8px">
+<h2 style="margin: 0; height: 34px; background: #16291c; color: #cbdc7a; font-size: 14px; font-weight: 400; display: flex; align-items: center; padding: 0 12px">LCD 4 TONES</h2>
+<div style="height: 50px; background: #16291c; color: #cbdc7a; display: flex; align-items: center; gap: 12px; padding: 0 14px"><span style="font-size: 18px; font-weight: 700; width: 78px">INK</span><span style="font-size: 14px">#16291C</span><span style="margin-left: auto; font-family: 'Chakra Petch', sans-serif; font-weight: 600; font-size: 14px">ตัวอักษร เส้นขอบ หมาก</span></div>
+<div style="height: 50px; background: #2f5738; color: #cbdc7a; display: flex; align-items: center; gap: 12px; padding: 0 14px"><span style="font-size: 18px; font-weight: 700; width: 78px">MOSS</span><span style="font-size: 14px">#2F5738</span><span style="margin-left: auto; font-family: 'Chakra Petch', sans-serif; font-weight: 600; font-size: 14px">ข้อความรอง ขอบจอ</span></div>
+<div style="height: 50px; background: #8fae45; color: #16291c; display: flex; align-items: center; gap: 12px; padding: 0 14px"><span style="font-size: 18px; font-weight: 700; width: 78px">LEAF</span><span style="font-size: 14px">#8FAE45</span><span style="margin-left: auto; font-family: 'Chakra Petch', sans-serif; font-weight: 600; font-size: 14px">เงาแข็ง จุดเน้น</span></div>
+<div style="height: 50px; box-sizing: border-box; border: 4px solid #16291c; background: #cbdc7a; color: #16291c; display: flex; align-items: center; gap: 12px; padding: 0 10px"><span style="font-size: 18px; font-weight: 700; width: 78px">GLASS</span><span style="font-size: 14px">#CBDC7A</span><span style="margin-left: auto; font-family: 'Chakra Petch', sans-serif; font-weight: 600; font-size: 14px">พื้นจอ</span></div>
+<div style="height: 40px; box-sizing: border-box; border: 4px dashed #16291c; background: #eef4c4; color: #16291c; display: flex; align-items: center; gap: 12px; padding: 0 10px"><span style="font-size: 14px; font-weight: 700; width: 78px">GLINT</span><span style="font-size: 13px">#EEF4C4</span><span style="margin-left: auto; font-family: 'Chakra Petch', sans-serif; font-weight: 600; font-size: 14px">ขอบหมากบนกระดานเท่านั้น</span></div>
+
+<h2 style="margin: 8px 0 0; height: 34px; background: #16291c; color: #cbdc7a; font-size: 14px; font-weight: 400; display: flex; align-items: center; padding: 0 12px">COLOR CART · สีเต็มมีที่เดียว</h2>
+<div style="display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); grid-auto-rows: 14px; border: 4px solid #16291c">
+<sc-for list="{{ cells }}" as="c" hint-placeholder-count="288"><span style="background: {{ c.bg }}"></span></sc-for>
+</div>
+<p style="margin: 0; font-family: 'Chakra Petch', sans-serif; font-weight: 600; font-size: 15px; line-height: 1.35; color: #2f5738">แนวนอน 24 โทนสี แนวตั้ง 12 ระดับอ่อนไปเข้ม คำนวณด้วย OKLCH ให้สีห่างเท่ากันทุกช่อง</p>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; height: 34px; background: #16291c; color: #cbdc7a; font-size: 14px; font-weight: 400; display: flex; align-items: center; padding: 0 12px">TYPE</h2>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 13px; color: #2f5738">SILKSCREEN BOLD · โลโก้ ตัวเลข ปุ่ม</span>
+<span style="font-size: 30px; font-weight: 700; line-height: 1.1">POCKET PALETTE</span>
+<span style="font-size: 26px; font-weight: 700">0123456789 +3</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 13px; color: #2f5738">SILKSCREEN REGULAR · ป้าย สถานะ</span>
+<span style="font-size: 16px">ROOM K7Q2 · ROUND 3 · GOAL 30</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 13px; color: #2f5738">CHAKRA PETCH BOLD · คำใบ้ หัวข้อไทย</span>
+<span style="font-family: 'Chakra Petch', sans-serif; font-weight: 700; font-size: 38px; line-height: 1.2">ใบ้คำ ทายสี</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 13px; color: #2f5738">CHAKRA PETCH SEMIBOLD · เนื้อความ</span>
+<span style="font-family: 'Chakra Petch', sans-serif; font-weight: 600; font-size: 17px; line-height: 1.45">พิมพ์คำใบ้หนึ่งคำ แล้วรอเพื่อนปักหมากลงบนกระดาน ยิ่งใกล้สีเป้าหมาย ยิ่งได้แต้มมาก</span>
+</div>
+<h2 style="margin: 6px 0 0; height: 34px; background: #16291c; color: #cbdc7a; font-size: 14px; font-weight: 400; display: flex; align-items: center; padding: 0 12px">TEXT BOX</h2>
+<div style="border: 4px solid #16291c; box-shadow: inset 0 0 0 3px #cbdc7a, inset 0 0 0 6px #2f5738; padding: 18px 20px; display: flex; align-items: flex-end; gap: 10px">
+<p style="margin: 0; font-family: 'Chakra Petch', sans-serif; font-weight: 700; font-size: 20px; line-height: 1.4"><span style="font-family: 'Silkscreen', monospace">MALI</span> ใบ้ว่า<br>"ทะเล"</p>
+<svg aria-hidden="true" width="16" height="12" viewBox="0 0 8 6" shape-rendering="crispEdges" style="margin-left: auto; animation: pp-blink 1s steps(1) infinite"><path d="M0 0h8v2h-2v2h-1v2h-2v-2h-1v-2h-2z" fill="#16291c"></path></svg>
+</div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; height: 34px; background: #16291c; color: #cbdc7a; font-size: 14px; font-weight: 400; display: flex; align-items: center; padding: 0 12px">CONTROLS</h2>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; padding-right: 8px">
+<button type="button" style="height: 52px; border: 4px solid #16291c; background: #16291c; color: #cbdc7a; box-shadow: 6px 6px 0 #8fae45; font-size: 17px; font-weight: 700; cursor: pointer">START</button>
+<button type="button" style="height: 52px; border: 4px solid #16291c; background: #cbdc7a; color: #16291c; box-shadow: 6px 6px 0 #8fae45; font-size: 17px; font-weight: 700; cursor: pointer">JOIN</button>
+<button type="button" style="height: 52px; border: 4px solid #16291c; background: #16291c; color: #cbdc7a; transform: translate(6px, 6px); font-size: 17px; font-weight: 700; cursor: pointer">PRESSED</button>
+<button type="button" disabled="true" style="height: 52px; border: 4px dashed #2f5738; background: #cbdc7a; color: #2f5738; font-size: 17px; font-weight: 700">LOCKED</button>
+</div>
+<div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 6px; font-size: 14px">
+<span style="background: #16291c; color: #cbdc7a; padding: 6px 10px">ROOM K7Q2</span>
+<span style="border: 3px solid #16291c; padding: 3px 10px">ROUND 3</span>
+<span style="background: #2f5738; color: #cbdc7a; padding: 6px 10px">CART M</span>
+<span style="background: #8fae45; color: #16291c; padding: 6px 10px; font-weight: 700">+3</span>
+</div>
+<div style="display: flex; align-items: center; gap: 22px">
+<div style="display: flex; align-items: center; border: 4px solid #16291c">
+<button type="button" aria-label="ลด" style="width: 48px; height: 48px; border: 0; background: #16291c; color: #cbdc7a; font-size: 22px; font-weight: 700; cursor: pointer">-</button>
+<span style="width: 76px; text-align: center; font-size: 24px; font-weight: 700">30</span>
+<button type="button" aria-label="เพิ่ม" style="width: 48px; height: 48px; border: 0; background: #16291c; color: #cbdc7a; font-size: 22px; font-weight: 700; cursor: pointer">+</button>
+</div>
+<div role="img" aria-label="แถบเวลา เหลือ 7 จาก 12" style="flex: 1; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 3px; height: 18px">
+<sc-for list="{{ ticks }}" as="k" hint-placeholder-count="12"><span style="background: {{ k.bg }}; border: 2px solid #16291c; box-sizing: border-box"></span></sc-for>
+</div>
+</div>
+
+<h2 style="margin: 6px 0 0; height: 34px; background: #16291c; color: #cbdc7a; font-size: 14px; font-weight: 400; display: flex; align-items: center; padding: 0 12px">TOUCH DECK · มือถือ</h2>
+<div style="display: flex; flex-direction: column; gap: 14px; padding: 6px 8px 0">
+<div style="display: flex; align-items: center; gap: 36px">
+<div role="img" aria-label="ปุ่มทิศทาง" style="position: relative; width: 132px; height: 132px; flex: none">
+<span style="position: absolute; left: 44px; top: 0; width: 44px; height: 132px; background: #16291c"></span>
+<span style="position: absolute; left: 0; top: 44px; width: 132px; height: 44px; background: #16291c"></span>
+<span style="position: absolute; left: 58px; top: 58px; width: 16px; height: 16px; background: #2f5738"></span>
+</div>
+<div style="display: flex; align-items: center; gap: 14px">
+<span style="width: 60px; height: 60px; border-radius: 50%; background: #cbdc7a; border: 4px solid #16291c; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 700; margin-top: 36px">B</span>
+<span style="width: 72px; height: 72px; border-radius: 50%; background: #16291c; color: #cbdc7a; box-shadow: 5px 5px 0 #8fae45; display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 700">A</span>
+</div>
+</div>
+<p style="margin: 0; font-family: 'Chakra Petch', sans-serif; font-weight: 600; font-size: 15px; line-height: 1.4; color: #2f5738">ลูกศรขยับเคอร์เซอร์ทีละช่อง A ปักหมาก B ยกหมากคืน</p>
+</div>
+</section>
+
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const cells = [];
+    for (let r = 0; r < 12; r++) for (let c = 0; c < 24; c++) {
+      const h = Math.round((c / 24) * 360 + 20) % 360;
+      const t = r / 11;
+      const L = 0.93 - t * 0.6;
+      const C = 0.04 + 0.16 * Math.sin(Math.PI * (0.1 + 0.8 * t));
+      cells.push({ bg: 'oklch(' + L.toFixed(3) + ' ' + C.toFixed(3) + ' ' + h + ')' });
+    }
+    const ticks = [];
+    for (let i = 0; i < 12; i++) ticks.push({ bg: i < 7 ? '#16291c' : '#cbdc7a' });
+    return { cells: cells, ticks: ticks };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>Pocket Palette — จอเล่น ปักหมาก (มือถือ)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Silkscreen:wght@400;700&display=swap">
+<style>
+body{margin:0}
+a{color:#16291c}a:hover{color:#2f5738}
+button{font-family:inherit}
+@keyframes pp-hover{0%,100%{transform:translateY(-7px)}50%{transform:translateY(-12px)}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; padding: 12px 16px; background-color: #cbdc7a; background-image: linear-gradient(rgba(22,41,28,0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(22,41,28,0.07) 1px, transparent 1px); background-size: 4px 4px; font-family: 'Silkscreen', 'Chakra Petch', monospace; color: #16291c; display: flex; flex-direction: column; gap: 8px; overflow: hidden">
+
+<header style="display: flex; align-items: center; gap: 8px; height: 44px; flex: none; font-size: 13px">
+<h1 style="margin: 0; font-size: 13px; font-weight: 400; border: 3px solid #16291c; padding: 4px 8px">ROUND 3</h1>
+<span style="background: #16291c; color: #cbdc7a; padding: 7px 8px; font-weight: 700">{{ turnTag }}</span>
+<div role="group" aria-label="มุมกล้อง" style="margin-left: auto; display: flex; border: 3px solid #16291c">
+<button type="button" onClick="{{ view3d }}" style="width: 40px; height: 38px; border: 0; background: {{ b3bg }}; color: {{ b3fg }}; font-size: 13px; cursor: pointer">3D</button>
+<button type="button" onClick="{{ view2d }}" style="width: 40px; height: 38px; border: 0; background: {{ b2bg }}; color: {{ b2fg }}; font-size: 13px; cursor: pointer">2D</button>
+</div>
+<button type="button" aria-label="เมนู" style="width: 44px; height: 44px; border: 3px solid #16291c; background: #cbdc7a; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 4px; cursor: pointer"><span style="width: 20px; height: 3px; background: #16291c"></span><span style="width: 20px; height: 3px; background: #16291c"></span><span style="width: 20px; height: 3px; background: #16291c"></span></button>
+</header>
+
+<section style="flex: none; border: 4px solid #16291c; background: #cbdc7a; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; position: relative; z-index: 2">
+<div style="display: flex; align-items: center; gap: 8px; height: 22px">
+<span style="font-size: 12px; background: #2f5738; color: #cbdc7a; padding: 2px 6px">1</span>
+<span style="font-family: 'Chakra Petch', sans-serif; font-weight: 700; font-size: 16px; color: #2f5738">ทะเล</span>
+<span style="margin-left: auto; font-family: 'Chakra Petch', sans-serif; font-weight: 600; font-size: 13px; color: #2f5738"><span style="font-family: 'Silkscreen', monospace; color: #16291c; font-weight: 700">MALI</span> ใบ้</span>
+<span style="font-size: 13px; background: #16291c; color: #cbdc7a; padding: 3px 6px">00:18</span>
+</div>
+<div style="display: flex; align-items: center; gap: 8px; height: 32px">
+<span style="font-size: 12px; background: #16291c; color: #cbdc7a; padding: 2px 6px">2</span>
+<span style="font-family: 'Chakra Petch', sans-serif; font-weight: 700; font-size: 25px; line-height: 1.1">น้ำตื้น ใส</span>
+</div>
+</section>
+
+<div style="position: relative; height: 496px; flex: none">
+<div style="position: absolute; left: 12px; top: -72px; width: 334px; height: 640px; background: #16291c; transform: {{ tiltCss }}; transform-style: preserve-3d; transition: transform 0.4s steps(6)">
+<div style="position: absolute; left: 0; top: 100%; width: 100%; height: 16px; background: #2f5738; transform-origin: 50% 0; transform: rotateX(-90deg)"></div>
+<div aria-hidden="true" style="position: absolute; left: 18px; top: 1px; width: 310px; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 2px; font-size: 10px; color: #cbdc7a; text-align: center">
+<sc-for list="{{ colLabels }}" as="l" hint-placeholder-count="12"><span>{{ l.t }}</span></sc-for>
+</div>
+<div aria-hidden="true" style="position: absolute; left: 0; top: 14px; width: 18px; display: grid; grid-auto-rows: 24px; gap: 2px; align-items: center; font-size: 9px; color: #cbdc7a; text-align: center">
+<sc-for list="{{ rowLabels }}" as="l" hint-placeholder-count="24"><span>{{ l.t }}</span></sc-for>
+</div>
+<div style="position: absolute; left: 18px; top: 14px; width: 310px; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-auto-rows: 24px; gap: 2px">
+<sc-for list="{{ cells }}" as="c" hint-placeholder-count="288"><button type="button" aria-label="{{ c.id }}" onClick="{{ c.pick }}" style="width: 100%; height: 100%; background: {{ c.bg }}; border: 0; padding: 0; cursor: pointer"></button></sc-for>
+</div>
+<div style="position: absolute; left: {{ cur.x }}; top: {{ cur.y }}; width: 30px; height: 30px; box-sizing: border-box; border: 3px solid #16291c; box-shadow: inset 0 0 0 2px #eef4c4; pointer-events: none; transition: left 0.15s steps(3), top 0.15s steps(3)"></div>
+<sc-for list="{{ pegs }}" as="p" hint-placeholder-count="11">
+<div style="position: absolute; left: {{ p.sx }}; top: {{ p.sy }}; width: 18px; height: 9px; background: rgba(22,41,28,0.42); pointer-events: none"></div>
+<div style="position: absolute; left: {{ p.x }}; top: {{ p.y }}; width: 20px; height: 35px; transform-origin: 50% 100%; transform: {{ p.stand }}; transition: transform 0.4s steps(6); pointer-events: none; filter: drop-shadow(2px 0 0 #eef4c4) drop-shadow(-2px 0 0 #eef4c4) drop-shadow(0 2px 0 #eef4c4) drop-shadow(0 -2px 0 #eef4c4)">
+<sc-if value="{{ p.stacked }}" hint-placeholder-val="{{ false }}"><div style="position: absolute; left: 13px; top: -13px; min-width: 20px; height: 14px; padding: 0 2px; box-sizing: border-box; background: #16291c; color: #eef4c4; font-size: 10px; display: flex; align-items: center; justify-content: center">{{ p.badge }}</div></sc-if>
+<sc-for list="{{ p.rects }}" as="r" hint-placeholder-count="8"><div style="position: absolute; left: {{ r.l }}; top: {{ r.t }}; width: {{ r.w }}; height: {{ r.h }}; background: {{ r.bg }}"></div></sc-for>
+</div>
+</sc-for>
+<div style="position: absolute; left: {{ me.sx }}; top: {{ me.sy }}; width: 18px; height: 9px; background: rgba(22,41,28,0.42); pointer-events: none; transition: left 0.15s steps(3), top 0.15s steps(3)"></div>
+<div style="position: absolute; left: {{ me.x }}; top: {{ me.y }}; width: 20px; height: 35px; transform-origin: 50% 100%; transform: {{ stand }}; transition: left 0.15s steps(3), top 0.15s steps(3), transform 0.4s steps(6); pointer-events: none">
+<div style="position: absolute; inset: 0; animation: {{ me.anim }}">
+<div style="position: absolute; left: -10px; top: -19px; width: 40px; height: 16px; background: #16291c; color: #eef4c4; font-size: 10px; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px #eef4c4">YOU</div>
+<div style="position: absolute; inset: 0; filter: drop-shadow(2px 0 0 #eef4c4) drop-shadow(-2px 0 0 #eef4c4) drop-shadow(0 2px 0 #eef4c4) drop-shadow(0 -2px 0 #eef4c4)">
+<sc-for list="{{ me.rects }}" as="r" hint-placeholder-count="10"><div style="position: absolute; left: {{ r.l }}; top: {{ r.t }}; width: {{ r.w }}; height: {{ r.h }}; background: {{ r.bg }}"></div></sc-for>
+</div>
+</div>
+</div>
+</div>
+</div>
+
+<div style="flex: none; height: 164px; display: flex; align-items: center; gap: 12px; position: relative; z-index: 2">
+<div role="group" aria-label="ปุ่มทิศทาง" style="position: relative; width: 132px; height: 132px; flex: none">
+<button type="button" aria-label="ขึ้น" onClick="{{ up }}" style="position: absolute; left: 44px; top: 0; width: 44px; height: 44px; border: 0; background: #16291c; cursor: pointer; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="11" height="14" viewBox="0 0 7 9" shape-rendering="crispEdges" style="transform: rotate(-90deg)"><path d="M0 0h2v1h2v2h2v1h1v1h-1v1h-2v2h-2v1h-2z" fill="#cbdc7a"></path></svg></button>
+<button type="button" aria-label="ซ้าย" onClick="{{ left }}" style="position: absolute; left: 0; top: 44px; width: 44px; height: 44px; border: 0; background: #16291c; cursor: pointer; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="11" height="14" viewBox="0 0 7 9" shape-rendering="crispEdges" style="transform: rotate(180deg)"><path d="M0 0h2v1h2v2h2v1h1v1h-1v1h-2v2h-2v1h-2z" fill="#cbdc7a"></path></svg></button>
+<span aria-hidden="true" style="position: absolute; left: 44px; top: 44px; width: 44px; height: 44px; background: #16291c; display: flex; align-items: center; justify-content: center"><span style="width: 14px; height: 14px; background: #2f5738"></span></span>
+<button type="button" aria-label="ขวา" onClick="{{ right }}" style="position: absolute; left: 88px; top: 44px; width: 44px; height: 44px; border: 0; background: #16291c; cursor: pointer; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="11" height="14" viewBox="0 0 7 9" shape-rendering="crispEdges"><path d="M0 0h2v1h2v2h2v1h1v1h-1v1h-2v2h-2v1h-2z" fill="#cbdc7a"></path></svg></button>
+<button type="button" aria-label="ลง" onClick="{{ down }}" style="position: absolute; left: 44px; top: 88px; width: 44px; height: 44px; border: 0; background: #16291c; cursor: pointer; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="11" height="14" viewBox="0 0 7 9" shape-rendering="crispEdges" style="transform: rotate(90deg)"><path d="M0 0h2v1h2v2h2v1h1v1h-1v1h-2v2h-2v1h-2z" fill="#cbdc7a"></path></svg></button>
+</div>
+
+<div style="width: 72px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px">
+<div role="img" aria-label="แว่นขยายช่องที่เลือก" style="width: 72px; height: 72px; box-sizing: border-box; border: 3px solid #16291c; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr))">
+<sc-for list="{{ loupe }}" as="q" hint-placeholder-count="9"><span style="background: {{ q.bg }}; box-shadow: {{ q.ring }}"></span></sc-for>
+</div>
+<span aria-live="polite" style="font-size: 20px; font-weight: 700">{{ selId }}</span>
+</div>
+
+<div style="margin-left: auto; display: flex; align-items: flex-start; gap: 10px">
+<div style="display: flex; flex-direction: column; align-items: center; gap: 4px; margin-top: 26px">
+<button type="button" aria-label="B ยกหมากคืน" onClick="{{ undo }}" style="width: 52px; height: 52px; border-radius: 50%; border: 4px solid #16291c; background: #cbdc7a; color: #16291c; font-size: 20px; font-weight: 700; cursor: pointer">B</button>
+<span style="font-family: 'Chakra Petch', sans-serif; font-weight: 600; font-size: 12px; color: #2f5738">ยกคืน</span>
+</div>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 4px">
+<button type="button" aria-label="A ปักหมาก" onClick="{{ place }}" style="width: 64px; height: 64px; border-radius: 50%; border: 0; background: #16291c; color: #cbdc7a; box-shadow: 4px 4px 0 #8fae45; font-size: 24px; font-weight: 700; cursor: pointer">A</button>
+<span style="font-family: 'Chakra Petch', sans-serif; font-weight: 700; font-size: 12px">{{ aHint }}</span>
+</div>
+</div>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  state = { x: 3, y: 10, placed: false, flat: false };
+  shade(c, r) {
+    const h = Math.round((c / 24) * 360 + 20) % 360;
+    const t = r / 11;
+    const L = 0.93 - t * 0.6;
+    const C = 0.04 + 0.16 * Math.sin(Math.PI * (0.1 + 0.8 * t));
+    return 'oklch(' + L.toFixed(3) + ' ' + C.toFixed(3) + ' ' + h + ')';
+  }
+  peg(shape, u) {
+    const tops = {
+      cube: [[0,0,8,8],[1,1,5,1,1],[1,2,1,4,1]],
+      pyra: [[3,0,2,2],[2,2,4,2],[1,4,6,2],[0,6,8,2],[3,1,1,2,1],[2,3,1,2,1]],
+      gem: [[3,0,2,8],[2,1,4,6],[1,2,6,4],[0,3,8,2],[3,1,1,2,1],[2,2,1,2,1]],
+      plus: [[3,0,2,8],[0,3,8,2],[3,1,1,2,1]],
+      heart: [[1,0,2,1],[5,0,2,1],[0,1,8,3],[1,4,6,1],[2,5,4,1],[3,6,2,2],[1,1,2,1,1]],
+      ring: [[1,0,6,2],[0,1,2,6],[6,1,2,6],[1,6,6,2],[2,0,3,1,1]],
+      crown: [[0,0,1,4],[3,0,2,4],[7,0,1,4],[1,2,1,2],[6,2,1,2],[0,4,8,4],[1,5,6,1,1]]
+    };
+    const base = [[3,8,2,3],[1,10,6,1],[0,11,8,2],[1,13,6,1],[1,11,5,1,1]];
+    return tops[shape].concat(base).map((q) => ({
+      l: q[0] * u + 'px', t: q[1] * u + 'px', w: q[2] * u + 'px', h: q[3] * u + 'px',
+      bg: q[4] ? '#8fae45' : '#16291c'
+    }));
+  }
+  renderVals() {
+    const st = this.state;
+    const letters = 'ABCDEFGHIJKL';
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    const at = (x, y) => ({ cx: 18 + x * 26 + 12, cy: 14 + y * 26 + 12 });
+    const SPREAD = 9;
+    const board = [['cube', 6, 14], ['pyra', 5, 12], ['gem', 7, 15], ['plus', 4, 13], ['crown', 6, 13], ['heart', 5, 16], ['ring', 7, 11],
+      ['cube', 3, 11], ['pyra', 2, 10], ['gem', 3, 12], ['plus', 3, 11]].map((q) => ({ shape: q[0], c: q[1], r: q[2] }));
+    const mine = { shape: 'crown', c: st.x, r: st.y, me: true };
+    const all = board.concat([mine]);
+    const groups = {};
+    all.forEach((p) => { const k = p.c + ',' + p.r; (groups[k] = groups[k] || []).push(p); });
+    all.forEach((p) => {
+      const g = groups[p.c + ',' + p.r], n = g.length, i = g.indexOf(p);
+      const s = n > 1 ? Math.min(SPREAD, (SPREAD * 2.5) / (n - 1)) : 0;
+      p.dx = (i - (n - 1) / 2) * s; p.dy = i * 2;
+      const fixed = g.filter((q) => !q.me);
+      p.badge = n > 1 && !p.me && fixed[fixed.length - 1] === p ? 'x' + n : '';
+    });
+    const view = (p) => {
+      const o = at(p.c, p.r), cx = o.cx + p.dx, cy = o.cy + p.dy;
+      return { row: p.r, rects: this.peg(p.shape, 2.5), x: (cx - 10) + 'px', y: (cy - 30) + 'px', sx: (cx - 9) + 'px', sy: (cy - 2) + 'px',
+        stacked: !!p.badge, badge: p.badge };
+    };
+    const pegs = board.map(view).sort((a, b) => a.row - b.row);
+    const mv = view(mine);
+    const onStack = groups[st.x + ',' + st.y].length > 1;
+    const cells = [];
+    for (let y = 0; y < 24; y++) for (let x = 0; x < 12; x++) {
+      cells.push({ id: letters[x] + (y + 1), bg: this.shade(y, x),
+        pick: () => { if (!this.state.placed) this.setState({ x: x, y: y }); } });
+    }
+    const move = (dx, dy) => () => { if (!this.state.placed) this.setState({ x: clamp(this.state.x + dx, 0, 11), y: clamp(this.state.y + dy, 0, 23) }); };
+    const m = at(st.x, st.y);
+    const loupe = [];
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const x = st.x + dx, y = st.y + dy;
+      const inside = x >= 0 && x < 12 && y >= 0 && y < 24;
+      loupe.push({ bg: inside ? this.shade(y, x) : '#16291c', ring: dx === 0 && dy === 0 ? 'inset 0 0 0 3px #16291c, inset 0 0 0 5px #eef4c4' : 'none' });
+    }
+    return {
+      turnTag: st.placed ? 'WAITING' : 'YOUR TURN',
+      tiltCss: st.flat ? 'scale(0.76)' : 'rotateX(40deg)', stand: st.flat ? 'none' : 'rotateX(-40deg)',
+      b3bg: st.flat ? '#cbdc7a' : '#16291c', b3fg: st.flat ? '#16291c' : '#cbdc7a',
+      b2bg: st.flat ? '#16291c' : '#cbdc7a', b2fg: st.flat ? '#cbdc7a' : '#16291c',
+      view3d: () => this.setState({ flat: false }), view2d: () => this.setState({ flat: true }),
+      colLabels: letters.split('').map((t) => ({ t: t })),
+      rowLabels: Array.from({ length: 24 }, (_, i) => ({ t: String(i + 1) })),
+      cells: cells, pegs: pegs.map((p) => Object.assign(p, { stand: st.flat ? 'none' : 'rotateX(-40deg)' })), loupe: loupe,
+      cur: { x: (m.cx - 15) + 'px', y: (m.cy - 15) + 'px' },
+      me: { rects: mv.rects, x: mv.x, y: mv.y, sx: mv.sx, sy: mv.sy,
+        anim: st.placed ? 'none' : 'pp-hover 0.8s steps(2) infinite' },
+      selId: letters[st.x] + (st.y + 1),
+      aHint: st.placed ? 'ปักแล้ว' : (onStack ? 'ปักซ้อน' : 'ปักหมาก'),
+      up: move(0, -1), down: move(0, 1), left: move(-1, 0), right: move(1, 0),
+      place: () => this.setState({ placed: true }),
+      undo: () => this.setState({ placed: false })
+    };
+  }
+}
+</script>
+</body>
+</html>

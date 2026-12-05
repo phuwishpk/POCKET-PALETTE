@@ -1,0 +1,159 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "Main.dc.html": {
+      "h": 800,
+      "title": "01 Title screen",
+      "w": 1280,
+      "x": 0,
+      "y": 0
+    },
+    "PhoneHome.dc.html": {
+      "h": 844,
+      "title": "05 Home",
+      "w": 390,
+      "x": 0,
+      "y": 2500
+    },
+    "PhoneLobby.dc.html": {
+      "h": 844,
+      "title": "06 Lobby",
+      "w": 390,
+      "x": 470,
+      "y": 2500
+    },
+    "PhonePlay.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "08 Play",
+      "w": 390,
+      "x": 1410,
+      "y": 2500
+    },
+    "PhoneReveal.dc.html": {
+      "h": 844,
+      "title": "09 Reveal & score",
+      "w": 390,
+      "x": 1880,
+      "y": 2500
+    },
+    "PhoneRules.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "07 Rules — กำหนดแต้ม",
+      "w": 390,
+      "x": 940,
+      "y": 2500
+    },
+    "Pieces.dc.html": {
+      "h": 800,
+      "title": "03 Pegs & pawns",
+      "w": 1280,
+      "x": 0,
+      "y": 1300
+    },
+    "Style.dc.html": {
+      "h": 800,
+      "title": "04 Style sheet",
+      "w": 1280,
+      "x": 1360,
+      "y": 1300
+    },
+    "Table.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "title": "02 Table — กระดาน 3D",
+      "w": 1440,
+      "x": 1360,
+      "y": 0
+    },
+    "PassPlay.dc.html": {
+      "h": 820,
+      "is_interactive": true,
+      "title": "10 Pass & Play — iPad ผลัดกันปัก",
+      "w": 1180,
+      "x": 0,
+      "y": 3744
+    },
+    "PassHandoff.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "11 Pass & Play — ส่งเครื่องให้ผู้ใบ้",
+      "w": 390,
+      "x": 1260,
+      "y": 3744
+    },
+    "PassSetup.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "12 Pass & Play — ตั้งผู้เล่นและแต้ม",
+      "w": 390,
+      "x": 1730,
+      "y": 3744
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-12-04T21:17:04Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "view": "canvas"
+  },
+  "noteOrder": [
+    "t-shared",
+    "t-sheets",
+    "t-phone",
+    "t-pass"
+  ],
+  "notes": {
+    "t-phone": {
+      "kind": "title1",
+      "maxW": 2270,
+      "text": "มือถือ · Phone flow",
+      "w": 240,
+      "x": 0,
+      "y": 2200
+    },
+    "t-shared": {
+      "kind": "title1",
+      "maxW": 2800,
+      "text": "จอใหญ่ · Desktop / Tablet",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    },
+    "t-sheets": {
+      "kind": "title1",
+      "maxW": 2640,
+      "text": "หมาก 3D และสไตล์",
+      "w": 240,
+      "x": 0,
+      "y": 1000
+    },
+    "t-pass": {
+      "kind": "title1",
+      "maxW": 2120,
+      "text": "เครื่องเดียว · iPad / คอม / มือถือ",
+      "x": 0,
+      "y": 3444
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Table.dc.html",
+    "Pieces.dc.html",
+    "Style.dc.html",
+    "PhoneHome.dc.html",
+    "PhoneLobby.dc.html",
+    "PhoneRules.dc.html",
+    "PhonePlay.dc.html",
+    "PhoneReveal.dc.html",
+    "PassPlay.dc.html",
+    "PassHandoff.dc.html",
+    "PassSetup.dc.html"
+  ],
+  "pages": [],
+  "title": "Pocket Palette — Concept Art"
+}

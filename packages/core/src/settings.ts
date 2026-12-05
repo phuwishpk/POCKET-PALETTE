@@ -1,0 +1,60 @@
+import type { Mode, Settings } from './types';
+
+export const DEFAULT_SETTINGS: Settings = Object.freeze({
+  cart: 'M',
+  clues: 2,
+  place: 'turns',
+  stack: 'allow',
+  timer: 30,
+  bull: 5,
+  near: 3,
+  far: 1,
+  caller: 1,
+  goal: 30,
+} satisfies Settings);
+
+export const GOAL_MIN = 10;
+export const GOAL_MAX = 60;
+export const GOAL_STEP = 5;
+export const GOAL_PRESETS: readonly number[] = Object.freeze([20, 30, 40, 50]);
+
+const oneOf = <T>(value: unknown, allowed: readonly T[], fallback: T): T =>
+  (allowed as readonly unknown[]).includes(value) ? (value as T) : fallback;
+
+const int = (value: unknown, fallback: number): number =>
+  typeof value === 'number' && Number.isInteger(value) ? value : fallback;
+
+const clamp = (value: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, value));
+
+/**
+ * Merge `patch` into `base` and enforce every rule the settings must obey.
+ * `patch` may come straight off the wire: wrong types fall back to `base`.
+ */
+export function normalizeSettings(patch: Partial<Settings>, base: Settings, mode: Mode): Settings {
+  const p: Record<string, unknown> = patch !== null && typeof patch === 'object' ? (patch as Record<string, unknown>) : {};
+
+  // One shared device: always turn by turn. Placing together is a hidden race,
+  // so "forbid" could not be enforced without revealing where pegs are.
+  const place = mode === 'local' ? 'turns' : oneOf(p.place, ['turns', 'together'] as const, base.place);
+  const stack = mode === 'local' || place === 'together' ? 'allow' : oneOf(p.stack, ['allow', 'forbid'] as const, base.stack);
+
+  const bull = clamp(int(p.bull, base.bull), 1, 9);
+  const near = clamp(int(p.near, base.near), 0, bull - 1);
+  const far = clamp(int(p.far, base.far), 0, near);
+
+  const rawGoal = typeof p.goal === 'number' && Number.isFinite(p.goal) ? p.goal : base.goal;
+  const goal = clamp(Math.round(rawGoal / GOAL_STEP) * GOAL_STEP, GOAL_MIN, GOAL_MAX);
+
+  return {
+    cart: oneOf(p.cart, ['S', 'M'] as const, base.cart),
+    clues: oneOf(p.clues, [1, 2] as const, base.clues),
+    place,
+    stack,
+    timer: oneOf(p.timer, [0, 30, 60] as const, base.timer),
+    bull,
+    near,
+    far,
+    caller: oneOf(p.caller, [0, 1, 2] as const, base.caller),
+    goal,
+  };
+}

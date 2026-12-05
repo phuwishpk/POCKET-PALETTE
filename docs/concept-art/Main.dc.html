@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>Pocket Palette — หน้าไตเติล</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Silkscreen:wght@400;700&display=swap">
+<style>
+body{margin:0}
+a{color:#16291c}a:hover{color:#2f5738}
+@keyframes pp-blink{0%,49%{opacity:1}50%,100%{opacity:0}}
+@keyframes pp-bob{0%,100%{transform:translateY(-26px)}50%{transform:translateY(-38px)}}
+</style>
+</helmet>
+<div style="width: 1280px; height: 800px; box-sizing: border-box; padding: 20px; background: #16291c; font-family: 'Silkscreen', 'Chakra Petch', monospace; color: #16291c">
+<div style="position: relative; width: 100%; height: 100%; box-sizing: border-box; border: 4px solid #2f5738; background-color: #cbdc7a; background-image: linear-gradient(rgba(22,41,28,0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(22,41,28,0.07) 1px, transparent 1px); background-size: 4px 4px; overflow: hidden; display: flex">
+
+<div style="position: relative; z-index: 2; width: 580px; flex: none; box-sizing: border-box; padding: 48px 0 40px 56px; display: flex; flex-direction: column; gap: 22px">
+<div style="display: flex; gap: 10px; align-items: center; font-size: 14px">
+<span style="background: #16291c; color: #cbdc7a; padding: 6px 10px">COLOR CART 01</span>
+<span style="border: 3px solid #16291c; padding: 3px 10px">3-8 PLAYERS</span>
+</div>
+<h1 style="margin: 0; font-size: 76px; font-weight: 700; line-height: 0.98; letter-spacing: -2px; text-shadow: 6px 6px 0 #8fae45">POCKET<br>PALETTE</h1>
+<p style="margin: 0; font-family: 'Chakra Petch', sans-serif; font-weight: 600; font-size: 24px; color: #2f5738">ใบ้ด้วยคำ · ทายด้วยสี · เดินหมากเข้าเส้นชัย</p>
+
+<nav aria-label="เมนูหลัก" style="display: flex; flex-direction: column; gap: 12px; margin-top: 10px; width: 492px">
+<button type="button" style="display: flex; align-items: center; gap: 14px; height: 62px; padding: 0 18px; border: 4px solid #16291c; background: #16291c; color: #cbdc7a; box-shadow: 6px 6px 0 #8fae45; font-family: inherit; text-align: left; cursor: pointer">
+<svg aria-hidden="true" width="14" height="18" viewBox="0 0 7 9" shape-rendering="crispEdges" style="animation: pp-blink 1s steps(1) infinite"><path d="M0 0h2v1h2v2h2v1h1v1h-1v1h-2v2h-2v1h-2z" fill="#cbdc7a"></path></svg>
+<span style="font-size: 22px; font-weight: 700">LINK PLAY</span>
+<span style="margin-left: auto; font-family: 'Chakra Petch', sans-serif; font-weight: 600; font-size: 15px">ออนไลน์ · ห้องละ 8 คน</span>
+</button>
+<button type="button" style="display: flex; align-items: center; gap: 14px; height: 62px; padding: 0 18px 0 46px; border: 4px solid #16291c; background: #cbdc7a; color: #16291c; font-family: inherit; text-align: left; cursor: pointer">
+<span style="font-size: 22px; font-weight: 700">PASS &amp; PLAY</span>
+<span style="margin-left: auto; font-family: 'Chakra Petch', sans-serif; font-weight: 600; font-size: 15px; color: #2f5738">เครื่องเดียว ส่งต่อกัน</span>
+</button>
+<button type="button" style="display: flex; align-items: center; gap: 14px; height: 62px; padding: 0 18px 0 46px; border: 4px solid #16291c; background: #cbdc7a; color: #16291c; font-family: inherit; text-align: left; cursor: pointer">
+<span style="font-size: 22px; font-weight: 700">HOW TO PLAY</span>
+<span style="margin-left: auto; font-family: 'Chakra Petch', sans-serif; font-weight: 600; font-size: 15px; color: #2f5738">วิธีเล่นใน 1 นาที</span>
+</button>
+<button type="button" style="display: flex; align-items: center; gap: 14px; height: 62px; padding: 0 18px 0 46px; border: 4px solid #16291c; background: #cbdc7a; color: #16291c; font-family: inherit; text-align: left; cursor: pointer">
+<span style="font-size: 22px; font-weight: 700">OPTIONS</span>
+<span style="margin-left: auto; font-family: 'Chakra Petch', sans-serif; font-weight: 600; font-size: 15px; color: #2f5738">เสียง · ภาษา · มุมกล้อง</span>
+</button>
+</nav>
+
+<div style="display: flex; align-items: center; gap: 10px; margin-top: auto; font-family: 'Chakra Petch', sans-serif; font-weight: 600; font-size: 15px; color: #2f5738">
+<span style="font-family: 'Silkscreen', monospace; width: 26px; height: 26px; border-radius: 50%; background: #16291c; color: #cbdc7a; display: flex; align-items: center; justify-content: center; font-size: 13px">A</span>
+<span>ตกลง</span>
+<span style="font-family: 'Silkscreen', monospace; width: 26px; height: 26px; border-radius: 50%; background: #16291c; color: #cbdc7a; display: flex; align-items: center; justify-content: center; font-size: 13px; margin-left: 12px">B</span>
+<span>ย้อนกลับ</span>
+<span style="font-family: 'Silkscreen', monospace; border: 3px solid #16291c; color: #16291c; padding: 1px 8px; font-size: 13px; margin-left: 12px">+</span>
+<span>เลือกเมนู</span>
+</div>
+</div>
+
+<div style="position: relative; flex: 1; min-width: 0">
+<div style="position: absolute; right: 28px; top: 28px; display: flex; gap: 8px; font-size: 14px; z-index: 3">
+<span style="background: #2f5738; color: #cbdc7a; padding: 6px 10px">CART M</span>
+<span style="border: 3px solid #16291c; padding: 3px 10px">24 x 12 · 288 เฉด</span>
+</div>
+
+<div style="position: absolute; left: 76px; top: 170px; width: 728px; height: 468px; transform: rotateX(52deg) rotateZ(-24deg); transform-style: preserve-3d; outline: 6px solid #16291c">
+<div style="display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); width: 100%; height: 100%">
+<sc-for list="{{ cells }}" as="c" hint-placeholder-count="126"><div style="background: {{ c.bg }}"></div></sc-for>
+</div>
+<div style="position: absolute; left: -6px; top: calc(100% + 6px); width: calc(100% + 12px); height: 40px; background: #2f5738; transform-origin: 50% 0; transform: rotateX(-90deg)"></div>
+<div style="position: absolute; left: -6px; top: -6px; width: 40px; height: calc(100% + 12px); background: #16291c; transform-origin: 0 50%; transform: rotateY(90deg)"></div>
+<div style="position: absolute; left: 312px; top: 104px; width: 52px; height: 52px; box-sizing: border-box; border: 5px solid #16291c; box-shadow: inset 0 0 0 4px #eef4c4"></div>
+<sc-for list="{{ pegs }}" as="p" hint-placeholder-count="3">
+<div style="position: absolute; left: {{ p.sx }}; top: {{ p.sy }}; width: 44px; height: 26px; background: rgba(22,41,28,0.45)"></div>
+<div style="position: absolute; left: {{ p.x }}; top: {{ p.y }}; width: 48px; height: 84px; transform-origin: 50% 100%; transform: rotateZ(24deg) rotateX(-52deg)">
+<div style="position: absolute; inset: 0; animation: {{ p.anim }}; filter: drop-shadow(3px 0 0 #eef4c4) drop-shadow(-3px 0 0 #eef4c4) drop-shadow(0 3px 0 #eef4c4) drop-shadow(0 -3px 0 #eef4c4)">
+<sc-for list="{{ p.rects }}" as="r" hint-placeholder-count="8"><div style="position: absolute; left: {{ r.l }}; top: {{ r.t }}; width: {{ r.w }}; height: {{ r.h }}; background: {{ r.bg }}"></div></sc-for>
+</div>
+</div>
+</sc-for>
+</div>
+</div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  shade(c, r, cols, rows) {
+    const h = Math.round((c / cols) * 360 + 20) % 360;
+    const t = r / (rows - 1);
+    const L = 0.93 - t * 0.6;
+    const C = 0.04 + 0.16 * Math.sin(Math.PI * (0.1 + 0.8 * t));
+    return 'oklch(' + L.toFixed(3) + ' ' + C.toFixed(3) + ' ' + h + ')';
+  }
+  peg(shape, u) {
+    const tops = {
+      orb: [[2,0,4,8],[1,1,6,6],[0,2,8,4],[2,1,2,1,1],[1,2,1,2,1]],
+      pyra: [[3,0,2,2],[2,2,4,2],[1,4,6,2],[0,6,8,2],[3,1,1,2,1],[2,3,1,2,1]],
+      heart: [[1,0,2,1],[5,0,2,1],[0,1,8,3],[1,4,6,1],[2,5,4,1],[3,6,2,2],[1,1,2,1,1]]
+    };
+    const base = [[3,8,2,3],[1,10,6,1],[0,11,8,2],[1,13,6,1],[1,11,5,1,1]];
+    return tops[shape].concat(base).map((q) => ({
+      l: q[0] * u + 'px', t: q[1] * u + 'px', w: q[2] * u + 'px', h: q[3] * u + 'px',
+      bg: q[4] ? '#8fae45' : '#16291c'
+    }));
+  }
+  renderVals() {
+    const cols = 14, rows = 9, s = 52, u = 6;
+    const cells = [];
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) cells.push({ bg: this.shade(c, r, cols, rows) });
+    const place = (shape, c, r, bob) => {
+      const cx = c * s + s / 2, cy = r * s + s / 2;
+      return {
+        rects: this.peg(shape, u),
+        x: (cx - 4 * u) + 'px', y: (cy + 2 * u - 14 * u) + 'px',
+        sx: (cx - 22) + 'px', sy: (cy - 9) + 'px',
+        anim: bob ? 'pp-bob 1.2s steps(4) infinite' : 'none'
+      };
+    };
+    return { cells: cells, pegs: [place('orb', 2, 6), place('pyra', 6, 2, true), place('heart', 9, 6)] };
+  }
+}
+</script>
+</body>
+</html>

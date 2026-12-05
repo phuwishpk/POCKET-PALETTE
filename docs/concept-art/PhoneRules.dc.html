@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>Pocket Palette — กติกาและการกำหนดแต้ม (มือถือ)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Silkscreen:wght@400;700&display=swap">
+<style>
+body{margin:0}
+a{color:#16291c}a:hover{color:#2f5738}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; padding: 20px 24px 24px; background-color: #cbdc7a; background-image: linear-gradient(rgba(22,41,28,0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(22,41,28,0.07) 1px, transparent 1px); background-size: 4px 4px; font-family: 'Silkscreen', 'Chakra Petch', monospace; color: #16291c; display: flex; flex-direction: column; gap: 12px; overflow: hidden">
+
+<header style="display: flex; align-items: center; gap: 12px; height: 44px">
+<a href="PhoneLobby.dc.html" aria-label="ย้อนกลับ" style="width: 44px; height: 44px; box-sizing: border-box; border: 3px solid #16291c; display: flex; align-items: center; justify-content: center; text-decoration: none"><svg aria-hidden="true" width="14" height="18" viewBox="0 0 7 9" shape-rendering="crispEdges"><path d="M7 0h-2v1h-2v2h-2v1h-1v1h1v1h2v2h2v1h2z" fill="#16291c"></path></svg></a>
+<h1 style="margin: 0; font-size: 24px; font-weight: 700">RULES</h1>
+<span style="font-family: 'Chakra Petch', sans-serif; font-weight: 700; font-size: 17px; color: #2f5738">กำหนดแต้ม</span>
+</header>
+
+<section style="border: 4px solid #16291c; box-shadow: 6px 6px 0 #8fae45; background: #cbdc7a; padding: 10px 12px; display: flex; align-items: center; gap: 12px; margin-right: 6px">
+<div style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+<h2 style="margin: 0; font-size: 16px; font-weight: 700">GOAL</h2>
+<span style="font-family: 'Chakra Petch', sans-serif; font-weight: 600; font-size: 13px; color: #2f5738">หมากใครถึงก่อน ชนะ</span>
+</div>
+<div style="margin-left: auto; display: flex; align-items: center; border: 4px solid #16291c">
+<button type="button" aria-label="ลดแต้มเส้นชัย" onClick="{{ goalDec }}" style="width: 48px; height: 48px; border: 0; background: #16291c; color: #cbdc7a; font-size: 22px; font-weight: 700; cursor: pointer">-</button>
+<span aria-live="polite" style="width: 72px; text-align: center; font-size: 28px; font-weight: 700">{{ goal }}</span>
+<button type="button" aria-label="เพิ่มแต้มเส้นชัย" onClick="{{ goalInc }}" style="width: 48px; height: 48px; border: 0; background: #16291c; color: #cbdc7a; font-size: 22px; font-weight: 700; cursor: pointer">+</button>
+</div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 6px; margin-top: 4px">
+<div style="display: flex; align-items: baseline; gap: 10px"><h2 style="margin: 0; font-size: 16px; font-weight: 700">POINTS</h2><span style="font-family: 'Chakra Petch', sans-serif; font-weight: 600; font-size: 13px; color: #2f5738">แต้มของหมากตามระยะจากสีเป้าหมาย</span></div>
+<div style="display: flex; gap: 14px; align-items: center">
+<div role="img" aria-label="วงแต้มรอบสีเป้าหมาย" style="width: 150px; height: 150px; flex: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; background: #16291c; border: 3px solid #16291c; box-sizing: border-box">
+<sc-for list="{{ ring }}" as="q" hint-placeholder-count="25"><span style="background: {{ q.bg }}; color: {{ q.fg }}; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700">{{ q.t }}</span></sc-for>
+</div>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 9px">
+<sc-for list="{{ pts }}" as="p" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; gap: 6px">
+<span style="display: flex; flex-direction: column; min-width: 0"><span style="font-size: 13px; font-weight: 700">{{ p.label }}</span><span style="font-family: 'Chakra Petch', sans-serif; font-weight: 600; font-size: 12px; color: #2f5738">{{ p.th }}</span></span>
+<div style="margin-left: auto; display: flex; align-items: center; border: 3px solid #16291c">
+<button type="button" aria-label="{{ p.decLabel }}" onClick="{{ p.dec }}" style="width: 44px; height: 44px; border: 0; background: #16291c; color: #cbdc7a; font-size: 18px; font-weight: 700; cursor: pointer">-</button>
+<span style="width: 26px; text-align: center; font-size: 18px; font-weight: 700">{{ p.v }}</span>
+<button type="button" aria-label="{{ p.incLabel }}" onClick="{{ p.inc }}" style="width: 44px; height: 44px; border: 0; background: #16291c; color: #cbdc7a; font-size: 18px; font-weight: 700; cursor: pointer">+</button>
+</div>
+</div>
+</sc-for>
+</div>
+</div>
+</section>
+
+<div style="display: flex; flex-direction: column; gap: 10px; margin-top: 4px">
+<sc-for list="{{ rows }}" as="row" hint-placeholder-count="6">
+<div style="display: flex; align-items: center; gap: 8px; min-height: 44px">
+<span style="display: flex; flex-direction: column; min-width: 0"><span style="font-size: 14px; font-weight: 700">{{ row.label }}</span><span style="font-family: 'Chakra Petch', sans-serif; font-weight: 600; font-size: 12px; color: #2f5738">{{ row.th }}</span></span>
+<div role="group" aria-label="{{ row.th }}" style="margin-left: auto; display: flex; border: 3px solid #16291c">
+<sc-for list="{{ row.opts }}" as="o" hint-placeholder-count="2"><button type="button" onClick="{{ o.pick }}" style="height: 44px; min-width: 48px; padding: 0 10px; border: 0; background: {{ o.bg }}; color: {{ o.fg }}; font-family: 'Silkscreen', 'Chakra Petch', monospace; font-size: 13px; font-weight: 700; cursor: pointer">{{ o.t }}</button></sc-for>
+</div>
+</div>
+</sc-for>
+</div>
+
+<p style="margin: 0; font-family: 'Chakra Petch', sans-serif; font-weight: 600; font-size: 13px; color: #2f5738">เล่นเครื่องเดียว หรือปักพร้อมกัน ซ้ำช่องได้เสมอ</p>
+
+<a href="PhoneLobby.dc.html" style="margin-top: auto; height: 60px; box-sizing: border-box; border: 4px solid #16291c; background: #16291c; color: #cbdc7a; box-shadow: 6px 6px 0 #8fae45; font-size: 20px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 10px; text-decoration: none; margin-right: 6px"><span>OK</span><span style="font-family: 'Chakra Petch', sans-serif; font-size: 17px">ใช้กติกานี้</span></a>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  state = { goal: 30, bull: 5, near: 3, far: 1, caller: '+1', clues: '2', place: 'ทีละคน', stack: 'ซ้ำได้', timer: '30S', cart: 'M 24x12' };
+  renderVals() {
+    const st = this.state;
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    const ring = [];
+    for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) {
+      const d = Math.max(Math.abs(x), Math.abs(y));
+      ring.push(d === 0 ? { t: String(st.bull), bg: '#16291c', fg: '#cbdc7a' }
+        : d === 1 ? { t: String(st.near), bg: '#2f5738', fg: '#cbdc7a' }
+        : { t: String(st.far), bg: '#8fae45', fg: '#16291c' });
+    }
+    const pt = (key, label, th, lo, hi) => ({
+      label: label, th: th, v: String(st[key]), decLabel: 'ลด ' + th, incLabel: 'เพิ่ม ' + th,
+      dec: () => this.setState({ [key]: clamp(this.state[key] - 1, lo(), hi()) }),
+      inc: () => this.setState({ [key]: clamp(this.state[key] + 1, lo(), hi()) })
+    });
+    const seg = (key, label, th, opts, forced) => ({
+      label: label, th: th,
+      opts: opts.map((t) => {
+        const on = (forced || st[key]) === t;
+        return { t: t, pick: () => { if (!forced) this.setState({ [key]: t }); },
+          bg: on ? '#16291c' : '#cbdc7a', fg: on ? '#cbdc7a' : (forced ? '#2f5738' : '#16291c') };
+      })
+    });
+    return {
+      goal: String(st.goal),
+      goalDec: () => this.setState({ goal: clamp(this.state.goal - 5, 10, 60) }),
+      goalInc: () => this.setState({ goal: clamp(this.state.goal + 5, 10, 60) }),
+      ring: ring,
+      pts: [
+        pt('bull', 'BULL', 'ตรงเป้า', () => this.state.near + 1, () => 9),
+        pt('near', 'NEAR', 'ติดเป้า', () => this.state.far, () => this.state.bull - 1),
+        pt('far', 'FAR', 'วงนอก', () => 0, () => this.state.near)
+      ],
+      rows: [
+        seg('caller', 'CALLER', 'แต้มผู้ใบ้ต่อหมากในวง', ['0', '+1', '+2']),
+        seg('clues', 'CLUES', 'คำใบ้ต่อรอบ', ['1', '2']),
+        seg('place', 'PLACE', 'ลำดับปักหมาก', ['ทีละคน', 'พร้อมกัน']),
+        seg('stack', 'STACK', 'ปักซ้ำช่องเดียวกัน', ['ซ้ำได้', 'ห้ามซ้ำ'], st.place === 'พร้อมกัน' ? 'ซ้ำได้' : null),
+        seg('timer', 'TIMER', 'จับเวลาต่อตา', ['OFF', '30S', '60S']),
+        seg('cart', 'CART', 'ขนาดกระดาน', ['S 16x8', 'M 24x12'])
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

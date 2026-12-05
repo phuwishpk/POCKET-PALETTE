@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>Pocket Palette — ชีตหมาก 8 แบบ</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Silkscreen:wght@400;700&display=swap">
+<style>
+body{margin:0}
+a{color:#16291c}a:hover{color:#2f5738}
+</style>
+</helmet>
+<div style="width: 1280px; height: 800px; box-sizing: border-box; padding: 20px; background: #16291c; font-family: 'Silkscreen', 'Chakra Petch', monospace; color: #16291c">
+<div style="width: 100%; height: 100%; box-sizing: border-box; border: 4px solid #2f5738; padding: 32px; background-color: #cbdc7a; background-image: linear-gradient(rgba(22,41,28,0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(22,41,28,0.07) 1px, transparent 1px); background-size: 4px 4px; display: flex; flex-direction: column; gap: 20px">
+
+<header style="display: flex; align-items: baseline; gap: 20px">
+<h1 style="margin: 0; font-size: 40px; font-weight: 700; text-shadow: 4px 4px 0 #8fae45">PEGS &amp; PAWNS</h1>
+<p style="margin: 0; font-family: 'Chakra Petch', sans-serif; font-weight: 600; font-size: 20px; color: #2f5738">หมาก 8 แบบ แยกผู้เล่นด้วยรูปทรง ไม่ใช้สี เพราะสีเป็นของกระดาน</p>
+</header>
+
+<div style="display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 12px">
+<sc-for list="{{ cards }}" as="k" hint-placeholder-count="8">
+<div style="border: 4px solid #16291c; display: flex; flex-direction: column">
+<div style="height: 166px; display: flex; align-items: center; justify-content: center">
+<div style="position: relative; width: 72px; height: 126px"><sc-for list="{{ k.rects }}" as="r" hint-placeholder-count="10"><div style="position: absolute; left: {{ r.l }}; top: {{ r.t }}; width: {{ r.w }}; height: {{ r.h }}; background: {{ r.bg }}"></div></sc-for></div>
+</div>
+<div style="background: #16291c; color: #cbdc7a; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 15px; font-weight: 700">{{ k.tag }}</span>
+<span style="font-family: 'Chakra Petch', sans-serif; font-weight: 600; font-size: 14px">{{ k.th }}</span>
+</div>
+</div>
+</sc-for>
+</div>
+
+<div style="flex: 1; min-height: 0; display: flex; gap: 16px">
+
+<section style="flex: 1; min-width: 0; border: 4px solid #16291c; display: flex; flex-direction: column">
+<h2 style="margin: 0; height: 34px; background: #16291c; color: #cbdc7a; font-size: 14px; font-weight: 400; display: flex; align-items: center; padding: 0 12px">ON BOARD · ตั้งบนกระดาน</h2>
+<div style="position: relative; flex: 1">
+<div style="position: absolute; left: 9px; top: 84px; width: 352px; height: 132px; transform: rotateX(40deg); transform-style: preserve-3d; outline: 4px solid #16291c">
+<div style="display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); width: 100%; height: 100%">
+<sc-for list="{{ swatch }}" as="c" hint-placeholder-count="24"><div style="background: {{ c.bg }}"></div></sc-for>
+</div>
+<div style="position: absolute; left: -4px; top: calc(100% + 4px); width: calc(100% + 8px); height: 22px; background: #2f5738; transform-origin: 50% 0; transform: rotateX(-90deg)"></div>
+<sc-for list="{{ standing }}" as="p" hint-placeholder-count="4">
+<div style="position: absolute; left: {{ p.sx }}; top: {{ p.sy }}; width: 28px; height: 14px; background: rgba(22,41,28,0.42)"></div>
+<div style="position: absolute; left: {{ p.x }}; top: {{ p.y }}; width: 32px; height: 56px; transform-origin: 50% 100%; transform: rotateX(-40deg); filter: drop-shadow(2px 0 0 #eef4c4) drop-shadow(-2px 0 0 #eef4c4) drop-shadow(0 2px 0 #eef4c4) drop-shadow(0 -2px 0 #eef4c4)">
+<sc-for list="{{ p.rects }}" as="r" hint-placeholder-count="10"><div style="position: absolute; left: {{ r.l }}; top: {{ r.t }}; width: {{ r.w }}; height: {{ r.h }}; background: {{ r.bg }}"></div></sc-for>
+</div>
+</sc-for>
+</div>
+<p style="position: absolute; left: 14px; right: 14px; bottom: 12px; margin: 0; font-family: 'Chakra Petch', sans-serif; font-weight: 600; font-size: 15px; line-height: 1.35; color: #2f5738">ลำตัวสีหมึก ขอบสว่าง 2px อ่านออกทั้งบนเฉดอ่อนและเฉดเข้ม หมากหันหน้าเข้าจอเสมอ เงาตกบนช่อง</p>
+</div>
+</section>
+
+<section style="flex: 1; min-width: 0; border: 4px solid #16291c; display: flex; flex-direction: column">
+<h2 style="margin: 0; height: 34px; background: #16291c; color: #cbdc7a; font-size: 14px; font-weight: 400; display: flex; align-items: center; padding: 0 12px">DROP · จังหวะปักหมาก</h2>
+<div style="flex: 1; display: flex; flex-direction: column; padding: 14px; gap: 10px">
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; flex: 1">
+<sc-for list="{{ frames }}" as="f" hint-placeholder-count="4">
+<div style="position: relative; border: 3px solid #2f5738">
+<div style="position: absolute; left: 6px; right: 6px; bottom: 40px; height: 30px; background: oklch(0.74 0.12 195); outline: 3px solid #16291c"></div>
+<div style="position: absolute; left: {{ f.shL }}; bottom: 48px; width: {{ f.shW }}; height: 12px; background: rgba(22,41,28,0.45)"></div>
+<div style="position: absolute; left: calc(50% - 20px); bottom: {{ f.bottom }}; width: 40px; height: 70px; transform-origin: 50% 100%; transform: {{ f.tf }}">
+<sc-for list="{{ f.rects }}" as="r" hint-placeholder-count="10"><div style="position: absolute; left: {{ r.l }}; top: {{ r.t }}; width: {{ r.w }}; height: {{ r.h }}; background: {{ r.bg }}"></div></sc-for>
+</div>
+<div style="position: absolute; left: 0; right: 0; bottom: 0; height: 28px; background: #2f5738; color: #cbdc7a; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12px"><span>{{ f.n }}</span><span style="font-family: 'Chakra Petch', sans-serif; font-weight: 600; font-size: 13px">{{ f.th }}</span></div>
+</div>
+</sc-for>
+</div>
+<p style="margin: 0; font-family: 'Chakra Petch', sans-serif; font-weight: 600; font-size: 15px; line-height: 1.35; color: #2f5738">4 เฟรม 12 fps ขยับเป็นขั้นแบบพิกเซล ไม่ลื่นไหล พร้อมเสียงบี๊บตอนกระแทก</p>
+</div>
+</section>
+
+<section style="flex: 1; min-width: 0; border: 4px solid #16291c; display: flex; flex-direction: column">
+<h2 style="margin: 0; height: 34px; background: #16291c; color: #cbdc7a; font-size: 14px; font-weight: 400; display: flex; align-items: center; padding: 0 12px">SCORE PAWN · หมากเดินแต้ม</h2>
+<div style="position: relative; flex: 1">
+<span style="position: absolute; left: 150px; top: 22px; background: #16291c; color: #cbdc7a; font-size: 22px; font-weight: 700; padding: 6px 12px; box-shadow: 4px 4px 0 #8fae45">+3</span>
+<sc-for list="{{ hops }}" as="h" hint-placeholder-count="9"><span style="position: absolute; left: {{ h.x }}; top: {{ h.y }}; width: 6px; height: 6px; background: #16291c"></span></sc-for>
+<div style="position: absolute; left: 62px; top: 110px; z-index: 2; width: 32px; height: 56px; opacity: 0.35"><sc-for list="{{ pawn }}" as="r" hint-placeholder-count="10"><div style="position: absolute; left: {{ r.l }}; top: {{ r.t }}; width: {{ r.w }}; height: {{ r.h }}; background: {{ r.bg }}"></div></sc-for></div>
+<div style="position: absolute; left: 206px; top: 110px; z-index: 2; width: 32px; height: 56px"><sc-for list="{{ pawn }}" as="r" hint-placeholder-count="10"><div style="position: absolute; left: {{ r.l }}; top: {{ r.t }}; width: {{ r.w }}; height: {{ r.h }}; background: {{ r.bg }}"></div></sc-for></div>
+<div style="position: absolute; left: 6px; top: 152px; width: 334px; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; background: #16291c; border: 4px solid #16291c">
+<sc-for list="{{ tiles }}" as="t" hint-placeholder-count="7"><span style="height: 40px; background: {{ t.bg }}; display: flex; align-items: flex-end; justify-content: center; font-size: 12px; padding-bottom: 3px; box-sizing: border-box">{{ t.n }}</span></sc-for>
+</div>
+<p style="position: absolute; left: 14px; right: 14px; bottom: 12px; margin: 0; font-family: 'Chakra Petch', sans-serif; font-weight: 600; font-size: 15px; line-height: 1.35; color: #2f5738">จบรอบ หมากกระโดดทีละช่องตามแต้มที่ได้ ช่องทุก 5 แต้มสีเข้มกว่า ช่องเส้นชัยเป็นลายธง</p>
+</div>
+</section>
+
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  shade(c, r) {
+    const h = Math.round((c / 24) * 360 + 20) % 360;
+    const t = r / 11;
+    const L = 0.93 - t * 0.6;
+    const C = 0.04 + 0.16 * Math.sin(Math.PI * (0.1 + 0.8 * t));
+    return 'oklch(' + L.toFixed(3) + ' ' + C.toFixed(3) + ' ' + h + ')';
+  }
+  peg(shape, u) {
+    const tops = {
+      orb: [[2,0,4,8],[1,1,6,6],[0,2,8,4],[2,1,2,1,1],[1,2,1,2,1]],
+      cube: [[0,0,8,8],[1,1,5,1,1],[1,2,1,4,1]],
+      pyra: [[3,0,2,2],[2,2,4,2],[1,4,6,2],[0,6,8,2],[3,1,1,2,1],[2,3,1,2,1]],
+      gem: [[3,0,2,8],[2,1,4,6],[1,2,6,4],[0,3,8,2],[3,1,1,2,1],[2,2,1,2,1]],
+      plus: [[3,0,2,8],[0,3,8,2],[3,1,1,2,1]],
+      heart: [[1,0,2,1],[5,0,2,1],[0,1,8,3],[1,4,6,1],[2,5,4,1],[3,6,2,2],[1,1,2,1,1]],
+      ring: [[1,0,6,2],[0,1,2,6],[6,1,2,6],[1,6,6,2],[2,0,3,1,1]],
+      crown: [[0,0,1,4],[3,0,2,4],[7,0,1,4],[1,2,1,2],[6,2,1,2],[0,4,8,4],[1,5,6,1,1]]
+    };
+    const base = [[3,8,2,3],[1,10,6,1],[0,11,8,2],[1,13,6,1],[1,11,5,1,1]];
+    return tops[shape].concat(base).map((q) => ({
+      l: q[0] * u + 'px', t: q[1] * u + 'px', w: q[2] * u + 'px', h: q[3] * u + 'px',
+      bg: q[4] ? '#8fae45' : '#16291c'
+    }));
+  }
+  renderVals() {
+    const kinds = [['orb', 'ลูกแก้ว'], ['cube', 'ลูกเต๋า'], ['pyra', 'พีระมิด'], ['gem', 'เพชร'], ['plus', 'กากบาท'], ['heart', 'หัวใจ'], ['ring', 'ห่วง'], ['crown', 'มงกุฎ']];
+    const cards = kinds.map((k, i) => ({ tag: 'P' + (i + 1) + ' ' + k[0].toUpperCase(), th: k[1], rects: this.peg(k[0], 9) }));
+    const swatch = [];
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 8; c++) swatch.push({ bg: this.shade(c * 3 + 1, r * 5) });
+    const stand = (shape, c, r) => {
+      const cx = c * 44 + 22, cy = r * 44 + 22;
+      return { rects: this.peg(shape, 4), x: (cx - 16) + 'px', y: (cy - 48) + 'px', sx: (cx - 14) + 'px', sy: (cy - 3) + 'px' };
+    };
+    const frames = [
+      { n: '1', th: 'เล็ง', bottom: '96px', shW: '18px', shL: 'calc(50% - 9px)', tf: 'none' },
+      { n: '2', th: 'ปล่อย', bottom: '70px', shW: '26px', shL: 'calc(50% - 13px)', tf: 'scale(0.92, 1.1)' },
+      { n: '3', th: 'กระแทก', bottom: '50px', shW: '44px', shL: 'calc(50% - 22px)', tf: 'scale(1.2, 0.8)' },
+      { n: '4', th: 'นิ่ง', bottom: '50px', shW: '34px', shL: 'calc(50% - 17px)', tf: 'none' }
+    ].map((f) => Object.assign(f, { rects: this.peg('gem', 5) }));
+    const hops = [];
+    for (let k = 0; k < 3; k++) [[0.25, -8], [0.5, -16], [0.75, -8]].forEach((d) => {
+      hops.push({ x: (78 + (k + d[0]) * 48 - 3) + 'px', y: (100 + d[1]) + 'px' });
+    });
+    const tiles = [11, 12, 13, 14, 15, 16, 17].map((n) => ({ n: String(n), bg: n % 5 === 0 ? '#8fae45' : '#cbdc7a' }));
+    return {
+      cards: cards, swatch: swatch,
+      standing: [stand('orb', 1, 0), stand('crown', 6, 0), stand('gem', 3, 1), stand('heart', 5, 2), stand('ring', 0, 2)],
+      frames: frames, hops: hops, pawn: this.peg('cube', 4), tiles: tiles
+    };
+  }
+}
+</script>
+</body>
+</html>

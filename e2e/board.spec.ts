@@ -19,9 +19,31 @@ test('the aimed cell stays the same cell when the screen turns', async ({ page }
   expect(lying!.x).not.toBeCloseTo(upright.x, 0);
 });
 
+test('until the board knows how much room it has, it draws no cells and asks for no help', async ({ page }) => {
+  // The first layout can come late: a slow device, a page opened in the background. Until then the board has no size.
+  await page.addInitScript(() => {
+    const noRoom = new CSSStyleSheet();
+    noRoom.replaceSync('.board { display: none }');
+    document.adoptedStyleSheets = [noRoom];
+  });
+  await page.goto('/#/dev/board');
+  await expect(page.getByText('TEST CARD')).toBeVisible();
+  // Cells drawn for a guessed size would be the wrong cells in the wrong places the moment the real size is known.
+  await expect(page.locator('[data-cell]')).toHaveCount(0);
+  await expect(page.locator('.dpad')).toHaveCount(0);
+
+  await page.evaluate(() => (document.adoptedStyleSheets = []));
+  const c11 = page.getByRole('button', { name: 'C11', exact: true });
+  await c11.click();
+  await expect(c11).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-cell][aria-pressed="true"]')).toHaveCount(1);
+});
+
 test('small cells get a d-pad and loupe; big cells do not', async ({ page }, info) => {
   await page.goto('/#/dev/board');
-  await page.getByRole('button', { name: 'C11', exact: true }).click();
+  const c11 = page.getByRole('button', { name: 'C11', exact: true });
+  await c11.click();
+  await expect(c11).toHaveAttribute('aria-pressed', 'true');
   const right = page.getByRole('button', { name: 'ขวา', exact: true });
   // Only a phone has cells under 40 pixels, whichever way it is held.
   const cell = (await page.getByRole('button', { name: 'C11', exact: true }).boundingBox())!.width;

@@ -67,12 +67,17 @@ export function Board(p: {
   const fit = useMemo(() => fitBoard(avail, grid, { flat: p.flat, trackRows: trackRowCount, prefer: p.prefer }), [avail, grid, p.flat, trackRowCount, p.prefer]);
   const { cell, nx, ny, tilt, orient } = fit;
 
+  // Until the room has been measured there is no fit to speak of: the first layout can come late
+  // (a slow device, a page opened in the background), and a board drawn for a guessed size would be
+  // the wrong cells in the wrong places the moment the real size is known.
+  const measured = avail.w > 0 && avail.h > 0;
+
   const { onFit } = p;
   useEffect(() => {
-    onFit?.(fit);
+    if (measured) onFit?.(fit);
     // Only a new fit is news; a new callback is not.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fit]);
+  }, [fit, measured]);
 
   const colours = useMemo(() => Array.from({ length: cellCount(grid) }, (_, c) => cellColor(grid, c)), [grid]);
   /** Cells in the order they appear on screen, row by row. */
@@ -81,6 +86,8 @@ export function Board(p: {
     for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) out.push(cellAtXY(grid, orient, x, y));
     return out;
   }, [grid, orient, nx, ny]);
+
+  if (!measured) return <div class="board" ref={box} />;
 
   const u = pegUnit(cell);
   const lean = (tilt * Math.PI) / 180;

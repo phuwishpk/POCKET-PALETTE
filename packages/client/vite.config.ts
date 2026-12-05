@@ -2,7 +2,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import preact from '@preact/preset-vite';
 import { defineConfig } from 'vite';
-import { serviceWorker } from './scripts/sw-plugin';
+import { serviceWorker } from './scripts/sw-plugin.ts';
 
 const require = createRequire(import.meta.url);
 

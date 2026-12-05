@@ -29,5 +29,7 @@ export default defineConfig({
     { name: 'ipad', use: { viewport: { width: 1180, height: 820 }, hasTouch: true } },
     { name: 'tablet', use: { viewport: { width: 820, height: 1180 }, hasTouch: true } },
     { name: 'phone', use: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 } },
+    // The same phone turned on its side: the shortest screen the game is laid out for.
+    { name: 'phone-land', use: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 } },
   ],
 });

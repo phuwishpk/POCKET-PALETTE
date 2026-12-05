@@ -854,6 +854,21 @@
     height: calc(var(--dot) * 6);
   }
 }
+/* A phone on its side: the grid on the left at a size that shows whole, the tools beside it. */
+@media (min-width: 600px) and (max-width: 899px) and (max-height: 519px) {
+  .page--char {
+    max-width: none;
+    padding-top: 10px;
+  }
+  .char {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 24px;
+  }
+  .char__draw {
+    --dot: clamp(30px, calc((100dvh - 86px) / 8), 38px);
+  }
+}
 
 /* ── pass & play: hand the device to the caller ────────────────────────── */
 .hand__rule {
@@ -1012,6 +1027,25 @@
   }
   .hand__do .page__end {
     margin-top: 4px;
+  }
+}
+/* A phone on its side: the same two halves, kept small. The form may still scroll. */
+@media (min-width: 600px) and (max-width: 899px) and (max-height: 519px) {
+  .page.hand {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    grid-template-rows: auto 1fr;
+    gap: 8px 24px;
+    max-width: none;
+    padding-top: 10px;
+    padding-bottom: 12px;
+  }
+  .hand > .chips {
+    grid-column: 1 / -1;
+  }
+  /* At the top, so the name shows before anything is scrolled. */
+  .hand__who {
+    align-self: start;
   }
 }
 
@@ -1724,14 +1758,15 @@
 .reveal--wide .reveal__end .btn {
   min-width: 220px;
 }
-/* A phone on its side: the board on the right, the rest in a column that scrolls. */
+/* A phone on its side: the board on the right with the way on under it, the scores in a column on the left
+   (eight short lines fit; on a shorter screen still, the list scrolls). */
 @media (max-height: 519px) {
   .reveal--wide .reveal__page {
     grid-template:
       'head stage' auto
       'target stage' auto
       'rows stage' minmax(0, 1fr)
-      'end stage' auto
+      'rows end' auto
       / clamp(240px, 34vw, 300px) minmax(0, 1fr);
     align-items: stretch;
     gap: 6px 12px;
@@ -1742,16 +1777,23 @@
   .reveal--wide .head__sub {
     display: none;
   }
+  .reveal--wide .reveal__head {
+    min-height: 46px;
+  }
   .reveal--wide .rrows {
     grid-template-columns: minmax(0, 1fr);
     align-content: start;
+    gap: 2px;
     overflow-y: auto;
   }
   .reveal--wide .rrow__in {
-    min-height: 30px;
+    min-height: 28px;
   }
   .reveal--wide .reveal__end .btn {
+    flex-direction: row;
+    gap: 10px;
     min-width: 0;
+    min-height: 48px;
   }
 }
 
@@ -1886,5 +1928,24 @@
   }
   .over__name {
     font-size: min(56px, calc(100cqw / (var(--len) * 0.86)));
+  }
+}
+/* A phone on its side: the winner on the left, the standings and the way on beside them. */
+@media (min-width: 600px) and (max-width: 899px) and (max-height: 519px) {
+  .page.over {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: center;
+    gap: 8px 24px;
+    max-width: none;
+    padding-top: 10px;
+    padding-bottom: 12px;
+  }
+  .over__rest {
+    flex: none;
+  }
+  /* The standings say the same as the track, and the buttons need its room. */
+  .over .strip {
+    display: none;
   }
 }

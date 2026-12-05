@@ -15,106 +15,112 @@ export function Rules({ settings, mode, onChange, back }: { settings: Settings; 
 
   return (
     <main class="screen">
-      <div class="page">
+      <div class="page page--split">
         <ScreenHeader title="RULES" sub={t('rules.sub')} back={back} />
 
-        <GoalCard goal={settings.goal} hint={t('goal.hint.rules')} onChange={(goal) => onChange({ goal })} />
+        <div class="split">
+          <div class="split__col">
+            <GoalCard goal={settings.goal} hint={t('goal.hint.rules')} onChange={(goal) => onChange({ goal })} />
 
-        <section class="card">
-          <div class="row__text">
-            <h2 class="row__label">POINTS</h2>
-            <span class="row__hint">{t('rules.points')}</span>
+            <section class="card">
+              <div class="row__text">
+                <h2 class="row__label">POINTS</h2>
+                <span class="row__hint">{t('rules.points')}</span>
+              </div>
+              <div class="points points--edit">
+                <RingDiagram bull={bull} near={near} far={far} />
+                <div class="points__steps">
+                  <Row label="BULL" hint={t('rules.bull')}>
+                    <Stepper value={bull} label="BULL" canDec={bull > near + 1} canInc={bull < 9} onDec={() => onChange({ bull: bull - 1 })} onInc={() => onChange({ bull: bull + 1 })} />
+                  </Row>
+                  <Row label="NEAR" hint={t('rules.near')}>
+                    <Stepper value={near} label="NEAR" canDec={near > far} canInc={near < bull - 1} onDec={() => onChange({ near: near - 1 })} onInc={() => onChange({ near: near + 1 })} />
+                  </Row>
+                  <Row label="FAR" hint={t('rules.far')}>
+                    <Stepper value={far} label="FAR" canDec={far > 0} canInc={far < near} onDec={() => onChange({ far: far - 1 })} onInc={() => onChange({ far: far + 1 })} />
+                  </Row>
+                </div>
+              </div>
+            </section>
           </div>
-          <div class="points points--edit">
-            <RingDiagram bull={bull} near={near} far={far} />
-            <div class="points__steps">
-              <Row label="BULL" hint={t('rules.bull')}>
-                <Stepper value={bull} label="BULL" canDec={bull > near + 1} canInc={bull < 9} onDec={() => onChange({ bull: bull - 1 })} onInc={() => onChange({ bull: bull + 1 })} />
+
+          <div class="split__col">
+            <section class="card rows">
+              <Row label="CALLER" hint={t('rules.caller')}>
+                <Segmented
+                  label={t('rules.caller')}
+                  value={caller}
+                  options={[
+                    { value: 0, text: '0' },
+                    { value: 1, text: '+1' },
+                    { value: 2, text: '+2' },
+                  ]}
+                  onPick={(value) => onChange({ caller: value })}
+                />
               </Row>
-              <Row label="NEAR" hint={t('rules.near')}>
-                <Stepper value={near} label="NEAR" canDec={near > far} canInc={near < bull - 1} onDec={() => onChange({ near: near - 1 })} onInc={() => onChange({ near: near + 1 })} />
+              <Row label="CLUES" hint={t('rules.clues')}>
+                <Segmented
+                  label={t('rules.clues')}
+                  value={clues}
+                  options={[
+                    { value: 1, text: '1' },
+                    { value: 2, text: '2' },
+                  ]}
+                  onPick={(value) => onChange({ clues: value })}
+                />
               </Row>
-              <Row label="FAR" hint={t('rules.far')}>
-                <Stepper value={far} label="FAR" canDec={far > 0} canInc={far < near} onDec={() => onChange({ far: far - 1 })} onInc={() => onChange({ far: far + 1 })} />
+              <Row label="PLACE" hint={t('rules.place')}>
+                <Segmented
+                  label={t('rules.place')}
+                  value={place}
+                  disabled={local}
+                  options={[
+                    { value: 'turns', text: t('rules.place.turns'), thai: true },
+                    { value: 'together', text: t('rules.place.together'), thai: true },
+                  ]}
+                  onPick={(value) => onChange({ place: value })}
+                />
               </Row>
-            </div>
+              <Row label="STACK" hint={t('rules.stack')}>
+                <Segmented
+                  label={t('rules.stack')}
+                  value={stack}
+                  disabled={local || place === 'together'}
+                  options={[
+                    { value: 'allow', text: t('rules.stack.allow'), thai: true },
+                    { value: 'forbid', text: t('rules.stack.forbid'), thai: true },
+                  ]}
+                  onPick={(value) => onChange({ stack: value })}
+                />
+              </Row>
+              <Row label="TIMER" hint={t('rules.timer')}>
+                <Segmented
+                  label={t('rules.timer')}
+                  value={timer}
+                  options={[
+                    { value: 0, text: 'OFF' },
+                    { value: 30, text: '30S' },
+                    { value: 60, text: '60S' },
+                  ]}
+                  onPick={(value) => onChange({ timer: value })}
+                />
+              </Row>
+              <Row label="CART" hint={t('rules.cart')}>
+                <Segmented
+                  label={t('rules.cart')}
+                  value={cart}
+                  options={[
+                    { value: 'S', text: 'S 16x8' },
+                    { value: 'M', text: 'M 24x12' },
+                  ]}
+                  onPick={(value) => onChange({ cart: value })}
+                />
+              </Row>
+            </section>
+
+            {note !== null && <p class="note">{note}</p>}
           </div>
-        </section>
-
-        <section class="card rows">
-          <Row label="CALLER" hint={t('rules.caller')}>
-            <Segmented
-              label={t('rules.caller')}
-              value={caller}
-              options={[
-                { value: 0, text: '0' },
-                { value: 1, text: '+1' },
-                { value: 2, text: '+2' },
-              ]}
-              onPick={(value) => onChange({ caller: value })}
-            />
-          </Row>
-          <Row label="CLUES" hint={t('rules.clues')}>
-            <Segmented
-              label={t('rules.clues')}
-              value={clues}
-              options={[
-                { value: 1, text: '1' },
-                { value: 2, text: '2' },
-              ]}
-              onPick={(value) => onChange({ clues: value })}
-            />
-          </Row>
-          <Row label="PLACE" hint={t('rules.place')}>
-            <Segmented
-              label={t('rules.place')}
-              value={place}
-              disabled={local}
-              options={[
-                { value: 'turns', text: t('rules.place.turns'), thai: true },
-                { value: 'together', text: t('rules.place.together'), thai: true },
-              ]}
-              onPick={(value) => onChange({ place: value })}
-            />
-          </Row>
-          <Row label="STACK" hint={t('rules.stack')}>
-            <Segmented
-              label={t('rules.stack')}
-              value={stack}
-              disabled={local || place === 'together'}
-              options={[
-                { value: 'allow', text: t('rules.stack.allow'), thai: true },
-                { value: 'forbid', text: t('rules.stack.forbid'), thai: true },
-              ]}
-              onPick={(value) => onChange({ stack: value })}
-            />
-          </Row>
-          <Row label="TIMER" hint={t('rules.timer')}>
-            <Segmented
-              label={t('rules.timer')}
-              value={timer}
-              options={[
-                { value: 0, text: 'OFF' },
-                { value: 30, text: '30S' },
-                { value: 60, text: '60S' },
-              ]}
-              onPick={(value) => onChange({ timer: value })}
-            />
-          </Row>
-          <Row label="CART" hint={t('rules.cart')}>
-            <Segmented
-              label={t('rules.cart')}
-              value={cart}
-              options={[
-                { value: 'S', text: 'S 16x8' },
-                { value: 'M', text: 'M 24x12' },
-              ]}
-              onPick={(value) => onChange({ cart: value })}
-            />
-          </Row>
-        </section>
-
-        {note !== null && <p class="note">{note}</p>}
+        </div>
 
         <div class="page__end page__end--fill">
           <Btn kind="solid" big raised href={to(back)}>

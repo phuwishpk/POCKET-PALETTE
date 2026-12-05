@@ -220,6 +220,8 @@ test('character: dragging paints a line, and tapping a dot of the brush tone rub
     const box = (await page.locator(`.canvas [data-dot="${y * 8 + x}"]`).boundingBox())!;
     return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   };
+  // Raw touches land where they are told to: the grid has to be on screen first.
+  await page.locator('.canvas').scrollIntoViewIfNeeded();
   const from = await centre(1, 2);
   const to = await centre(6, 2);
 

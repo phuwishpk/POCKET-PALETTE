@@ -22,10 +22,13 @@ test('small cells get a d-pad and loupe; big cells do not', async ({ page }, inf
   await page.goto('/#/dev/board');
   await page.getByRole('button', { name: 'C11', exact: true }).click();
   const right = page.getByRole('button', { name: 'ขวา', exact: true });
-  if (info.project.name === 'phone') {
+  // Only a phone has cells under 40 pixels, whichever way it is held.
+  const cell = (await page.getByRole('button', { name: 'C11', exact: true }).boundingBox())!.width;
+  expect(cell < 40).toBe(info.project.name.startsWith('phone'));
+  if (cell < 40) {
     await right.click();
-    // Upright, one step right on screen is the next row letter.
-    await expect(page.getByRole('button', { name: 'D11', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    // One step right on screen: the next row letter on an upright board, the next column on one lying down.
+    await expect(page.getByRole('button', { name: info.project.name === 'phone' ? 'D11' : 'C12', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByRole('img', { name: /แว่นขยาย/ })).toBeVisible();
   } else {
     await expect(right).toHaveCount(0);

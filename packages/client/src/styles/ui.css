@@ -426,3 +426,30 @@
   flex-direction: column;
   gap: 8px;
 }
+
+/* A long page in two halves: one under the other in a column, side by side where the screen is wide
+   and would otherwise scroll with half of it empty. */
+.split,
+.split__col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+@media (min-width: 900px) {
+  .page--split {
+    max-width: 1000px;
+  }
+  .split {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 20px;
+  }
+  .split__col {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .page--split .page__end {
+    align-self: center;
+    width: min(100%, 560px);
+  }
+}

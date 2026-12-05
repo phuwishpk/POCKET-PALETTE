@@ -25,10 +25,14 @@ export default defineConfig({
     baseURL: `http://localhost:${PORT}`,
     trace: 'retain-on-failure',
   },
-  // Always the production build, so the service worker and hashed assets are what gets tested.
+  // Always the production build, served by the game's own server: the service worker, the hashed
+  // assets, the security headers and the rooms are the ones a deployed game has.
+  // The per-address limits are off (every player in a test comes from this one machine), and
+  // no rooms are written to disk.
   webServer: {
-    command: `npm run build -w @pocket-palette/client && npm run preview -w @pocket-palette/client -- --port ${PORT} --strictPort`,
-    url: `http://localhost:${PORT}`,
+    command: 'npm run build -w @pocket-palette/client && node packages/server/src/main.ts',
+    env: { PORT: String(PORT), STATIC_DIR: 'packages/client/dist', DATA_DIR: '', PP_LIMITS: 'off' },
+    url: `http://localhost:${PORT}/healthz`,
     reuseExistingServer: false,
     timeout: 120_000,
   },

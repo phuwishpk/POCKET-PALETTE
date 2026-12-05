@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { MAX_MESSAGE_BYTES, PROTOCOL, readClientMessage } from '@pocket-palette/core';
 import type { Closed, Hello, ServerFault, ServerMessage } from '@pocket-palette/core';
+import { kindOf, placeOf } from './failure.ts';
 import { roomCode } from './ids.ts';
 import { CREATE_WINDOW_MS, Counter, MESSAGE_WINDOW_MS, MISS_WINDOW_MS } from './limits.ts';
 import type { Limits } from './limits.ts';
@@ -53,24 +54,6 @@ interface Conn {
   strikes: number;
   messages: Counter;
   done: boolean;
-}
-
-/** What kind of failure this was. Never its message: that may quote what a player sent. */
-function kindOf(e: unknown): string {
-  if (!(e instanceof Error)) return 'unknown';
-  const code = (e as { code?: unknown }).code;
-  if (typeof code === 'string' && /^[A-Z][A-Z0-9_]{1,40}$/.test(code)) return code;
-  return /^[A-Za-z]{1,40}$/.test(e.name) ? e.name : 'Error';
-}
-
-/** Where in the program it happened: the function and the line, taken from the first frame of the stack. */
-function placeOf(e: unknown): string {
-  if (!(e instanceof Error) || typeof e.stack !== 'string') return '';
-  for (const line of e.stack.split('\n')) {
-    const m = /^\s+at (?:(?:async )?([\w$.<>]+) \()?.*?([\w$.-]+\.[cm]?[jt]s):(\d+):\d+\)?$/.exec(line);
-    if (m) return ` at ${m[1] ? `${m[1]} ` : ''}${m[2]}:${m[3]}`;
-  }
-  return '';
 }
 
 /**

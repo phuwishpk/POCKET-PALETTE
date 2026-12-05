@@ -12,6 +12,8 @@
   "scripts": {
     "dev": "npm run dev -w @pocket-palette/client",
     "build": "npm run build -w @pocket-palette/client",
+    "server": "node packages/server/src/main.ts",
+    "start": "npm run build && node packages/server/src/main.ts",
     "test": "vitest run",
     "e2e": "playwright test",
     "typecheck": "tsc -p packages/core --noEmit && tsc -p packages/core/test --noEmit && tsc -p packages/server --noEmit && tsc -p packages/client --noEmit"

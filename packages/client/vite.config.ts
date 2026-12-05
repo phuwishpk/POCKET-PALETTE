@@ -20,4 +20,6 @@ export default defineConfig({
     },
   },
   build: { target: 'es2022' },
+  // While developing, rooms live in the game server (`npm run server`, port 8080); the page reaches it through here.
+  server: { proxy: { '/ws': { target: 'ws://localhost:8080', ws: true } } },
 });

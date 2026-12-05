@@ -60,6 +60,57 @@ export interface Round {
   gains: Record<string, number> | null;
 }
 
+/**
+ * Everything that can happen to a game. `by` is who asked for it; `playerId` is who it is about.
+ * The room server fills both in from the connection, so a client can never act for someone else.
+ */
+export type Action =
+  | { type: 'join'; playerId: string; name: string; shape?: Shape }
+  | { type: 'leave'; playerId: string }
+  | { type: 'kick'; by: string; playerId: string }
+  | { type: 'pickShape'; playerId: string; shape: Shape }
+  | { type: 'connect'; playerId: string }
+  | { type: 'disconnect'; playerId: string }
+  | { type: 'away'; playerId: string }
+  | { type: 'setSettings'; by: string; settings: Partial<Settings> }
+  | { type: 'start'; by: string }
+  | { type: 'pickTarget'; playerId: string; index: number }
+  | { type: 'submitClue'; playerId: string; text: string }
+  | { type: 'placePeg'; playerId: string; cell: number }
+  | { type: 'undo' }
+  | { type: 'next'; by: string }
+  | { type: 'timeout'; key: string }
+  | { type: 'skip'; by: string }
+  | { type: 'endGame'; by: string }
+  | { type: 'again'; by: string };
+
+export type ErrorCode =
+  | 'bad-phase'
+  | 'paused'
+  | 'not-host'
+  | 'not-caller'
+  | 'not-guesser'
+  | 'not-your-turn'
+  | 'unknown-player'
+  | 'already-joined'
+  | 'in-game'
+  | 'room-full'
+  | 'name-invalid'
+  | 'name-taken'
+  | 'shape-taken'
+  | 'need-players'
+  | 'bad-index'
+  | 'bad-clue'
+  | 'bad-cell'
+  | 'cell-taken'
+  | 'own-cell'
+  | 'already-placed'
+  | 'stale'
+  | 'nothing-to-undo'
+  | 'local-only';
+
+export type Result = { ok: true; state: GameState } | { ok: false; error: ErrorCode };
+
 export interface GameState {
   v: 1;
   mode: Mode;

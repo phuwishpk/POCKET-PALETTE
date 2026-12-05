@@ -14,8 +14,16 @@ const CLUES_GIVEN: Record<Phase, number | null> = { lobby: null, pick: 0, clue1:
 
 const MAX_SEED = 0xffffffff;
 
+const MAX_ID_CHARS = 32;
+
 const isRecord = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 const isCount = (x: unknown): x is number => typeof x === 'number' && Number.isInteger(x) && x >= 0;
+
+/**
+ * A name a player can be kept under: short text that no plain object already answers to.
+ * (Scores and gains are kept by id; an id such as `constructor` would find something there before anyone scored.)
+ */
+const isPlainId = (x: unknown): x is string => typeof x === 'string' && x !== '' && x.length <= MAX_ID_CHARS && !(x in Object.prototype);
 
 function readRound(raw: unknown, phase: Phase, mode: Mode, grid: Grid, known: (x: unknown) => x is string): Round | null {
   if (!isRecord(raw)) return null;
@@ -23,7 +31,7 @@ function readRound(raw: unknown, phase: Phase, mode: Mode, grid: Grid, known: (x
 
   // A caller who walks out of a room ends the round at once: the result left on the table still names them.
   const over = phase === 'reveal' || phase === 'gameover';
-  const departed = mode === 'online' && over && typeof raw.callerId === 'string' && raw.callerId !== '';
+  const departed = mode === 'online' && over && isPlainId(raw.callerId);
   if (!known(raw.callerId) && !departed) return null;
   const callerId = raw.callerId as string;
 
@@ -96,7 +104,7 @@ function readState(raw: unknown, mode: Mode): GameState | null {
     if (!isRecord(p)) return null;
     const name = checkName(p.name);
     const shape = SHAPES.find((s) => s === p.shape);
-    if (typeof p.id !== 'string' || p.id === '' || players.some((other) => other.id === p.id)) return null;
+    if (!isPlainId(p.id) || players.some((other) => other.id === p.id)) return null;
     if (name === null || shape === undefined || !isCount(p.score)) return null;
     const art = isArt(p.art) ? p.art : null;
     if (mode === 'local') {

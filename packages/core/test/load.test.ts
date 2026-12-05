@@ -97,3 +97,16 @@ test('settings are repaired by the rules of the mode, and a host nobody knows is
   const empty = stored(createGame({ mode: 'online', seed: 3 }));
   expect(readGameState({ ...empty, hostId: 'ghost' }, 'online')!.hostId).toBeNull();
 });
+
+test('a name that every plain object already answers to is no player id', () => {
+  const s = JSON.stringify(onlineToPlace1(onlineGame(4)));
+  const renamed = (id: string): unknown => JSON.parse(s.replaceAll('"id":"b"', `"id":${JSON.stringify(id)}`).replaceAll('"playerId":"b"', `"playerId":${JSON.stringify(id)}`));
+  expect(readGameState(renamed('b'), 'online')).not.toBeNull();
+  expect(readGameState(renamed('seat-2'), 'online')).not.toBeNull();
+  for (const id of ['__proto__', 'constructor', 'toString', 'hasOwnProperty', 'x'.repeat(33)]) expect(readGameState(renamed(id), 'online'), id).toBeNull();
+
+  // The caller who walked out is named by the round they called: the same goes for that name.
+  const walked = stored(run(onlineToPlace1(onlineGame(4)), place('b', 5), { type: 'leave', playerId: 'a' }));
+  expect(readGameState({ ...walked, round: { ...walked.round, callerId: 'gone' } }, 'online')).not.toBeNull();
+  for (const id of ['__proto__', 'constructor', 'x'.repeat(33)]) expect(readGameState({ ...walked, round: { ...walked.round, callerId: id } }, 'online'), id.slice(0, 12)).toBeNull();
+});

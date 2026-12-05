@@ -1,6 +1,11 @@
 import type { Closed, Player, ServerMessage, Settings, View, WireAction } from '@pocket-palette/core';
+import { Hub } from '../src/hub.ts';
+import type { HubConfig, Session } from '../src/hub.ts';
+import { DEFAULT_LIMITS } from '../src/limits.ts';
+import type { Limits } from '../src/limits.ts';
 import { Room } from '../src/room.ts';
 import type { Clock, Peer, RoomConfig, SavedRoom } from '../src/room.ts';
+import type { SnapshotStore } from '../src/snapshots.ts';
 
 export const NAMES = ['MALI', 'TON', 'FAH', 'BOSS', 'NAM', 'JAY', 'PIM', 'KAO'];
 export const CODE = 'ABCD';
@@ -151,3 +156,107 @@ export function atPlace1(n: number, settings?: Partial<Settings>, roomConfig?: R
 
 /** What the server would find on its disk after writing this room down. */
 export const onDisk = (room: Room): SavedRoom => JSON.parse(JSON.stringify(room.toJSON())) as SavedRoom;
+
+// ── the hub: many rooms, and connections that speak JSON ────────────────────
+
+/** A connection as the hub sees it: the fake peer, plus a way to say something as text. */
+export interface Wire extends TestPeer {
+  session: Session;
+  /** Send a message the way a socket would: as text. A string is sent as it is. */
+  say(message: unknown): void;
+}
+
+/** A snapshot store that keeps everything in memory and counts what it is asked to do. */
+export interface MemoryStore extends SnapshotStore {
+  files: Map<string, SavedRoom>;
+  saves: number;
+  removed: string[];
+  /** While true, every save fails the way a full disk would. */
+  failing: boolean;
+  damaged: string[];
+}
+
+export function memoryStore(): MemoryStore {
+  const store: MemoryStore = {
+    files: new Map(),
+    saves: 0,
+    removed: [],
+    failing: false,
+    damaged: [],
+    async save(room) {
+      store.saves += 1;
+      if (store.failing) throw Object.assign(new Error('ENOSPC: no space left on device, write'), { code: 'ENOSPC' });
+      store.files.set(room.code, JSON.parse(JSON.stringify(room)) as SavedRoom);
+    },
+    async remove(code) {
+      store.removed.push(code);
+      store.files.delete(code);
+    },
+    async loadAll() {
+      return { rooms: [...store.files.values()], damaged: store.damaged };
+    },
+  };
+  return store;
+}
+
+export const hubConfig: HubConfig = { graceMs: 30_000, expireMs: 1_800_000, saveDelayMs: 200 };
+
+export interface TestHub {
+  hub: Hub;
+  clock: FakeClock;
+  /** Every line the hub has logged. */
+  log: string[];
+}
+
+export function newHub(o: { limits?: Partial<Limits>; config?: Partial<HubConfig>; store?: SnapshotStore | null; clock?: FakeClock; bytes?: (n: number) => Uint8Array } = {}): TestHub {
+  const clock = o.clock ?? fakeClock();
+  const log: string[] = [];
+  const hub = new Hub({
+    clock,
+    limits: { ...DEFAULT_LIMITS, ...o.limits },
+    config: { ...hubConfig, ...o.config },
+    store: o.store ?? null,
+    bytes: o.bytes,
+    log: (line) => void log.push(line),
+  });
+  return { hub, clock, log };
+}
+
+/** A new connection from `ip`. Throws when the hub will not take it. */
+export function connect(hub: Hub, ip = '10.0.0.1'): Wire {
+  const base = peer();
+  const session = hub.connect(ip, base);
+  if (session === null) throw new Error(`the hub refused a connection from ${ip}`);
+  return Object.assign(base, { session, say: (message: unknown) => session.receive(typeof message === 'string' ? message : JSON.stringify(message)) });
+}
+
+/** A new connection that says `hello` as its first message. */
+export function open(hub: Hub, hello: unknown, ip?: string): Wire {
+  const wire = connect(hub, ip);
+  wire.say(hello);
+  return wire;
+}
+
+/** The seat a connection was given. */
+export function joined(p: TestPeer): { room: string; you: string; token: string } {
+  const m = p.sent.findLast((sent) => sent.t === 'joined');
+  if (m?.t !== 'joined') throw new Error(`this device was never given a seat: ${JSON.stringify(p.sent.at(-1))}`);
+  return m;
+}
+
+/** Do something as the player on this connection; the test expects it to be accepted. */
+export function play(p: Wire, a: WireAction): void {
+  lastId += 1;
+  p.say({ t: 'act', id: lastId, a });
+  const answer = p.sent.at(-1);
+  if (answer?.t === 'error') throw new Error(`${a.type} was refused: ${answer.code}`);
+}
+
+/** A room of `n` players made through the hub: wires[0] is the host. */
+export function hubRoom(hub: Hub, n: number, ip?: string): { code: string; wires: Wire[]; tokens: string[] } {
+  const host = open(hub, { t: 'create', v: 1, name: NAMES[0] }, ip);
+  const code = joined(host).room;
+  const wires = [host];
+  for (let i = 1; i < n; i++) wires.push(open(hub, { t: 'join', v: 1, room: code, name: NAMES[i] }, ip));
+  return { code, wires, tokens: wires.map((w) => joined(w).token) };
+}

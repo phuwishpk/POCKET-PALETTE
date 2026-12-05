@@ -6,8 +6,14 @@ import { HowTo } from './screens/HowTo';
 import { Options } from './screens/Options';
 import { PassSetup } from './screens/PassSetup';
 import { Rules } from './screens/Rules';
+import { SeatCharacter } from './screens/SeatCharacter';
+
+/** `/setup/peg/3` = the character of the third seat. */
+const PEG = /^\/setup\/peg\/(.+)$/;
 
 function Screen({ path }: { path: string }) {
+  const peg = PEG.exec(path);
+  if (peg) return <SeatCharacter seat={Number(peg[1]) - 1} />;
   switch (path) {
     case '/setup':
       return <PassSetup />;

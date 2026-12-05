@@ -11,13 +11,13 @@ type Rect = [number, number, number, number];
 const toPath = (rects: Rect[]): string => rects.map(([x, y, w, h]) => `M${x} ${y}h${w}v${h}h${-w}z`).join('');
 
 /** The stand every peg shares, under the head. */
-const STAND_INK = toPath([
+export const STAND_INK = toPath([
   [3, 8, 2, 3],
   [1, 10, 6, 1],
   [0, 11, 8, 2],
   [1, 13, 6, 1],
 ]);
-const STAND_LEAF = toPath([[1, 11, 5, 1]]);
+export const STAND_LEAF = toPath([[1, 11, 5, 1]]);
 
 /** The dots of one tone gathered into as few rectangles as possible, so no seams show when the peg is scaled. */
 function rectsOf(art: string, tone: string): Rect[] {
@@ -46,6 +46,8 @@ function headPaths(art: string): { ink: string; leaf: string } {
   let hit = paths.get(art);
   if (!hit) {
     hit = { ink: toPath(rectsOf(art, '1')), leaf: toPath(rectsOf(art, '2')) };
+    // Someone drawing a character makes a new picture with every dot: start over rather than keep them all.
+    if (paths.size >= 256) paths.clear();
     paths.set(art, hit);
   }
   return hit;
@@ -66,6 +68,7 @@ export function PegSprite({ shape, art, u, outline = false, class: cls }: { shap
       viewBox={`0 0 ${PEG_W} ${PEG_H}`}
       shape-rendering="crispEdges"
       aria-hidden="true"
+      data-shape={shape}
       data-art={art ?? undefined}
     >
       <path d={head.ink + STAND_INK} fill="var(--ink)" />

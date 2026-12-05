@@ -13,8 +13,10 @@ import {
   loadSetup,
   patchSettings,
   patchSetup,
+  seatArtProblem,
   seatProblems,
   send,
+  setSeatLook,
   setup,
   setupProblem,
   startGame,
@@ -22,7 +24,9 @@ import {
 } from '../src/local/store';
 import type { SetupDraft } from '../src/local/store';
 
+/** A plain 2 x 3 block of ink, and a 3 x 3 block with a highlight in the middle. */
 const DOT = '0'.repeat(27) + '11' + '0'.repeat(6) + '11' + '0'.repeat(6) + '11' + '0'.repeat(19);
+const BOX = '0'.repeat(18) + '111' + '0'.repeat(5) + '121' + '0'.repeat(5) + '111' + '0'.repeat(27);
 
 const draft = (over: Partial<SetupDraft>): SetupDraft => ({ ...freshSetup(), ...over });
 const saved = (): unknown => JSON.parse(localStorage.getItem(SAVE_KEY)!);
@@ -170,4 +174,44 @@ test('a damaged setup is repaired piece by piece', () => {
   expect(mended.shapes).toEqual([...SHAPES]); // not a full set of eight: back to the default order
   expect(mended.arts).toEqual([DOT, null, null, null, null, null, null, null]); // bad, copied and stock drawings are dropped
   expect(mended.settings).toMatchObject({ goal: 10, place: 'turns', timer: DEFAULT_SETTINGS.timer });
+});
+
+test('choosing a stock peg another seat holds swaps the two', () => {
+  setSeatLook(1, { shape: 'cube', art: DOT });
+  setSeatLook(0, { shape: 'cube', art: null });
+  expect(setup.value.shapes.slice(0, 3)).toEqual(['cube', 'orb', 'pyra']);
+  expect([...setup.value.shapes].sort()).toEqual([...SHAPES].sort());
+  // The seat that had to give up its stock head keeps its own drawing.
+  expect(setup.value.arts.slice(0, 2)).toEqual([null, DOT]);
+});
+
+test('a seat can wear a drawing, and its own stock head is not a drawing', () => {
+  setSeatLook(2, { shape: 'pyra', art: BOX });
+  expect(setup.value.arts[2]).toBe(BOX);
+  expect(loadSetup(JSON.parse(localStorage.getItem(SETUP_KEY)!)).arts[2]).toBe(BOX);
+  setSeatLook(2, { shape: 'pyra', art: STOCK_ART.pyra });
+  expect(setup.value.arts[2]).toBeNull();
+});
+
+test('a drawing that copies another seat is a problem', () => {
+  setSeatLook(1, { shape: 'cube', art: DOT });
+  expect(seatArtProblem(0, DOT)).toBe('art-taken');
+  expect(seatArtProblem(1, DOT)).toBeNull(); // your own drawing is not a copy
+  expect(seatArtProblem(0, BOX)).toBeNull();
+  expect(seatArtProblem(0, STOCK_ART.ring)).toBe('art-taken'); // stock heads are chosen, not redrawn
+  expect(seatArtProblem(0, '0'.repeat(64))).toBe('art-invalid');
+  expect(seatArtProblem(99, BOX)).toBe('art-invalid');
+});
+
+test('a look that cannot be worn never pushes out the seat that had it first', () => {
+  setSeatLook(3, { shape: 'gem', art: DOT });
+  setSeatLook(0, { shape: 'orb', art: DOT });
+  expect(setup.value.arts[0]).toBeNull();
+  expect(setup.value.arts[3]).toBe(DOT);
+  setSeatLook(0, { shape: 'orb', art: 'junk' });
+  expect(setup.value.arts[0]).toBeNull();
+  const before = setup.value;
+  setSeatLook(8, { shape: 'orb', art: BOX });
+  setSeatLook(-1, { shape: 'orb', art: BOX });
+  expect(setup.value).toBe(before);
 });

@@ -1,0 +1,240 @@
+import { ART_SIZE, SHAPES, STOCK_ART, artOf, cellColor, cellOf, gridOf } from '@pocket-palette/core';
+import type { Shape } from '@pocket-palette/core';
+import { useRef, useState } from 'preact/hooks';
+import { EMPTY_ART, lineTo, paint, randomArt, toneAt } from '../art/edit';
+import type { Tone } from '../art/edit';
+import { sfx } from '../audio';
+import { t } from '../i18n';
+import { Btn, ScreenHeader, Segmented } from '../ui/controls';
+import { PEG_H, PEG_W, PegSprite, STAND_INK, STAND_LEAF } from '../ui/Peg';
+
+export interface Look {
+  shape: Shape;
+  /** The player's own drawing, or null for the stock head of `shape`. */
+  art: string | null;
+}
+
+const DOTS = Array.from({ length: ART_SIZE * ART_SIZE }, (_, i) => i);
+const xOf = (dot: number): number => dot % ART_SIZE;
+const yOf = (dot: number): number => Math.floor(dot / ART_SIZE);
+
+const BOARD = gridOf('M');
+/** A light, a middling and a dark shade of the real board, to judge the character against. */
+const SWATCHES = [cellOf(BOARD, 3, 0), cellOf(BOARD, 13, 5), cellOf(BOARD, 19, 11)].map((cell) => cellColor(BOARD, cell));
+
+const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+
+/**
+ * Draw the head of a peg, dot by dot, or take a ready-made one.
+ * The screen knows nothing about where the character is kept: Pass & Play and the online lobby
+ * both hand it the current look, say which drawings are not allowed, and take the result.
+ */
+export function Character(p: {
+  name: string;
+  shape: Shape;
+  art: string | null;
+  /** Ready-made heads that somebody else holds and will not give up. */
+  lockedShapes: Shape[];
+  /** Why a drawing may not be used, or null when it may. */
+  problem: (art: string) => 'art-invalid' | 'art-taken' | null;
+  onSave: (look: Look) => void;
+  back: string;
+}) {
+  const [canvas, setCanvas] = useState(() => artOf(p));
+  const [brush, setBrush] = useState<Tone>(1);
+  const [mirror, setMirror] = useState(true);
+  /** The dot the keyboard is on: the grid's one stop for Tab. */
+  const [at, setAt] = useState(0);
+
+  const grid = useRef<HTMLDivElement>(null);
+  /** While a finger or the mouse is down: the tone being laid, and the last dot it touched. */
+  const stroke = useRef<{ tone: Tone; last: number } | null>(null);
+  const byPointer = useRef(false);
+
+  // A canvas that shows a ready-made head means "I want that head", not a drawing of it.
+  const stock = SHAPES.find((shape) => STOCK_ART[shape] === canvas) ?? null;
+  const problem = stock === null ? p.problem(canvas) : p.lockedShapes.includes(stock) ? 'art-taken' : null;
+
+  const save = (): void => {
+    if (problem === null) p.onSave(stock === null ? { shape: p.shape, art: canvas } : { shape: stock, art: null });
+  };
+
+  /** Touching a dot that already has the brush's tone rubs it out. */
+  const toneFor = (dot: number): Tone => (brush !== 0 && toneAt(canvas, xOf(dot), yOf(dot)) === brush ? 0 : brush);
+
+  const put = (dots: [number, number][], tone: Tone): void => {
+    setCanvas((old) => dots.reduce((art, [x, y]) => paint(art, x, y, tone, mirror), old));
+    sfx('step');
+  };
+
+  const dotUnder = (e: PointerEvent): number | null => {
+    const hit = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-dot]');
+    return hit && grid.current?.contains(hit) ? Number(hit.dataset.dot) : null;
+  };
+
+  const onPointerDown = (e: PointerEvent): void => {
+    if (!e.isPrimary || e.button !== 0) return;
+    const dot = dotUnder(e);
+    if (dot === null) return;
+    const tone = toneFor(dot);
+    stroke.current = { tone, last: dot };
+    byPointer.current = true;
+    // The stroke goes on when the pointer strays off the grid and comes back.
+    grid.current?.setPointerCapture(e.pointerId);
+    setAt(dot);
+    put([[xOf(dot), yOf(dot)]], tone);
+  };
+
+  const onPointerMove = (e: PointerEvent): void => {
+    const now = stroke.current;
+    if (!now) return;
+    const dot = dotUnder(e);
+    if (dot === null || dot === now.last) return;
+    put(lineTo(xOf(now.last), yOf(now.last), xOf(dot), yOf(dot)), now.tone);
+    now.last = dot;
+  };
+
+  const endStroke = (): void => {
+    stroke.current = null;
+    // The click that follows a press comes before this timer; the next key press comes after it.
+    setTimeout(() => {
+      byPointer.current = false;
+    }, 0);
+  };
+
+  /** Space and Enter on a dot, and screen readers that click without pressing. */
+  const onClick = (e: MouseEvent): void => {
+    if (byPointer.current) return;
+    const hit = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-dot]') : null;
+    if (!hit) return;
+    const dot = Number(hit.dataset.dot);
+    put([[xOf(dot), yOf(dot)]], toneFor(dot));
+  };
+
+  const onKeyDown = (e: KeyboardEvent): void => {
+    const step = ARROWS[e.key];
+    if (!step || e.altKey || e.ctrlKey || e.metaKey) return;
+    const x = Math.min(ART_SIZE - 1, Math.max(0, xOf(at) + step[0]));
+    const y = Math.min(ART_SIZE - 1, Math.max(0, yOf(at) + step[1]));
+    const next = y * ART_SIZE + x;
+    setAt(next);
+    grid.current?.querySelector<HTMLElement>(`[data-dot="${next}"]`)?.focus();
+    e.preventDefault();
+  };
+
+  return (
+    <main class="screen">
+      <div class="page page--char">
+        <ScreenHeader title="CHARACTER" sub={p.name} back={p.back} />
+
+        <div class="char">
+          <div class="char__draw">
+            <div
+              class="canvas"
+              ref={grid}
+              role="group"
+              aria-label={t('char.canvas')}
+              data-quiet
+              onPointerDown={onPointerDown}
+              onPointerMove={onPointerMove}
+              onPointerUp={endStroke}
+              onPointerCancel={endStroke}
+              onClick={onClick}
+              onKeyDown={onKeyDown}
+              onFocusIn={(e) => {
+                const dot = e.target instanceof HTMLElement ? e.target.dataset.dot : undefined;
+                if (dot !== undefined) setAt(Number(dot));
+              }}
+            >
+              {DOTS.map((dot) => {
+                const tone = toneAt(canvas, xOf(dot), yOf(dot));
+                return (
+                  <button
+                    type="button"
+                    class="canvas__dot"
+                    data-dot={dot}
+                    data-tone={tone}
+                    tabIndex={dot === at ? 0 : -1}
+                    aria-label={t('char.dot', { x: xOf(dot) + 1, y: yOf(dot) + 1, tone: t(`char.tone.${tone}`) })}
+                  />
+                );
+              })}
+            </div>
+            {/* The stand every peg shares: it shows where the head sits, and cannot be drawn on. */}
+            <div class="canvas__foot">
+              <div class="canvas__stand" aria-hidden="true">
+                <svg viewBox={`0 ${ART_SIZE} ${PEG_W} ${PEG_H - ART_SIZE}`} shape-rendering="crispEdges">
+                  <path d={STAND_INK} fill="var(--ink)" />
+                  <path d={STAND_LEAF} fill="var(--leaf)" />
+                </svg>
+              </div>
+              <p class="canvas__hint">{t('char.hint.draw')}</p>
+              <p class="canvas__hint canvas__hint--right">{t('char.hint.stand')}</p>
+            </div>
+          </div>
+
+          <div class="char__side">
+            <div class="char__tools">
+              <Segmented
+                label={t('char.brush')}
+                value={brush}
+                options={[
+                  { value: 1, text: t('char.brush.1'), thai: true },
+                  { value: 2, text: t('char.brush.2'), thai: true },
+                  { value: 0, text: t('char.brush.0'), thai: true },
+                ]}
+                onPick={setBrush}
+              />
+              <button type="button" class="toggle" aria-label={t('char.mirror')} aria-pressed={mirror ? 'true' : 'false'} onClick={() => setMirror(!mirror)}>
+                {t('char.mirror.text')} {mirror ? 'ON' : 'OFF'}
+              </button>
+            </div>
+
+            <div class="char__tools">
+              <Btn thai onClick={() => setCanvas(randomArt(Math.random))}>
+                {t('char.random')}
+              </Btn>
+              <Btn thai onClick={() => setCanvas(EMPTY_ART)}>
+                {t('char.clear')}
+              </Btn>
+              <div class="char__preview" role="img" aria-label={t('char.preview')}>
+                {SWATCHES.map((color) => (
+                  <span class="char__swatch" style={`background:${color}`}>
+                    <PegSprite shape={p.shape} art={canvas} u={3} outline />
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <div class="char__stock" role="group" aria-label={t('char.stock')}>
+              {SHAPES.map((shape) => (
+                <button
+                  type="button"
+                  class="char__head"
+                  aria-label={t('char.stock.pick', { name: t(`shape.${shape}`) })}
+                  aria-pressed={canvas === STOCK_ART[shape] ? 'true' : 'false'}
+                  disabled={p.lockedShapes.includes(shape)}
+                  onClick={() => setCanvas(STOCK_ART[shape])}
+                >
+                  <PegSprite shape={shape} u={2} />
+                </button>
+              ))}
+            </div>
+
+            <div class="page__end page__end--fill">
+              {problem !== null && (
+                <p class="note note--alert" role="status">
+                  {t(`char.${problem}`)}
+                </p>
+              )}
+              <Btn kind="solid" big raised disabled={problem !== null} onClick={save}>
+                SAVE
+                <span class="btn__note">{t('char.save')}</span>
+              </Btn>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  );
+}

@@ -10,6 +10,7 @@ const SCREENS = [
   { name: 'options', path: '/#/options', heading: 'OPTIONS' },
   { name: 'setup', path: '/#/setup', heading: 'PASS & PLAY' },
   { name: 'rules', path: '/#/rules', heading: 'RULES' },
+  { name: 'character', path: '/#/setup/peg/2', heading: 'CHARACTER' },
 ];
 
 for (const screen of SCREENS) {

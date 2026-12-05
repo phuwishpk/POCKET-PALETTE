@@ -21,5 +21,10 @@ export function go(path: string): void {
   location.hash = path;
 }
 
+/** Like `go`, but the page being left drops out of the history: for addresses that lead nowhere. */
+export function redirect(path: string): void {
+  if (read() !== path) location.replace(`#${path}`);
+}
+
 /** The href for a route, for real links. */
 export const to = (path: string): string => `#${path}`;

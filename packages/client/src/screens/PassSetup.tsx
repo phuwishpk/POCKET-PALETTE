@@ -1,4 +1,4 @@
-import { MAX_PLAYERS, MIN_PLAYERS, SHAPES } from '@pocket-palette/core';
+import { MAX_PLAYERS, MIN_PLAYERS, SHAPES, checkName } from '@pocket-palette/core';
 import { t } from '../i18n';
 import { clipName, game, patchSettings, patchSetup, seatProblems, setup, startGame } from '../local/store';
 import { go, to } from '../router';
@@ -47,9 +47,15 @@ export function PassSetup() {
             {SHAPES.map((_, seat) =>
               seat < count ? (
                 <li class="seat" key={seat}>
-                  <span class="peg-tile">
-                    <PegSprite shape={shapes[seat]!} art={arts[seat]} u={2} />
-                  </span>
+                  <a
+                    class="seat__peg"
+                    href={to(`/setup/peg/${seat + 1}`)}
+                    aria-label={t('setup.peg', { name: checkName(names[seat]) ?? t('setup.seat', { n: seat + 1 }) }) + (arts[seat] ? t('setup.peg.own') : '')}
+                  >
+                    <span class="peg-tile">
+                      <PegSprite shape={shapes[seat]!} art={arts[seat]} u={2} />
+                    </span>
+                  </a>
                   <input
                     class="seat__name"
                     type="text"

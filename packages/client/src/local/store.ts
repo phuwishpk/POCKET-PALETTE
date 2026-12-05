@@ -113,6 +113,31 @@ export function patchSettings(patch: Partial<Settings>): void {
   patchSetup({ settings: normalizeSettings(patch, setup.value.settings, 'local') });
 }
 
+/** Why seat `seat` may not wear `art` as its own drawing: it must be a real head and unlike the other seven seats. */
+export function seatArtProblem(seat: number, art: unknown): 'art-invalid' | 'art-taken' | null {
+  const d = setup.value;
+  const shape = d.shapes[seat];
+  if (shape === undefined) return 'art-invalid';
+  const others = d.shapes.map((other, i) => ({ shape: other, art: d.arts[i] ?? null })).filter((_, i) => i !== seat);
+  return artProblem(art, shape, others);
+}
+
+/**
+ * Give a seat its character. On one device nobody is locked out of a stock head:
+ * taking one that another seat holds swaps the two. A drawing that cannot be worn is left off.
+ */
+export function setSeatLook(seat: number, look: { shape: Shape; art: string | null }): void {
+  const d = setup.value;
+  const holder = d.shapes.indexOf(look.shape);
+  if (d.shapes[seat] === undefined || holder < 0) return;
+  const shapes = [...d.shapes];
+  shapes[holder] = shapes[seat]!;
+  shapes[seat] = look.shape;
+  const others = shapes.map((shape, i) => ({ shape, art: d.arts[i] ?? null })).filter((_, i) => i !== seat);
+  const art = look.art !== null && artProblem(look.art, look.shape, others) === null ? look.art : null;
+  patchSetup({ shapes, arts: d.arts.map((old, i) => (i === seat ? art : old)) });
+}
+
 /** What is wrong with the name of each seat that plays. */
 export function seatProblems(d: SetupDraft): (NameProblem | null)[] {
   const names = d.names.slice(0, d.count).map(checkName);

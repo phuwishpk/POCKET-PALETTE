@@ -17,6 +17,9 @@ Spec ครอบสองระบบที่แยกกันได้ จ�
 1. **แผนนี้**: `core` ครบทุกกติกา (รวม action ฝั่งออนไลน์ เพราะเป็นโค้ดล้วนและทดสอบได้ทันที) + client + Pass & Play + PWA
 2. **แผนชุดที่ 2** (`2026-12-05-pocket-palette-2-link-play.md` เขียนหลังแผนนี้เสร็จ): เซิร์ฟเวอร์ห้อง Node + `ws`, โปรโตคอล, จอ Lobby/Join/ผู้ใบ้ออนไลน์/ผู้ชม, ต่อใหม่, snapshot, rate limit, ชุด deploy (Docker Compose + Caddy)
 
+**เพิ่ม 2026-12-05 (ระหว่างทำ หลัง Task 6):** เจ้าของโปรเจกต์ขอให้ผู้เล่น**ออกแบบตัวละครเองได้**ทั้งเครื่องเดียวและออนไลน์ (spec ข้อ 7.1) จึงเพิ่ม Task 12 และ 13 ไว้ท้ายแผน
+**ลำดับการทำจริง:** 1 → 2 → 3 → 4 → 5 → 6 → **12** → 7 → 8 → **13** → 9 → 10 → 11 (เลข task ไม่เปลี่ยน เพื่อให้ ledger เดิมยังอ่านได้)
+
 ## Global Constraints
 
 - เกมต้นฉบับชื่อ **Pocket Palette** ไม่ใช้ชื่อ กระดาน การ์ด หรือหน้าตาของเกมอื่น
@@ -35,6 +38,7 @@ Spec ครอบสองระบบที่แยกกันได้ จ�
 - ใช้ `100dvh` และ safe-area inset · หมุนจอหรือโหลดหน้าใหม่แล้วเกมไม่หาย
 - จอทุกจอวาดจาก `View` (ผลของ `viewFor`) ไม่อ่าน `GameState` ตรง ๆ ยกเว้น store
 - ไม่ทำ: ล็อกอิน, จับคู่คนแปลกหน้า, แชต, บอต, แอป native
+- ตัวละคร = หัวหมาก 8×8 จุด เขียนเป็นข้อความ 64 ตัว (`0` ว่าง `1` หมึก `2` ไฮไลต์ เรียงทีละแถว) · หมึกอย่างน้อย 6 จุด · ห้ามเหมือนตัวละครของผู้เล่นคนอื่น · ไม่มีการเลือกสี · แก้ได้เฉพาะก่อนเริ่มเกม
 
 ## Review Focus
 
@@ -642,8 +646,8 @@ test('track folds after 31 cells and clamps at GOAL', () => {
 - Produces:
 
 ```ts
-export interface BoardPeg { key: string; shape: Shape; cell: number; ghost?: boolean }   // ghost = หมากที่กำลังเล็ง
-export interface TrackData { goal: number; pawns: { id: string; shape: Shape; score: number }[] }
+export interface BoardPeg { key: string; shape: Shape; art?: string | null; cell: number; ghost?: boolean }   // ghost = หมากที่กำลังเล็ง · art จาก Task 12
+export interface TrackData { goal: number; pawns: { id: string; shape: Shape; art?: string | null; score: number }[] }
 export function Board(p: { grid: Grid; pegs: BoardPeg[]; aim: number | null; canAim: boolean; onAim: (cell: number) => void;
   flat: boolean; rings: number | null; track: TrackData | null; onFit?: (fit: Fit) => void }): JSX.Element;
 export function Track(p: TrackData & { cellW: number; u: number }): JSX.Element;
@@ -674,7 +678,7 @@ export function Assist(p: { grid: Grid; orient: Orient; aim: number | null; onMo
 - Produces:
 
 ```ts
-export interface SetupDraft { count: number; names: string[]; settings: Settings }        // names ยาว 8 เสมอ
+export interface SetupDraft { count: number; names: string[]; shapes: Shape[]; arts: (string | null)[]; settings: Settings }   // ทั้งสามรายการยาว 8 เสมอ · shapes เป็นการเรียงสับเปลี่ยนของ SHAPES
 export const DEFAULT_NAMES: string[];                                                     // MALI TON FAH BOSS NAM JAY PIM KAO
 export const SAVE_KEY = 'pp.local.v1', SETUP_KEY = 'pp.setup.v1';
 export const setup: Signal<SetupDraft>; export function patchSetup(p: Partial<SetupDraft>): void;
@@ -826,10 +830,145 @@ test('plays offline after the first visit', async ({ page, context }) => {
 
 ---
 
+### Task 12: core + PegSprite: ตัวละครที่ผู้เล่นออกแบบเอง (โมเดลข้อมูลและกติกา)
+
+**ทำหลัง Task 6 ก่อน Task 7**
+
+**Files:**
+- Create: `packages/core/src/art.ts` · Test: `packages/core/test/art.test.ts`
+- Modify: `packages/core/src/{types,reduce,index}.ts`, `packages/core/test/helpers.ts` (เพิ่ม `onlineLobby(n)`), `packages/client/src/ui/Peg.tsx`
+
+**Interfaces:**
+- Consumes: Task 1–4 ทั้งหมด
+- Produces:
+
+```ts
+// types.ts
+export interface Player { /* เดิม */ art: string | null }                       // null = หัวสำเร็จรูปของ shape
+// Action เพิ่ม: { type: 'setArt'; playerId: string; art: string | null } · join เพิ่ม art?: string | null
+// ErrorCode เพิ่ม: 'art-invalid' | 'art-taken'
+// art.ts
+export const ART_SIZE = 8, ART_MIN_INK = 6;
+export const STOCK_ART: Readonly<Record<Shape, string>>;                        // หัวสำเร็จ 8 แบบ ตรงกับ sprite เดิมทุกจุด
+export function isArt(x: unknown): x is string;                                 // /^[012]{64}$/ และหมึก ('1') ≥ ART_MIN_INK
+export function artOf(p: { shape: Shape; art?: string | null }): string;        // ลายที่ต้องวาดจริง
+export function artProblem(art: unknown, shape: Shape, others: { shape: Shape; art: string | null }[]): 'art-invalid' | 'art-taken' | null;
+// reduce.ts
+export function createGame(o: { mode: Mode; seed: number; settings?: Partial<Settings>; players?: { name: string; shape?: Shape; art?: string | null }[] }): GameState;
+// client ui/Peg.tsx
+export function PegSprite(p: { shape: Shape; art?: string | null; u: number; outline?: boolean; class?: string }): JSX.Element;   // วาดหัวจาก artOf, ใส่ data-art เมื่อเป็นลายวาดเอง
+```
+
+- `artProblem`: `art-invalid` เมื่อไม่ผ่าน `isArt` · `art-taken` เมื่อเท่ากับ `STOCK_ART` ของ shape อื่น (ไม่ว่ามีคนใช้หรือไม่) หรือเท่ากับ `art` ของคนใน `others`
+- `setArt`: เฉพาะ phase `lobby` (`bad-phase`), ผู้เล่นต้องมีที่นั่ง (`unknown-player`), `art: null` = กลับไปใช้แบบสำเร็จ, ลายที่เท่ากับแบบสำเร็จของ shape ตัวเองเก็บเป็น `null`
+- `pickShape` สำเร็จแล้วล้าง `art` เป็น `null` · `again` คง `art` ไว้ · `join` และ `createGame` รับ `art` ได้ ถ้าลายมีปัญหาให้ทิ้งลายเงียบ ๆ (เหมือน shape ที่ถูกใช้แล้ว) ไม่ปฏิเสธการเข้านั่ง
+- `viewFor` ส่ง `art` ของทุกคนให้ทุกคน (ไม่ใช่ความลับ)
+
+- [ ] **Step 1: เขียน test ที่ยังไม่ผ่าน** (`art.test.ts`)
+
+```ts
+const DOT = '0'.repeat(27) + '11' + '0'.repeat(6) + '11' + '0'.repeat(6) + '11' + '0'.repeat(19);   // หมึก 6 จุด
+test('the eight stock heads are valid and all different', () => {
+  for (const shape of SHAPES) expect(isArt(STOCK_ART[shape])).toBe(true);
+  expect(new Set(Object.values(STOCK_ART)).size).toBe(8);
+});
+test('isArt wants 64 cells of 0-2 with at least six ink dots', () => {
+  expect(isArt(DOT)).toBe(true);
+  for (const bad of [DOT.slice(1), DOT + '0', DOT.replace('1', '3'), '0'.repeat(64), '2'.repeat(64), DOT.replace('1', '0'), 7, null]) expect(isArt(bad)).toBe(false);
+});
+test('a player draws their own head in the lobby and everyone sees it', () => {
+  const s = run(onlineLobby(3), { type: 'setArt', playerId: 'b', art: DOT });
+  expect(viewFor(s, 'c').players[1]).toMatchObject({ id: 'b', shape: 'cube', art: DOT });
+  expect(artOf(s.players[1])).toBe(DOT); expect(artOf(s.players[0])).toBe(STOCK_ART.orb);
+});
+test('copies are refused', () => {
+  const s = run(onlineLobby(3), { type: 'setArt', playerId: 'b', art: DOT });
+  expect(err(s, { type: 'setArt', playerId: 'c', art: DOT })).toBe('art-taken');            // เหมือนของ b
+  expect(err(s, { type: 'setArt', playerId: 'c', art: STOCK_ART.orb })).toBe('art-taken');  // เหมือนแบบสำเร็จของ a
+  expect(err(s, { type: 'setArt', playerId: 'c', art: STOCK_ART.ring })).toBe('art-taken'); // แบบสำเร็จที่ยังว่างก็ต้องใช้ pickShape
+  expect(err(s, { type: 'setArt', playerId: 'c', art: 'x' })).toBe('art-invalid');
+  expect(err(s, { type: 'setArt', playerId: 'z', art: DOT })).toBe('unknown-player');
+});
+test('drawing your own stock head, or sending null, goes back to stock', () => { /* art: STOCK_ART.cube ของ b → null · art: null → null */ });
+test('picking a stock shape drops the drawing', () => { /* setArt แล้ว pickShape ring → shape ring, art null */ });
+test('the drawing is locked once the game starts and kept for the next game', () => { /* start → setArt = bad-phase · จบเกม + again → art ยังอยู่ */ });
+test('a saved character can come along when joining, and a bad one is dropped', () => { /* join พร้อม art ดี → มี art · art ซ้ำหรือเสีย → เข้าได้ art null */ });
+test('Pass & Play seats carry their drawings', () => { /* createGame local players [{name, art: DOT}, {name, art: DOT}, {name, art: 'bad'}] → [DOT, null, null] */ });
+```
+
+- [ ] **Step 2: รันให้เห็นว่าไม่ผ่าน** — `npx vitest run packages/core` → FAIL (ไม่มี `art.ts`)
+- [ ] **Step 3: เขียน `art.ts` แก้ `types.ts` / `reduce.ts` / `index.ts`** แล้วให้ `PegSprite` วาดหัวจาก `artOf` (แถวละหนึ่ง `<rect>` ต่อช่วงจุดสีเดียวกัน)
+- [ ] **Step 4: รันให้ผ่าน** — `npx vitest run` → PASS ทั้งหมด (รวม test เดิม 75 ข้อ) · `npx playwright test` → PASS และภาพ Home เหมือนเดิม (หมากสามตัวหน้าตาเดิม) · typecheck สะอาด
+- [ ] **Step 5: Commit** — `git commit -m "feat(core): player-drawn peg heads"`
+
+---
+
+### Task 13: client: จอออกแบบตัวละคร (13) + ใช้ในจอตั้งค่าเครื่องเดียว
+
+**ทำหลัง Task 8 ก่อน Task 9**
+
+**Files:**
+- Create: `src/art/edit.ts`, `src/screens/Character.tsx`, `test/art-edit.test.ts`
+- Modify: `src/local/store.ts` (`setSeatLook`), `src/screens/PassSetup.tsx` (หมากข้างชื่อเป็นลิงก์ไปจอออกแบบ), `src/app.tsx` (route `/setup/peg/:seat`), `src/styles/screens.css`, `src/i18n.ts`, `e2e/pass-and-play.spec.ts`, `e2e/shots.spec.ts`
+
+**Interfaces:**
+- Consumes: Task 12 (`STOCK_ART`, `isArt`, `artOf`, `artProblem`, `ART_SIZE`, `PegSprite`), Task 8 (`setup`, `patchSetup`), Task 5 (controls)
+- Produces:
+
+```ts
+// art/edit.ts — ฟังก์ชันล้วน ไม่แตะ DOM
+export type Tone = 0 | 1 | 2;
+export const EMPTY_ART: string;                                                // '0' × 64
+export function toneAt(art: string, x: number, y: number): Tone;
+export function paint(art: string, x: number, y: number, tone: Tone, mirror: boolean): string;   // mirror: ลงจุดที่ (7 − x, y) ด้วย
+export function inkCount(art: string): number;
+export function randomArt(rand: () => number): string;                         // สมมาตรซ้ายขวา (ไม่นับไฮไลต์), ผ่าน isArt เสมอ
+// local/store.ts
+export function setSeatLook(seat: number, look: { shape: Shape; art: string | null }): void;   // shape ที่คนอื่นถืออยู่ = สลับกัน
+export function seatArtProblem(seat: number, art: string): 'art-invalid' | 'art-taken' | null; // เทียบกับอีก 7 ที่นั่ง
+// screens/Character.tsx — แผนชุดที่ 2 ใช้ซ้ำใน Lobby จึงรับทุกอย่างผ่าน props
+export function Character(p: { name: string; shape: Shape; art: string | null; lockedShapes: Shape[];
+  problem: (art: string) => 'art-invalid' | 'art-taken' | null;
+  onSave: (look: { shape: Shape; art: string | null }) => void; back: string }): JSX.Element;
+```
+
+- จอ: หัวข้อ `CHARACTER` + ชื่อผู้เล่น · ตารางวาด 8×8 (ปุ่มละช่อง ≥ 36px, `touch-action: none`, ลากเพื่อระบายต่อเนื่อง, แตะจุดที่เป็นสีเดียวกับพู่กัน = ลบ) + ฐานหมากวาดต่อใต้ตาราง (แก้ไม่ได้) · พู่กัน หมึก / ไฮไลต์ / ลบ · สวิตช์ "วาดสมมาตร" (เปิดไว้ตอนเริ่ม) · ปุ่ม สุ่ม / ล้าง · แถวแบบสำเร็จ 8 แบบ (แตะ = ใส่ลายนั้นลงตาราง, แบบใน `lockedShapes` กดไม่ได้) · ตัวอย่างหมากขนาดจริงบนช่องสีอ่อน กลาง เข้ม · ปุ่ม บันทึก
+- บันทึก: ถ้าลายบนตารางเท่ากับ `STOCK_ART[X]` → `onSave({ shape: X, art: null })` ไม่เช่นนั้น `onSave({ shape เดิม, art: ลาย })` · `problem(ลาย)` ≠ null (และลายไม่ใช่แบบสำเร็จ) → ปุ่มบันทึกกดไม่ได้ พร้อมข้อความ: `art-invalid` "ต้องมีจุดสีหมึกอย่างน้อย 6 จุด", `art-taken` "ซ้ำกับตัวละครของคนอื่น"
+- คีย์บอร์ด: ตารางมีจุดหยุด Tab เดียว ลูกศรย้ายจุด Space/Enter ระบาย · Esc กลับโดยไม่บันทึก
+- PassSetup: หมากข้างชื่อเป็นลิงก์ `aria-label="ออกแบบตัวละครของ [ชื่อ]"` (ต่อท้าย " · วาดเอง" เมื่อมีลาย) ไป `#/setup/peg/<ที่นั่ง 1–8>` · ที่นั่งนอกช่วงหรือเกินจำนวนผู้เล่น → กลับ `/setup`
+
+- [ ] **Step 1: เขียน test ที่ยังไม่ผ่าน** (`art-edit.test.ts` + e2e)
+
+```ts
+test('paint sets one dot, or two with mirror on', () => {
+  expect(paint(EMPTY_ART, 1, 0, 1, false)).toBe('01' + '0'.repeat(62));
+  expect(paint(EMPTY_ART, 1, 0, 2, true).slice(0, 8)).toBe('02000020');
+  expect(paint(EMPTY_ART, 9, 0, 1, false)).toBe(EMPTY_ART);                    // นอกตาราง: ไม่เปลี่ยน
+});
+test('random characters are always playable and symmetric', () => {
+  let seed = 1; const rand = () => ((seed = (seed * 1103515245 + 12345) >>> 0) / 2 ** 32);
+  for (let i = 0; i < 200; i++) {
+    const art = randomArt(rand); expect(isArt(art)).toBe(true);
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 4; x++) expect(toneAt(art, x, y) === 0).toBe(toneAt(art, 7 - x, y) === 0);
+  }
+});
+test('choosing a stock peg another seat holds swaps the two', () => { /* setSeatLook(0, { shape: 'cube', art: null }) → shapes[0] = cube, shapes[1] = orb */ });
+test('a drawing that copies another seat is a problem', () => { /* seatArtProblem(0, arts[1]) = art-taken · ลายใหม่ = null */ });
+```
+
+e2e (`ipad`, `phone`): จอตั้งค่า → แตะหมากของ TON → กด ล้าง → ปุ่มบันทึกกดไม่ได้ → ปิดวาดสมมาตร ระบาย 6 จุด → บันทึก → กลับจอตั้งค่า ลิงก์ของ TON ลงท้าย "วาดเอง" และ `svg[data-art]` ของ TON ตรงกับลายที่วาด → โหลดหน้าใหม่ ลายยังอยู่ · อีกข้อ: เปิดของ MALI แตะแบบสำเร็จ "cube" แล้วบันทึก → MALI ได้ cube และ TON (ที่เคยถือ cube) ได้ orb
+
+- [ ] **Step 2: รันให้เห็นว่าไม่ผ่าน** — `npx vitest run packages/client` และ `npx playwright test e2e/pass-and-play.spec.ts` → FAIL
+- [ ] **Step 3: เขียน `edit.ts`, `Character.tsx`, ต่อเข้ากับ store และ PassSetup**
+- [ ] **Step 4: รันให้ผ่าน แล้วเปิดดูภาพ `character-*.png` ทั้ง 4 ขนาดจอ** — ตารางวาดไม่ล้นจอมือถือ ปุ่ม ≥ 44px ตัวอย่างหมากอ่านออกบนช่องสีทั้งสามเฉด
+- [ ] **Step 5: Commit** — `git commit -m "feat(client): character editor for pass-and-play seats"`
+
+---
+
 ## แผนชุดที่ 2 (โครงร่าง เขียนละเอียดหลังแผนนี้เสร็จ)
 
 1. `packages/server`: โปรโตคอล WebSocket, ห้อง, ที่นั่ง + token, ส่ง `view` เฉพาะคน
 2. ตัวจับเวลาฝั่งเซิร์ฟเวอร์ (`waiting` → `timeout`), 30 วินาทีหลังหลุด → `away`, ห้องหมดอายุ 30 นาที, snapshot ลงดิสก์, rate limit, ข้อความไม่เกิน 4 KB
-3. client: ตัวเชื่อมต่อ + ต่อใหม่อัตโนมัติ, จอสร้าง/เข้าห้อง, Lobby (รหัส ลิงก์ QR), Rules ของเจ้าของห้อง
+3. client: ตัวเชื่อมต่อ + ต่อใหม่อัตโนมัติ, จอสร้าง/เข้าห้อง, Lobby (รหัส ลิงก์ QR), Rules ของเจ้าของห้อง, ออกแบบตัวละครใน Lobby (ใช้จอ `Character` จาก Task 13 ส่ง `pickShape` / `setArt`, จำตัวละครล่าสุดไว้ในเครื่องแล้วส่งไปกับ `join`)
 4. client: จอผู้ใบ้ออนไลน์ (เลือกเป้า พิมพ์คำใบ้), ปักพร้อมกัน, ผู้ชม, หยุดรอ, เมนูเจ้าของห้อง (SKIP / KICK / จบเกม) + e2e สามเบราว์เซอร์
 5. ชุด deploy บน VPS: Dockerfile, Docker Compose, Caddyfile (`/` ไฟล์ static, `/ws` → Node, HTTPS อัตโนมัติ), คู่มือ deploy

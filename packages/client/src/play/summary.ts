@@ -41,15 +41,33 @@ export function revealRows(v: View): RevealRow[] {
   return rows.sort((a, b) => b.player.score - a.player.score);
 }
 
-/** Who calls next round: the seat after this round's caller, passing over anyone who is away. */
-export function nextCallerId(v: View): string | null {
-  if (!v.round) return null;
-  const at = v.players.findIndex((p) => p.id === v.round!.callerId);
-  for (let k = 1; k <= v.players.length; k++) {
-    const p = v.players[(at + k) % v.players.length]!;
-    if (!p.away) return p.id;
-  }
+/**
+ * Why the viewer's peg cannot go on `cell`, as far as the table shows it: the answer the rules would give,
+ * without asking the room. Null when nothing shown is in the way.
+ */
+export function placeProblem(v: View, cell: number): 'own-cell' | 'cell-taken' | null {
+  const round = v.round;
+  if (!round || v.you === null) return null;
+  if (round.pegs.some((peg) => peg.playerId === v.you && peg.cell === cell)) return 'own-cell';
+  if (v.settings.stack === 'forbid' && round.pegs.some((peg) => peg.cell === cell)) return 'cell-taken';
   return null;
+}
+
+export type SeatState = 'caller' | 'done' | 'now' | 'next';
+
+/**
+ * What each player is doing in the round, in seating order: calling, done with this peg,
+ * placing now (in turn: one player; together: everyone who has not placed), or waiting.
+ */
+export function seatStates(v: View): { player: Player; state: SeatState }[] {
+  const round = v.round;
+  if (!round) return [];
+  const owed = v.waiting?.kind === 'place' ? v.waiting.ids : [];
+  return v.players.map((player) => {
+    const { id } = player;
+    const state: SeatState = id === round.callerId ? 'caller' : round.done.includes(id) ? 'done' : id === round.turnId || owed.includes(id) ? 'now' : 'next';
+    return { player, state };
+  });
 }
 
 /** Players from the highest score down. Equal scores share a place: 1, 2, 2, 4. */

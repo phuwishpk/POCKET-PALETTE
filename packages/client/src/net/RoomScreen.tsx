@@ -11,6 +11,7 @@ import { Rules } from '../screens/Rules';
 import { Btn, ScreenHeader } from '../ui/controls';
 import { Redirect } from '../ui/Redirect';
 import { act, closeRoom, link, openRoom, sit } from './link';
+import { RoomGame } from './RoomGame';
 import { me, seatFor, setMe } from './seat';
 
 /** The parts of a room's address: its lobby, and the screens that hang off it. */
@@ -87,21 +88,6 @@ function Ended({ code, why, onRetry }: { code: string; why: Closed | 'no-room' |
             <span class="btn__note">{t('end.back')}</span>
           </Btn>
         </div>
-      </div>
-    </main>
-  );
-}
-
-/** Until the screens of an online game are here: the game has begun. */
-function Started({ code }: { code: string }) {
-  return (
-    <main class="screen">
-      <div class="page">
-        <ScreenHeader title="LINK PLAY" back="/link" />
-        <RoomCard code={code} />
-        <p class="note" role="status">
-          {t('room.started')}
-        </p>
       </div>
     </main>
   );
@@ -191,7 +177,9 @@ export function RoomScreen({ code, sub }: { code: string; sub: RoomSub }) {
   let screen;
   const you = view.players.find((p) => p.id === view.you) ?? null;
   if (view.phase !== 'lobby') {
-    screen = sub === null ? <Started code={code} /> : <Redirect to={home} />;
+    // A game is under way, or just over: its screens are all at the room's own address.
+    screen =
+      sub === null ? <RoomGame code={code} view={view} deadline={l.deadline} online={l.phase === 'on'} refusal={l.refusal?.code ?? null} /> : <Redirect to={home} />;
   } else if (sub === 'rules') {
     const isHost = you !== null && you.id === view.hostId;
     screen = <Rules settings={view.settings} mode="online" readOnly={!isHost} onChange={(settings) => act({ type: 'setSettings', settings })} back={home} />;

@@ -1,7 +1,7 @@
-import { cellOf, createGame, gridOf, reduce, viewFor } from '@pocket-palette/core';
+import { apply, cellOf, createGame, gridOf, reduce, viewFor } from '@pocket-palette/core';
 import type { Action, GameState, Settings, View } from '@pocket-palette/core';
 import { expect, test } from 'vitest';
-import { nextCallerId, revealRows, ringAt, scoresBefore, standings, stepScores } from '../src/play/summary';
+import { placeProblem, revealRows, ringAt, scoresBefore, seatStates, standings, stepScores } from '../src/play/summary';
 
 const M = gridOf('M');
 const TARGET = cellOf(M, 10, 5);
@@ -85,13 +85,61 @@ test('before the reveal there is nothing to list', () => {
   expect(revealRows(viewFor(started(), null))).toEqual([]);
 });
 
-test('the next caller is the next seat, and the last seat hands back to the first', () => {
-  const v = revealed();
-  expect(nextCallerId(v)).toBe('p2');
-  expect(nextCallerId({ ...v, round: { ...v.round!, callerId: 'p3' } })).toBe('p1');
-  const away = { ...v, players: v.players.map((p) => (p.id === 'p2' ? { ...p, away: true } : p)) };
-  expect(nextCallerId(away)).toBe('p3');
-  expect(nextCallerId({ ...v, round: null })).toBeNull();
+/** An online table of four whose game has just begun: MALI (a) is to choose a colour. */
+function seated(settings?: Partial<Settings>): GameState {
+  let s = createGame({ mode: 'online', seed: 1 });
+  for (const [playerId, name] of Object.entries({ a: 'MALI', b: 'TON', c: 'FAH', d: 'BOSS' })) s = play(s, { type: 'join', playerId, name });
+  if (settings) s = play(s, { type: 'setSettings', by: 'a', settings });
+  return play(s, { type: 'start', by: 'a' });
+}
+
+/** The same table at its first pegs. */
+const placing = (settings?: Partial<Settings>): GameState => play(seated(settings), { type: 'pickTarget', playerId: 'a', index: 0 }, { type: 'submitClue', playerId: 'a', text: 'sea' });
+
+const peg = (playerId: string, cell: number): Action => ({ type: 'placePeg', playerId, cell });
+
+test('a peg the table already shows to be in the way is refused before it is sent, as the rules would', () => {
+  const rules = (s: GameState, a: Action): string | null => {
+    const r = apply(s, a);
+    return r.ok ? null : r.error;
+  };
+  const check = (s: GameState, who: string, cell: number, want: string | null): void => {
+    expect(placeProblem(viewFor(s, who), cell)).toBe(want);
+    expect(rules(s, peg(who, cell))).toBe(want);
+  };
+  // Pegs may share a cell: only one's own first peg is in the way.
+  let s = play(placing(), peg('b', 9), peg('c', 9), peg('d', 9), { type: 'submitClue', playerId: 'a', text: 'deep' });
+  check(s, 'b', 9, 'own-cell');
+  check(s, 'b', 10, null);
+  // One peg a cell: anybody's is.
+  s = play(placing({ stack: 'forbid' }), peg('b', 9));
+  check(s, 'c', 9, 'cell-taken');
+  check(s, 'c', 10, null);
+  s = play(s, peg('c', 10), peg('d', 11), { type: 'submitClue', playerId: 'a', text: 'deep' });
+  check(s, 'b', 9, 'own-cell');
+  check(s, 'b', 10, 'cell-taken');
+  // Someone looking on places nothing, and is told nothing.
+  expect(placeProblem(viewFor(s, null), 9)).toBeNull();
+});
+
+test('what each player is doing: calling, placing now, done, or waiting', () => {
+  const states = (s: GameState): string[] => seatStates(viewFor(s, null)).map(({ player, state }) => `${player.name} ${state}`);
+  // While the caller works nobody places.
+  expect(states(seated())).toEqual(['MALI caller', 'TON next', 'FAH next', 'BOSS next']);
+  // In turn: one player at a time.
+  let s = placing();
+  expect(states(s)).toEqual(['MALI caller', 'TON now', 'FAH next', 'BOSS next']);
+  s = play(s, peg('b', 9));
+  expect(states(s)).toEqual(['MALI caller', 'TON done', 'FAH now', 'BOSS next']);
+  // Together: everyone who has not placed is placing.
+  s = play(placing({ place: 'together' }), peg('c', 9));
+  expect(states(s)).toEqual(['MALI caller', 'TON now', 'FAH done', 'BOSS now']);
+  // A game that waits for players keeps the turn where it was.
+  s = play(placing(), { type: 'disconnect', playerId: 'c' }, { type: 'disconnect', playerId: 'd' });
+  expect(viewFor(s, null).paused).toBe(true);
+  expect(states(s)).toEqual(['MALI caller', 'TON now', 'FAH next', 'BOSS next']);
+  // No round, nothing to say.
+  expect(seatStates({ ...viewFor(s, null), round: null })).toEqual([]);
 });
 
 test('standings share a place between equal scores', () => {

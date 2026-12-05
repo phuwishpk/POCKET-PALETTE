@@ -100,3 +100,39 @@ test('the lobby has no round', () => {
   const s = run(run(toPlace1(localGame(3)), { type: 'endGame', by: 'p1' }), { type: 'again', by: 'p1' });
   expect(viewFor(s, null)).toMatchObject({ phase: 'lobby', round: null, waiting: null, final: false });
 });
+
+test('at the reveal the view names who calls next, as the rules will choose', () => {
+  // The seat after the caller's.
+  const s = run(onlineToPlace1(onlineGame(5, { clues: 1 })), place('b', 1), place('c', 2), place('d', 3), place('e', 4));
+  expect(s.phase).toBe('reveal');
+  expect(viewFor(s, 'c').round!.nextCallerId).toBe('b');
+  // Someone who is away is passed over.
+  const away = run(s, { type: 'disconnect', playerId: 'b' }, { type: 'away', playerId: 'b' });
+  expect(viewFor(away, null).round!.nextCallerId).toBe('c');
+  expect(run(away, { type: 'next', by: 'a' }).round!.callerId).toBe('c');
+
+  // Before the reveal there is nothing to say yet...
+  expect(viewFor(onlineToPlace1(onlineGame(4)), 'a').round!.nextCallerId).toBeNull();
+  // ...and at a reveal that ends the game nobody calls next.
+  let end = toPlace1(onlineGame(3, { goal: 10, clues: 1 }));
+  end = { ...end, players: end.players.map((p, i) => ({ ...p, score: [0, 9, 0][i] })) };
+  end = run(end, place('b', end.round!.target!), place('c', 0));
+  expect(viewFor(end, null)).toMatchObject({ phase: 'reveal', final: true });
+  expect(viewFor(end, null).round!.nextCallerId).toBeNull();
+});
+
+test('after a caller has left mid-round the seat after theirs calls next, not the first seat', () => {
+  let s = run(onlineToPlace1(onlineGame(5, { clues: 1 })), place('b', 1), place('c', 2), place('d', 3), place('e', 4), { type: 'next', by: 'a' });
+  expect(s.round!.callerId).toBe('b');
+  s = run(s, { type: 'leave', playerId: 'b' });
+  expect(s.phase).toBe('reveal');
+  expect(s.round).toMatchObject({ void: true, target: null });
+  const v = viewFor(s, 'a');
+  expect(v.round!.nextCallerId).toBe('c');
+  expect(run(s, { type: 'next', by: 'a' }).round!.callerId).toBe('c');
+
+  // A table everybody has left can still be looked at: there is nobody to name.
+  for (const playerId of ['a', 'c', 'd', 'e']) s = run(s, { type: 'leave', playerId });
+  expect(s.players).toEqual([]);
+  expect(viewFor(s, null).round!.nextCallerId).toBeNull();
+});

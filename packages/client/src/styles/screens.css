@@ -1066,8 +1066,10 @@
   font-weight: 700;
   white-space: nowrap;
 }
+/* One line of chips. Those that do not fit go to a second line that is not shown: a chip is there whole, or not at all. */
 .play__chips {
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
+  max-height: 26px; /* the height of a chip */
   min-width: 0;
   margin-right: auto;
   overflow: hidden;
@@ -1802,14 +1804,16 @@
   flex: 1;
 }
 .over__head {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 4px;
   text-align: center;
 }
+/* As large as the screen allows, and never wider than the block it heads: `--len` is the number of letters. */
 .over__title {
-  font-size: clamp(40px, 13vw, 60px);
+  font-size: min(clamp(40px, 13vw, 60px), calc(100cqw / (var(--len) * 0.86)));
   font-weight: 700;
   line-height: 1;
   text-shadow: 5px 5px 0 var(--leaf);
@@ -1912,7 +1916,7 @@
     max-width: 1000px;
   }
   .over__title {
-    font-size: 72px;
+    font-size: min(72px, calc(100cqw / (var(--len) * 0.86)));
   }
   .over__rest {
     flex: none;
@@ -2307,4 +2311,387 @@ button.lseat {
   font-weight: 700;
   font-size: 14px;
   white-space: nowrap;
+}
+
+/* ── link play: a game in a room ───────────────────────────────────────── */
+/* A button that has asked "sure?" and waits for the second press. */
+.btn--asked {
+  background: var(--ink);
+  color: var(--glass);
+}
+
+/* The bar of a device the table is not waiting for: who it waits for, and nothing to place with. */
+.play__cell--target {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: auto;
+  min-width: 64px;
+  line-height: 1;
+}
+.play__tag {
+  font-size: 11px;
+  color: var(--moss);
+}
+.play__bar--idle .play__hint {
+  color: var(--ink);
+}
+@media (max-width: 719px), (max-height: 519px) {
+  .play__bar--idle {
+    justify-content: center;
+  }
+  .play__bar--idle .play__hint {
+    flex: 0 1 auto;
+    text-align: center;
+  }
+  .play__bar--idle .pads {
+    margin-left: 0;
+  }
+}
+
+/* Who is at the table and what each is doing. It stands beside the board where that costs the board
+   nothing: on a screen less wide the cells would shrink under a fingertip to make room for it. */
+.play__side {
+  display: none;
+}
+/* The top row of a table says more than that of a game on one device: the room, and who only looks on.
+   On a tablet standing up the game's name gives them its place (it stays there for a screen reader). */
+@media (max-width: 899px) {
+  .play--table .play__brand {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+.play__sidehead {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+  font-weight: 400;
+}
+.tseats {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tseat {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 3px solid var(--ink);
+  background: var(--glass);
+}
+.tseat__text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  flex: 1;
+  min-width: 0;
+}
+.tseat__name {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tseat__state {
+  font-size: 11px;
+  line-height: 1.2;
+  color: var(--moss);
+  white-space: nowrap;
+}
+.tseat__state .thai {
+  font-size: 13px;
+}
+.tseat__score {
+  flex: none;
+  font-size: 18px;
+  font-weight: 700;
+}
+/* The same signs as the strip of pegs above the board: placed is filled, placing is lifted, waiting is dashed. */
+.tseat--done {
+  background: var(--leaf);
+}
+.tseat--now {
+  box-shadow: 4px 4px 0 var(--leaf);
+}
+.tseat--next {
+  border: 3px dashed var(--moss);
+}
+.tseat--off .tseat__name {
+  color: var(--moss);
+}
+/* The seat of whoever holds this device, as on the lobby's table. */
+.tseat--me {
+  border: 3px solid var(--ink);
+  background: var(--ink);
+  color: var(--glass);
+}
+.tseat--me .tseat__name {
+  color: var(--glass);
+}
+.tseat--me .tseat__state {
+  color: var(--glass);
+}
+@media (min-width: 1280px) and (min-height: 640px) {
+  .play--table {
+    grid-template: 'top top' auto 'turn turn' auto 'board side' minmax(0, 1fr) 'bar bar' auto / minmax(0, 1fr) 236px;
+  }
+  .play--table > .board {
+    margin-right: 12px;
+  }
+  .play__side {
+    grid-area: side;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 0;
+    padding: 0 16px 8px 0;
+    overflow: hidden;
+  }
+}
+
+/* A player's line in the menu: the name, with a word under it when their line is down. */
+.roster__slot {
+  display: flex;
+  min-width: 0;
+}
+.roster__slot > .roster__row {
+  flex: 1;
+  min-width: 0;
+}
+.roster__text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.roster__text .roster__name {
+  flex: none;
+}
+.roster__off {
+  font-size: 10px;
+  color: var(--moss);
+}
+.roster__row--off {
+  border-style: dashed;
+}
+/* The host's menu: one player a line, and a line is pressed to remove its player, as a seat is in the lobby. */
+.roster--host {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+button.roster__row {
+  background: var(--glass);
+  color: var(--ink);
+  font-family: var(--pixel);
+  text-align: left;
+  cursor: pointer;
+}
+.roster__row[data-asked] {
+  border-style: dashed;
+  background: var(--leaf);
+}
+.roster__row[data-asked] .roster__place {
+  color: var(--ink);
+}
+.roster__sure {
+  flex: none;
+  font-family: var(--thai);
+  font-weight: 700;
+  font-size: 14px;
+}
+
+/* The sheet laid over a game that waits for players. */
+.sheet--pause .sheet__title {
+  font-size: 26px;
+  text-shadow: 3px 3px 0 var(--leaf);
+}
+.sheet--pause .note {
+  font-size: 15px;
+}
+
+/* ── link play: the caller's own screen ────────────────────────────────── */
+/* One column: who and what on top, the doing underneath, the way on at the foot. */
+.desk {
+  gap: 12px;
+}
+.desk__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.desk__name {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  margin-right: auto;
+}
+.desk__title {
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1;
+  text-shadow: 4px 4px 0 var(--leaf);
+}
+.desk__show,
+.desk__do {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+/* Whatever height is left over goes to the three colours, or to the close-up of the target. */
+.desk--pick .desk__do,
+.desk--clue .desk__show {
+  flex: 1;
+}
+.desk__lead {
+  font-family: var(--thai);
+  font-weight: 600;
+  font-size: 16px;
+  line-height: 1.35;
+}
+.desk__was {
+  font-size: 15px;
+  color: var(--ink);
+}
+.desk .field {
+  gap: 7px;
+}
+/* The three colours to choose from: each a button as big as the screen allows. */
+.options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  flex: 1;
+  min-height: 104px;
+  max-height: 240px;
+  padding: 4px;
+}
+.option {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  min-height: 96px;
+  padding: 0 0 10px;
+  border: 4px solid var(--ink);
+  color: var(--ink);
+  font-family: var(--pixel);
+  font-weight: 700;
+  cursor: pointer;
+}
+.option[aria-pressed='true'] {
+  box-shadow: 0 0 0 4px var(--leaf);
+}
+.option[aria-pressed='true'] .slot__label {
+  background: var(--ink);
+  color: var(--glass);
+}
+/* Wide screens: who and what on the left, the doing on the right, both in the middle of the page. */
+@media (min-width: 900px) {
+  .page.desk {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    gap: 16px 56px;
+    max-width: 1000px;
+  }
+  .desk > .chips {
+    grid-column: 1 / -1;
+  }
+  .desk__show,
+  .desk__do {
+    align-self: center;
+    gap: 14px;
+  }
+  .desk__title {
+    font-size: 48px;
+  }
+  .desk__lead {
+    font-size: 18px;
+  }
+  .desk .options {
+    flex: none;
+    height: 220px;
+  }
+  /* (The close-up names its own height for a column that has some to spare: here it is told.) */
+  .desk .window {
+    flex: 0 0 300px !important;
+  }
+  .desk__do .page__end {
+    margin-top: 4px;
+  }
+}
+/* A phone on its side: the same two halves, kept small. The form may still scroll. */
+@media (min-width: 600px) and (max-width: 899px) and (max-height: 519px) {
+  .page.desk {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    gap: 8px 24px;
+    max-width: none;
+    padding-top: 10px;
+    padding-bottom: 12px;
+  }
+  .desk > .chips {
+    grid-column: 1 / -1;
+  }
+  .desk__title {
+    font-size: 26px;
+  }
+  .desk .options {
+    flex: none;
+    height: 132px;
+  }
+  .desk .window {
+    flex: 0 0 170px !important;
+  }
+}
+
+/* ── link play: the reveal and the end of a game in a room ─────────────── */
+.target--off {
+  justify-content: center;
+  text-align: center;
+}
+.reveal__wait,
+.over__wait {
+  padding: 8px 10px;
+  border: 3px dashed var(--moss);
+  font-size: 15px;
+  text-align: center;
+}
+/* In a room the way out stands beside the way on: a line more would push it off a phone's screen. */
+.reveal__end--room {
+  flex-direction: row;
+  align-items: stretch;
+  gap: 8px;
+}
+.reveal__end--room > * {
+  flex: 1;
+  min-width: 0;
+}
+.reveal__end--room > .reveal__leave {
+  order: -1;
+  flex: none;
+  max-width: 156px;
+}
+.reveal__end--room .reveal__wait {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.reveal--wide .reveal__end--room .reveal__leave {
+  min-width: 0;
+}
+.reveal--wide .reveal__end--room .reveal__wait {
+  min-width: 200px;
 }

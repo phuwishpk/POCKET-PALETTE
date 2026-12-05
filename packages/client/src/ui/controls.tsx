@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import { useEffect } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { t } from '../i18n';
 import { go, to } from '../router';
 
@@ -48,6 +48,40 @@ export function Btn(p: {
   return (
     <button type="button" class={cls} disabled={p.disabled} aria-label={p.label} data-quiet={quiet} onClick={p.onClick}>
       {p.children}
+    </button>
+  );
+}
+
+/**
+ * A button for what cannot be taken back. The first press only asks (`sure` takes the place of what
+ * the button shows); the second does it. Turning to anything else takes the question back.
+ * `plain` leaves the looks to `class`: the button is then marked `data-asked` while it asks.
+ */
+export function Twice(p: { sure: ComponentChildren; onDo: () => void; label?: string; class?: string; plain?: boolean; disabled?: boolean; children: ComponentChildren }) {
+  const [asked, setAsked] = useState(false);
+  const self = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!asked) return;
+    const elsewhere = (e: Event): void => {
+      if (!(e.target instanceof Node) || !self.current?.contains(e.target)) setAsked(false);
+    };
+    // Not every browser gives a pressed button the focus: a press anywhere else is watched for as well.
+    document.addEventListener('pointerdown', elsewhere, true);
+    document.addEventListener('focusin', elsewhere, true);
+    return () => {
+      document.removeEventListener('pointerdown', elsewhere, true);
+      document.removeEventListener('focusin', elsewhere, true);
+    };
+  }, [asked]);
+
+  const press = (): void => {
+    setAsked(!asked);
+    if (asked) p.onDo();
+  };
+  const cls = p.plain ? p.class : cx('btn', asked && 'btn--asked', asked && 'btn--thai', p.class);
+  return (
+    <button type="button" ref={self} class={cls} data-asked={asked ? '' : undefined} disabled={p.disabled} aria-label={asked ? undefined : p.label} onClick={press}>
+      {asked ? p.sure : p.children}
     </button>
   );
 }

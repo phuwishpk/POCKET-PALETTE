@@ -1,6 +1,6 @@
 import { STOCK_ART, artProblem } from './art.ts';
 import { cellCount, gridOf, isCell } from './board.ts';
-import { MAX_PLAYERS, MIN_PLAYERS, checkClue, checkName, inGame, isPaused, pending, placingN, sameName, turnOf, waiting } from './derive.ts';
+import { checkClue, checkName, inGame, isPaused, MAX_PLAYERS, MIN_PLAYERS, nextCaller, pending, placingN, sameName, turnOf, waiting } from './derive.ts';
 import { nextRandom, pickDistinct } from './rng.ts';
 import { isFinal, leaders, scoreRound } from './scoring.ts';
 import { DEFAULT_SETTINGS, normalizeSettings } from './settings.ts';
@@ -63,19 +63,6 @@ function beginRound(s: GameState, n: number, callerId: string): GameState {
     phase: 'pick',
     round: { n, callerId, resumeId: null, options: draw.values, target: null, clues: [], pegs: [], done: [], void: false, gains: null },
   };
-}
-
-/** The next caller in seating order, passing over anyone who is away. */
-function nextCaller(s: GameState): string {
-  const ids = s.players.map((p) => p.id);
-  const round = s.round!;
-  const resume = round.resumeId === null ? -1 : ids.indexOf(round.resumeId);
-  const from = resume >= 0 ? resume : ids.indexOf(round.callerId) + 1;
-  for (let k = 0; k < ids.length; k++) {
-    const p = s.players[(from + k) % ids.length];
-    if (!p.away) return p.id;
-  }
-  return s.players[from % ids.length].id;
 }
 
 /** Score the round once and show the result. A void round pays nobody. */

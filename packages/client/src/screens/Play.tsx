@@ -1,5 +1,5 @@
-import { cellColor, cellLabel, gridOf } from '@pocket-palette/core';
-import type { ErrorCode, Player, View } from '@pocket-palette/core';
+import { MAX_PLAYERS, cellColor, cellLabel, gridOf } from '@pocket-palette/core';
+import type { ErrorCode, Player, ServerFault, View } from '@pocket-palette/core';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { sfx } from '../audio';
 import { Assist } from '../board/Assist';
@@ -8,13 +8,15 @@ import type { BoardPeg } from '../board/Board';
 import { ASSIST_BELOW, moveAim } from '../board/geometry';
 import type { Fit } from '../board/geometry';
 import { rememberOrient } from '../board/orient';
-import { t } from '../i18n';
-import { standings } from '../play/summary';
-import { prefs, setPref } from '../prefs';
+import { listOf, t } from '../i18n';
+import { seatStates } from '../play/summary';
+import { prefs } from '../prefs';
 import { Btn, Chip, Ticks } from '../ui/controls';
 import { useMedia, usePageVisible } from '../ui/hooks';
 import { PegSprite } from '../ui/Peg';
 import { ViewSwitch } from '../ui/ViewSwitch';
+import { GameMenu, MenuButton } from './GameMenu';
+import type { HostActs } from './GameMenu';
 
 const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
@@ -45,7 +47,7 @@ function ClockFace({ left, total }: { left: number; total: number }) {
  * Time left until `deadline` (a Date.now() value), for a wait that is timed somewhere else
  * (online, by the room). Give it the wait as `key`, so a new wait starts a new countdown.
  */
-function Countdown({ deadline, total }: { deadline: number; total: number }) {
+export function Countdown({ deadline, total }: { deadline: number; total: number }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const tick = setInterval(() => setNow(Date.now()), 250);
@@ -86,67 +88,9 @@ function OwnClock({ total, held, onTimeUp }: { total: number; held: boolean; onT
   return <ClockFace left={Math.ceil(ms / 1000)} total={total} />;
 }
 
-/** The game menu: the scores so far, pass over whoever the game waits for, sound, leave. */
-function GameMenu(p: { view: View; waitingFor: Player | null; onSkip?: () => void; onQuit: () => void; onClose: () => void }) {
-  const sheet = useRef<HTMLDialogElement>(null);
-  useLayoutEffect(() => {
-    if (sheet.current && !sheet.current.open) sheet.current.showModal();
-  }, []);
-  const close = (): void => sheet.current?.close();
-  const sound = prefs.value.sound;
-
-  return (
-    <dialog
-      class="sheet"
-      ref={sheet}
-      aria-label={t('play.menu')}
-      onClose={p.onClose}
-      // A press on the dimmed page around the sheet closes it.
-      onClick={(e) => {
-        if (e.target === sheet.current) close();
-      }}
-    >
-      <div class="sheet__body">
-        <h2 class="sheet__title">MENU</h2>
-        <ol class="roster" role="list" aria-label={t('gmenu.scores')}>
-          {standings(p.view.players).map(({ player, place }) => (
-            <li class="roster__row">
-              <span class="roster__place">{place}</span>
-              <span class="peg-tile">
-                <PegSprite shape={player.shape} art={player.art} u={2} />
-              </span>
-              <span class="roster__name">{player.name}</span>
-              <span class="roster__score">{player.score}</span>
-            </li>
-          ))}
-        </ol>
-        {p.onSkip && (
-          <Btn
-            disabled={p.waitingFor === null}
-            onClick={() => {
-              p.onSkip?.();
-              close();
-            }}
-          >
-            SKIP
-            <span class="btn__note">{p.waitingFor ? t('gmenu.skip', { name: p.waitingFor.name }) : t('gmenu.skip.none')}</span>
-          </Btn>
-        )}
-        <button type="button" class="toggle" aria-pressed={sound ? 'true' : 'false'} onClick={() => setPref({ sound: !sound })}>
-          SOUND {sound ? 'ON' : 'OFF'}
-        </button>
-        <Btn onClick={p.onQuit}>
-          QUIT
-          <span class="btn__note">{t('gmenu.quit')}</span>
-        </Btn>
-        <button type="button" class="btn btn--solid" autofocus onClick={close}>
-          BACK
-          <span class="btn__note">{t('gmenu.back')}</span>
-        </button>
-      </div>
-    </dialog>
-  );
-}
+/** What the room said no to, in the player's words. A press that came too late is the usual reason. */
+const LATE: ReadonlySet<string> = new Set(['not-your-turn', 'bad-phase', 'already-placed', 'nothing-to-undo', 'stale', 'paused']);
+const sorry = (code: string): string => t(code === 'own-cell' || code === 'cell-taken' ? `err.${code}` : LATE.has(code) ? 'err.late' : 'err.refused');
 
 /**
  * Placing pegs. `seat` is the player this device is acting for right now: on one shared device
@@ -169,6 +113,18 @@ export function Play(p: {
   deadline?: number | null;
   /** Something the players should know about what just happened, shown where a refusal would be. */
   notice?: string | null;
+  /** In a room: its code, shown where there is room for it. */
+  room?: string;
+  /** In a room: what the room has just said no to. It is shown where a refusal made on the spot is. */
+  refusal?: ErrorCode | ServerFault | null;
+  /** Placing together: take one's own peg back to place it again (the B button). */
+  onMove?: () => void;
+  /** In a room: what its host may do from the menu. */
+  host?: HostActs;
+  /** In a room: this device only looks on. */
+  watching?: boolean;
+  /** In a room: the line is down. Nothing pressed here would reach the room, so nothing can be pressed. */
+  offline?: boolean;
 }) {
   const { view } = p;
   const round = view.round;
@@ -183,6 +139,21 @@ export function Play(p: {
   const handheld = useMedia(HANDHELD);
   const visible = usePageVisible();
 
+  // What the room said no to is news of the wait it was heard in. A refusal that was already
+  // there when this screen came up is about something else, and is not shown at all.
+  const [late, setLate] = useState<{ key: string | null; code: string } | null>(null);
+  const refusal = p.refusal ?? null;
+  const heardIn = useRef(waitKey);
+  heardIn.current = waitKey;
+  const old = useRef(true);
+  useEffect(() => {
+    const wasThere = old.current;
+    old.current = false;
+    if (refusal === null || wasThere) return setLate(null);
+    setLate({ key: heardIn.current, code: refusal });
+    sfx('error');
+  }, [refusal]);
+
   const grid = gridOf(view.settings.cart);
   const players = new Map(view.players.map((player) => [player.id, player]));
   const me = p.seat === null ? null : (players.get(p.seat) ?? null);
@@ -196,19 +167,22 @@ export function Play(p: {
     if (!canPlace) return;
     setAimed({ key: waitKey, cell });
     setRefused(null);
+    setLate(null);
   };
   /** One step in a screen direction; the first step puts the aim in the middle of the board. */
   const move = (dx: number, dy: number): void => {
     if (!canPlace) return;
-    setAimed((old) => ({ key: waitKey, cell: moveAim(grid, orient, old !== null && old.key === waitKey ? old.cell : null, dx, dy) }));
+    setAimed((was) => ({ key: waitKey, cell: moveAim(grid, orient, was !== null && was.key === waitKey ? was.cell : null, dx, dy) }));
     setRefused(null);
+    setLate(null);
   };
   const letGo = (): void => {
     setAimed(null);
     setRefused(null);
+    setLate(null);
   };
   const place = (): void => {
-    if (aim === null) return;
+    if (aim === null || p.offline) return;
     const code = p.onPlace(aim);
     if (code !== null) {
       setRefused({ key: waitKey, code });
@@ -254,8 +228,20 @@ export function Play(p: {
   /** The guessers in the order they place: from the seat after the caller, round the table. */
   const guessers = [...view.players.slice(callerAt + 1), ...view.players.slice(0, Math.max(0, callerAt))];
   const allDone = round.placing !== null && guessers.every((player) => round.done.includes(player.id));
-  /** Whose peg stands beside the banner: the one placing, or the caller once everybody has. */
-  const face = allDone ? caller : (turn ?? me ?? caller);
+
+  const online = view.mode === 'online';
+  /** The caller is at work, and nobody places. (On one shared device another screen is up meanwhile.) */
+  const calling = view.phase === 'pick' || view.phase === 'clue1' || view.phase === 'clue2';
+  const iCall = me !== null && me.id === round.callerId;
+  const placed = me !== null && round.done.includes(me.id);
+  /** In a room, a device the game is not waiting for has nothing to place from. */
+  const idle = online && !canPlace && !allDone;
+  const canMove = p.onMove !== undefined && placed && view.waiting?.kind === 'place';
+  const owedNames = owed.flatMap((id) => players.get(id)?.name ?? []);
+  const target = iCall && !calling ? round.target : null;
+
+  /** Whose peg stands beside the banner: the one at work, or the caller once everybody has placed. */
+  const face = allDone || calling ? caller : (turn ?? me ?? caller);
 
   const pegs: BoardPeg[] = [];
   for (const peg of round.pegs) {
@@ -273,8 +259,12 @@ export function Play(p: {
 
   let hint = '';
   if (allDone) hint = toClue2 && caller ? t('play.sub.clue2', { name: caller.name }) : t('play.sub.reveal');
-  else if (!canPlace) hint = turn && turn.id !== p.seat ? t('play.wait', { name: turn.name }) : '';
-  else if (aim === null) hint = t('play.aim.none');
+  else if (calling) hint = caller ? t(view.phase === 'pick' ? 'play.wait.pick' : 'play.wait.clue', { name: caller.name }) : '';
+  else if (!canPlace) {
+    if (placed && owedNames.length > 0) hint = t('play.placed.wait', { names: listOf(owedNames) });
+    else if (turn) hint = turn.id !== p.seat ? t('play.wait', { name: turn.name }) : '';
+    else if (owedNames.length > 0) hint = t('play.wait', { name: listOf(owedNames) });
+  } else if (aim === null) hint = t('play.aim.none');
   else if (shared) hint = t(forbid ? 'play.aim.taken' : 'play.aim.shared');
   else hint = t(forbid ? 'play.aim.one' : 'play.aim.free');
 
@@ -283,16 +273,40 @@ export function Play(p: {
   const seconds = view.waiting?.seconds ?? null;
   const deadline = p.deadline ?? null;
 
-  const stateOf = (player: Player): 'done' | 'now' | 'next' => (round.done.includes(player.id) ? 'done' : player.id === round.turnId ? 'now' : 'next');
+  const seats = seatStates(view);
+  const stateOf = (player: Player): string => seats.find((seat) => seat.player.id === player.id)?.state ?? 'next';
+
+  /** In a room: what this device's own part is right now. */
+  const part =
+    p.watching || me === null
+      ? 'play.sub.watch'
+      : iCall
+        ? 'play.sub.caller'
+        : calling
+          ? 'play.sub.soon'
+          : canPlace
+            ? 'play.sub.you'
+            : placed
+              ? canMove
+                ? 'play.sub.move'
+                : 'play.sub.placed'
+              : 'play.sub.later';
+  const heard = error === null && late !== null && late.key === waitKey ? late.code : null;
 
   return (
-    <main class="screen screen--full play">
+    <main class={`screen screen--full play${online ? ' play--table' : ''}`}>
       <header class="play__top">
         <h1 class="play__brand">POCKET PALETTE</h1>
         <div class="chips play__chips">
           {view.mode === 'local' && (
             <span class="play__extra">
               <Chip kind="solid">PASS &amp; PLAY</Chip>
+            </span>
+          )}
+          {p.watching && <Chip kind="solid">WATCHING</Chip>}
+          {p.room !== undefined && (
+            <span class="play__extra">
+              <Chip kind="solid">ROOM {p.room}</Chip>
             </span>
           )}
           <Chip>ROUND {round.n}</Chip>
@@ -306,11 +320,7 @@ export function Play(p: {
           </span>
         </div>
         <ViewSwitch />
-        <button type="button" class="burger" aria-label={t('play.menu')} aria-haspopup="dialog" onClick={() => setMenu(true)}>
-          <span />
-          <span />
-          <span />
-        </button>
+        <MenuButton onOpen={() => setMenu(true)} />
       </header>
 
       <section class="play__turn">
@@ -323,6 +333,12 @@ export function Play(p: {
           <div class="play__lead" aria-live="polite" data-testid="turn">
             {allDone ? (
               t('play.done')
+            ) : calling ? (
+              caller && (
+                <>
+                  <b class="play__name">{caller.name}</b> {view.phase === 'pick' ? t('play.picking') : t('play.clueing', { n: view.phase === 'clue2' ? 2 : 1 })}
+                </>
+              )
             ) : turn ? (
               <>
                 {t('play.turn')} <b class="play__name">{turn.name}</b>
@@ -331,7 +347,7 @@ export function Play(p: {
               t('play.together', { n: round.placing ?? 1 })
             )}
           </div>
-          <span class="play__sub">{allDone ? hint : t('play.sub')}</span>
+          <span class="play__sub">{allDone ? hint : t(online ? part : 'play.sub')}</span>
         </div>
 
         <div class="play__clues">
@@ -376,7 +392,7 @@ export function Play(p: {
         canAim={canPlace}
         onAim={aimAt}
         flat={prefs.value.flat}
-        rings={null}
+        rings={target}
         track={{ goal: view.settings.goal, pawns: view.players.map(({ id, shape, art, score }) => ({ id, shape, art, score })) }}
         trackLabel={t('board.track', { goal: view.settings.goal })}
         onFit={(next) => {
@@ -385,10 +401,14 @@ export function Play(p: {
         }}
       />
 
-      <footer class={`play__bar${handheld ? ' play__bar--pads' : ''}${allDone ? ' play__bar--done' : ''}`}>
+      <footer class={`play__bar${handheld ? ' play__bar--pads' : ''}${allDone ? ' play__bar--done' : ''}${idle ? ' play__bar--idle' : ''}`}>
         {error !== null ? (
           <p class="play__toast" role="alert">
             {t(error === 'own-cell' || error === 'cell-taken' ? `err.${error}` : 'err.other')}
+          </p>
+        ) : heard !== null ? (
+          <p class="play__toast" role="alert">
+            {sorry(heard)}
           </p>
         ) : (
           p.notice && (
@@ -400,6 +420,16 @@ export function Play(p: {
 
         {allDone ? (
           <p class="play__hint play__hint--done">{hint}</p>
+        ) : idle ? (
+          target !== null && (
+            <>
+              <span class="play__swatch" style={`background:${cellColor(grid, target)}`} />
+              <span class="play__cell play__cell--target">
+                <span class="play__tag">TARGET</span>
+                <span data-testid="target">{cellLabel(grid, target)}</span>
+              </span>
+            </>
+          )
         ) : assist ? (
           <Assist grid={grid} orient={orient} aim={aim} onMove={move} />
         ) : (
@@ -408,9 +438,28 @@ export function Play(p: {
             <output class="play__cell">{aim === null ? '--' : cellLabel(grid, aim)}</output>
           </>
         )}
-        {!allDone && !assist && <p class="play__hint">{hint}</p>}
+        {!allDone && (idle || !assist) && <p class="play__hint">{hint}</p>}
 
-        {allDone ? (
+        {idle ? (
+          canMove &&
+          (handheld ? (
+            <div class="pads">
+              <span class="pad pad--b">
+                <button type="button" class="pad__btn" aria-label={`B ${t('play.move')}`} disabled={p.offline} onClick={p.onMove}>
+                  B
+                </button>
+                <span aria-hidden="true">{t('play.move')}</span>
+              </span>
+            </div>
+          ) : (
+            <div class="play__acts">
+              <Btn thai label={`B ${t('play.move')}`} disabled={p.offline} onClick={p.onMove}>
+                <span class="key key--round">B</span>
+                {t('play.move')}
+              </Btn>
+            </div>
+          ))
+        ) : allDone ? (
           <div class="play__acts">
             {p.onUndo && (
               <Btn thai label={`B ${t('play.undo')}`} disabled={!canUndo} onClick={p.onUndo}>
@@ -435,7 +484,7 @@ export function Play(p: {
               </span>
             )}
             <span class="pad pad--a">
-              <button type="button" class="pad__btn" data-quiet aria-label={`A ${placeLabel}`} disabled={aim === null} onClick={place}>
+              <button type="button" class="pad__btn" data-quiet aria-label={`A ${placeLabel}`} disabled={aim === null || p.offline} onClick={place}>
                 A
               </button>
               <span aria-hidden="true">{placeLabel}</span>
@@ -449,7 +498,7 @@ export function Play(p: {
                 {t('play.undo')}
               </Btn>
             )}
-            <Btn kind="solid" raised thai quiet class="play__go" label={`A ${placeLabel}`} disabled={aim === null} onClick={place}>
+            <Btn kind="solid" raised thai quiet class="play__go" label={`A ${placeLabel}`} disabled={aim === null || p.offline} onClick={place}>
               <span class="key key--round">A</span>
               {placeLabel}
             </Btn>
@@ -457,8 +506,36 @@ export function Play(p: {
         )}
       </footer>
 
+      {online && (
+        <aside class="play__side">
+          <h2 class="play__sidehead">
+            PLAYERS
+            <span>
+              {view.players.length} / {MAX_PLAYERS}
+            </span>
+          </h2>
+          <ol class="tseats" role="list" aria-label={t('play.players')}>
+            {seats.map(({ player, state }) => (
+              <li class={`tseat tseat--${state}${player.id === p.seat ? ' tseat--me' : ''}${player.connected ? '' : ' tseat--off'}`} key={player.id}>
+                <span class="peg-tile">
+                  <PegSprite shape={player.shape} art={player.art} u={2} />
+                </span>
+                <span class="tseat__text">
+                  <span class="tseat__name">{player.name}</span>
+                  <span class="tseat__state">
+                    <span class="thai">{t(state === 'caller' ? 'reveal.caller' : `play.order.${state}`)}</span>
+                    {!player.connected && ' · OFFLINE'}
+                  </span>
+                </span>
+                <span class="tseat__score">{player.score}</span>
+              </li>
+            ))}
+          </ol>
+        </aside>
+      )}
+
       {menu && (
-        <GameMenu view={view} waitingFor={view.waiting ? (players.get(view.waiting.ids[0] ?? '') ?? null) : null} onSkip={p.onSkip} onQuit={p.onQuit} onClose={() => setMenu(false)} />
+        <GameMenu view={view} seat={p.seat} onSkip={p.onSkip} host={p.host} watching={p.watching === true} offline={p.offline === true} onQuit={p.onQuit} onClose={() => setMenu(false)} />
       )}
     </main>
   );

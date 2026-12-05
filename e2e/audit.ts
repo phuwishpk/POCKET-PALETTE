@@ -6,7 +6,7 @@ export interface Findings {
   scroll: string[];
   /** Controls a fingertip cannot hit: smaller than 44 x 44 CSS pixels. */
   small: string[];
-  /** Text that does not fit its box across. */
+  /** Text that does not fit its box across, or that a box further out cuts off. */
   clipped: string[];
   /** Colours outside the palette on anything but the colour board itself. */
   colours: string[];
@@ -14,9 +14,10 @@ export interface Findings {
 
 /**
  * What a picture cannot be trusted to show, measured on the page as it stands:
- * nothing scrolls sideways, every control is big enough for a finger, no line of text is cut,
- * and the interface keeps to its five colours. `fits` also forbids scrolling down:
- * the screens a game is played on show everything at once.
+ * nothing scrolls sideways, every control is big enough for a finger, no line of text is cut
+ * (by its own box, or by a box round it that hides what sticks out), and the interface keeps
+ * to its five colours. `fits` also forbids scrolling down: the screens a game is played on
+ * show everything at once.
  */
 export async function layoutFindings(page: Page, o: { fits?: boolean } = {}): Promise<Findings> {
   return page.evaluate(({ fits }) => {
@@ -42,6 +43,39 @@ export async function layoutFindings(page: Page, o: { fits?: boolean } = {}): Pr
     // Open dialogs sit over the page: only what is in them can be reached.
     const top = [...document.querySelectorAll('dialog[open]')].at(-1) ?? document.body;
 
+    // The boxes that hide what sticks out of them (a box that scrolls hides nothing: it can be scrolled).
+    const hidden = (how: string): boolean => how === 'hidden' || how === 'clip';
+    const hiders = new Map<Element, { x: boolean; y: boolean; box: DOMRect } | null>();
+    const hiding = (el: Element): { x: boolean; y: boolean; box: DOMRect } | null => {
+      let known = hiders.get(el);
+      if (known === undefined) {
+        const style = getComputedStyle(el);
+        const x = hidden(style.overflowX);
+        const y = hidden(style.overflowY);
+        known = x || y ? { x, y, box: el.getBoundingClientRect() } : null;
+        hiders.set(el, known);
+      }
+      return known;
+    };
+    // The box an element is laid out in: only the boxes on this chain can cut it.
+    const holder = (el: Element): Element | null => {
+      const position = getComputedStyle(el).position;
+      if (position === 'fixed') return null;
+      return position === 'absolute' && el instanceof HTMLElement ? el.offsetParent : el.parentElement;
+    };
+    /** The box that cuts `box` off, if one does. A box that leaves nothing of it in sight has put it away, not cut it. */
+    const cutBy = (el: Element, box: DOMRect): Element | null => {
+      for (let up = holder(el); up !== null && top.contains(up); up = holder(up)) {
+        const hides = hiding(up);
+        if (hides === null) continue;
+        const frame = hides.box;
+        if (box.right <= frame.left + 1 || box.left >= frame.right - 1 || box.bottom <= frame.top + 1 || box.top >= frame.bottom - 1) return null;
+        if (hides.x && (box.left < frame.left - 1 || box.right > frame.right + 1)) return up;
+        if (hides.y && (box.top < frame.top - 1 || box.bottom > frame.bottom + 1)) return up;
+      }
+      return null;
+    };
+
     // Touch targets. Two surfaces are left out: the colour cells (where they are small, the D-pad and
     // loupe stand in for them) and the dots of the drawing grid (painted by dragging; a wrong dot is one tap to undo).
     for (const el of top.querySelectorAll('a[href], button, input, select, textarea, summary, [role="button"]')) {
@@ -59,6 +93,12 @@ export async function layoutFindings(page: Page, o: { fits?: boolean } = {}): Pr
       // (A box one pixel wide is text kept for screen readers only.)
       if (ownText && style.display !== 'inline' && el.clientWidth > 1 && el.scrollWidth > el.clientWidth + 1) {
         found.clipped.push(`${name(el)} needs ${el.scrollWidth} and has ${el.clientWidth}`);
+      }
+      // Text whose own box is whole, but sticks out of a box round it that hides what sticks out.
+      if (ownText) {
+        const box = el.getBoundingClientRect();
+        const by = box.width > 1 && box.height > 1 ? cutBy(el, box) : null;
+        if (by !== null) found.clipped.push(`${name(el)} is cut off by ${name(by)}`);
       }
 
       // Colours. A background set on the element itself is a colour of the board (a cell, a swatch).

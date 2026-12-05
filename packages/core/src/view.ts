@@ -1,4 +1,4 @@
-import { isPaused, placingN, turnOf, waiting } from './derive.ts';
+import { isPaused, nextCaller, placingN, turnOf, waiting } from './derive.ts';
 import type { Waiting } from './derive.ts';
 import { isFinal } from './scoring.ts';
 import type { GameState, Mode, Peg, Phase, Player, Settings } from './types.ts';
@@ -18,6 +18,8 @@ export interface RoundView {
   placing: 1 | 2 | null;
   void: boolean;
   gains: Record<string, number> | null;
+  /** At a reveal the game goes on from: who calls the next round. */
+  nextCallerId: string | null;
 }
 
 /** Everything one person is allowed to know. Screens are drawn from this, never from GameState. */
@@ -64,6 +66,7 @@ export function viewFor(s: GameState, viewerId: string | null): View {
       placing,
       void: round.void,
       gains: round.gains ? { ...round.gains } : null,
+      nextCallerId: s.phase === 'reveal' && !isFinal(s) && s.players.length > 0 ? nextCaller(s) : null,
     };
   }
 

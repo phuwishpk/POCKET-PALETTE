@@ -211,7 +211,7 @@ test('a seat held in a room is taken up again, whichever way its player comes ba
 });
 
 test('a full table: names, rules and buttons keep to one line each, and a ninth player may only look on', async ({ browser }) => {
-  test.slow(); // nine devices
+  test.setTimeout(180_000); // nine devices: on a tablet in WebKit they have taken 80 of the 90 seconds `slow` allows
   const a = await host(browser, 'MALI');
   const code = await codeOf(a);
   // The widest name there can be, and a name in Thai.
@@ -694,6 +694,10 @@ test('the game starts with three connected players; who comes later may only wat
 
   await start.click();
   for (const page of [a, b, c]) await expect(page.getByRole('heading', { name: 'LOBBY' })).toHaveCount(0);
+  // The game is on, at the room's own address: the first seat calls, the others wait for the colour.
+  await expect(a.getByRole('heading', { name: 'CALLER' })).toBeVisible();
+  for (const page of [b, c]) await expect(page.getByTestId('turn')).toContainText('MALI');
+  for (const page of [a, b, c]) await expect(page).toHaveURL(new RegExp(`#/r/${code}$`));
 
   const d = await device(browser);
   await d.goto(`/#/r/${code}`);
@@ -704,6 +708,12 @@ test('the game starts with three connected players; who comes later may only wat
   await d.getByRole('button', { name: /WATCH ONLY/ }).click();
   await expect(d.getByRole('button', { name: /JOIN ROOM/ })).toHaveCount(0);
   await expect(d.getByText(/เกมเริ่มไปแล้ว/)).toHaveCount(0);
+  await expect(d.getByText('WATCHING')).toBeVisible();
+  await expect(d.getByTestId('turn')).toContainText('MALI');
+  // Nothing of the lobby is at a game's address: its side doors lead back to the table.
+  await b.goto(`/#/r/${code}/rules`);
+  await expect(b).toHaveURL(new RegExp(`#/r/${code}$`));
+  await expect(b.getByTestId('turn')).toContainText('MALI');
 });
 
 test('copy link: the link is copied and said to be; a browser that will not copy lays it out to take by hand', async ({ browser, baseURL }) => {

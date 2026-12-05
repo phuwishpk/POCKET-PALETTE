@@ -5,19 +5,38 @@ import { standings } from '../play/summary';
 import { Btn } from '../ui/controls';
 import { PegSprite } from '../ui/Peg';
 
-/** The end of a game: who won, where everybody finished, and what to do next. */
-export function GameOver(p: { view: View; onAgain?: () => void; onSetup?: () => void; onHome: () => void }) {
+/**
+ * The end of a game: who won, where everybody finished, and what to do next.
+ * In a room the next game is the host's to open (`waitingFor` names the host on every other device),
+ * and the way out is leaving the room (`onLeave`) instead of going home.
+ */
+export function GameOver(p: {
+  view: View;
+  onAgain?: () => void;
+  onSetup?: () => void;
+  onHome?: () => void;
+  waitingFor?: string;
+  onLeave?: () => void;
+  /** In a room: this device only looks on. */
+  watching?: boolean;
+  /** In a room: the line is down. Nothing pressed here would reach the room. */
+  offline?: boolean;
+}) {
   const { view } = p;
   const winners = view.players.filter((player) => view.winners.includes(player.id));
   const table = standings(view.players);
   const goal = view.settings.goal;
+  // Nobody to name when every winner has left the room.
+  const title = winners.length === 0 ? 'GAME OVER' : winners.length === 1 ? 'WINNER' : 'WINNERS';
 
   return (
     <main class="screen">
       <div class="page over">
         <div class="over__show">
           <header class="over__head">
-            <h1 class="over__title">{winners.length === 0 ? 'GAME OVER' : winners.length === 1 ? 'WINNER' : 'WINNERS'}</h1>
+            <h1 class="over__title" style={`--len:${title.length}`}>
+              {title}
+            </h1>
             <span class="head__sub">{t('over.sub', { goal })}</span>
           </header>
           {winners.length > 0 && (
@@ -50,10 +69,15 @@ export function GameOver(p: { view: View; onAgain?: () => void; onSetup?: () => 
           <TrackStrip track={{ goal, pawns: view.players.map(({ id, shape, art, score }) => ({ id, shape, art, score })) }} label={t('board.track', { goal })} />
 
           <div class="page__end page__end--fill over__acts">
+            {p.waitingFor !== undefined && (
+              <p class="note over__wait" role="status">
+                {t('over.wait', { name: p.waitingFor })}
+              </p>
+            )}
             {p.onAgain && (
-              <Btn kind="solid" big raised onClick={p.onAgain}>
+              <Btn kind="solid" big raised disabled={p.offline} onClick={p.onAgain}>
                 PLAY AGAIN
-                <span class="btn__note">{t('over.again')}</span>
+                <span class="btn__note">{t(p.onLeave ? 'over.again.room' : 'over.again')}</span>
               </Btn>
             )}
             <div class="over__more">
@@ -63,7 +87,13 @@ export function GameOver(p: { view: View; onAgain?: () => void; onSetup?: () => 
                   <span class="btn__note">{t('over.setup')}</span>
                 </Btn>
               )}
-              <Btn onClick={p.onHome}>HOME</Btn>
+              {p.onHome && <Btn onClick={p.onHome}>HOME</Btn>}
+              {p.onLeave && (
+                <Btn disabled={p.offline && !p.watching} onClick={p.onLeave}>
+                  LEAVE
+                  <span class="btn__note">{t(p.watching ? 'gmenu.leave.watch' : 'lobby.leave')}</span>
+                </Btn>
+              )}
             </div>
           </div>
         </div>

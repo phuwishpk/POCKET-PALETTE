@@ -80,6 +80,22 @@ export interface Waiting {
   seconds: number | null;
 }
 
+/**
+ * Who calls the round after this one: the next seat after the caller's, passing over anyone who is away.
+ * When the caller has left in mid-round the seat that came after theirs is remembered, and is where to go on from.
+ */
+export function nextCaller(s: GameState): string {
+  const ids = s.players.map((p) => p.id);
+  const round = s.round!;
+  const resume = round.resumeId === null ? -1 : ids.indexOf(round.resumeId);
+  const from = resume >= 0 ? resume : ids.indexOf(round.callerId) + 1;
+  for (let k = 0; k < ids.length; k++) {
+    const p = s.players[(from + k) % ids.length];
+    if (!p.away) return p.id;
+  }
+  return s.players[from % ids.length].id;
+}
+
 /** An online game stops while fewer than three players are connected. */
 export const isPaused = (s: GameState): boolean =>
   s.mode === 'online' && inGame(s.phase) && s.players.filter((p) => p.connected).length < MIN_PLAYERS;

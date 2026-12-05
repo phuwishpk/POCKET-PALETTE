@@ -1,3 +1,4 @@
+import type { Phase } from '@pocket-palette/core';
 import { prefs } from './prefs';
 
 export type Sfx = 'tap' | 'place' | 'reveal' | 'step' | 'win' | 'error';
@@ -13,6 +14,13 @@ const TUNES: Record<Sfx, [number, number][]> = {
 };
 
 const VOLUME = 0.05;
+
+/**
+ * The jingle for a game that has just moved from `was` to `now` before the eyes of whoever holds this device.
+ * `was` is null for a page that has only now opened the game: it has seen nothing happen.
+ */
+export const jingleFor = (was: Phase | null, now: Phase): Sfx | null =>
+  was === null || was === now ? null : now === 'reveal' ? 'reveal' : now === 'gameover' ? 'win' : null;
 
 let ctx: AudioContext | null = null;
 

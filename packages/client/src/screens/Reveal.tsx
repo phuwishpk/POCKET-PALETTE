@@ -9,10 +9,10 @@ import { lastOrient } from '../board/orient';
 import { TrackStrip } from '../board/Track';
 import { TargetWindow } from '../board/Window';
 import { t } from '../i18n';
-import { nextCallerId, revealRows, scoresBefore, stepScores } from '../play/summary';
+import { revealRows, scoresBefore, stepScores } from '../play/summary';
 import type { RevealRow } from '../play/summary';
 import { prefs } from '../prefs';
-import { Btn, Chip } from '../ui/controls';
+import { Btn, Chip, Twice } from '../ui/controls';
 import { prefersReducedMotion, useMedia } from '../ui/hooks';
 import { PegSprite } from '../ui/Peg';
 import { ViewSwitch } from '../ui/ViewSwitch';
@@ -54,7 +54,20 @@ function Row({ row, total }: { row: RevealRow; total: number }) {
  * walking to their new scores. `walk` false shows the pawns where they end up at once
  * (coming back to a round that was already seen).
  */
-export function Reveal(p: { view: View; canNext: boolean; onNext: () => void; walk?: boolean }) {
+export function Reveal(p: {
+  view: View;
+  canNext: boolean;
+  onNext: () => void;
+  walk?: boolean;
+  /** In a room, on a device that cannot move the table on: the name of the host, who can. */
+  waitingFor?: string;
+  /** In a room: the way out of the game. A player is asked twice, for it gives the seat up. */
+  onLeave?: () => void;
+  /** In a room: this device only looks on. */
+  watching?: boolean;
+  /** In a room: the line is down. Nothing pressed here would reach the room. */
+  offline?: boolean;
+}) {
   const { view } = p;
   const round = view.round;
   const wide = useMedia(WIDE);
@@ -97,7 +110,7 @@ export function Reveal(p: { view: View; canNext: boolean; onNext: () => void; wa
   const trackLabel = t('board.track', { goal: view.settings.goal });
   const rows = revealRows(view);
   const typed = round.clues.filter((clue) => clue !== '');
-  const next = view.final ? null : players.get(nextCallerId(view) ?? '');
+  const next = players.get(round.nextCallerId ?? '') ?? null;
   const { bull, near, far } = view.settings;
 
   return (
@@ -134,7 +147,7 @@ export function Reveal(p: { view: View; canNext: boolean; onNext: () => void; wa
           )
         )}
 
-        {target !== null && (
+        {target !== null ? (
           <section class="target">
             <span class="target__swatch" style={`background:${cellColor(grid, target)}`} />
             <span class="target__label">{cellLabel(grid, target)}</span>
@@ -142,6 +155,11 @@ export function Reveal(p: { view: View; canNext: boolean; onNext: () => void; wa
               {typed.length > 0 && <span class="target__clues">{typed.join(' + ')}</span>}
               <span class="target__legend">{round.void ? t('reveal.void') : t('reveal.legend', { bull, near, far })}</span>
             </div>
+          </section>
+        ) : (
+          // The caller went before any colour was the target: there is nothing to show but that.
+          <section class="target target--off">
+            <span class="target__clues">{t('reveal.off')}</span>
           </section>
         )}
 
@@ -153,11 +171,27 @@ export function Reveal(p: { view: View; canNext: boolean; onNext: () => void; wa
 
         {!(wide && fit?.track) && <TrackStrip track={track} label={trackLabel} />}
 
-        <div class="reveal__end">
-          <Btn kind="solid" raised disabled={!p.canNext} onClick={p.onNext}>
-            {view.final ? 'FINISH' : 'NEXT ROUND'}
-            <span class="btn__note">{view.final ? t('reveal.finish') : next ? t('reveal.next', { name: next.name }) : ''}</span>
-          </Btn>
+        <div class={`reveal__end${p.onLeave ? ' reveal__end--room' : ''}`}>
+          {p.waitingFor !== undefined ? (
+            <p class="note reveal__wait" role="status">
+              {t('reveal.wait', { name: p.waitingFor })}
+            </p>
+          ) : (
+            <Btn kind="solid" raised disabled={!p.canNext} onClick={p.onNext}>
+              {view.final ? 'FINISH' : 'NEXT ROUND'}
+              <span class="btn__note">{view.final ? t('reveal.finish') : next ? t('reveal.next', { name: next.name }) : ''}</span>
+            </Btn>
+          )}
+          {p.onLeave &&
+            (p.watching ? (
+              <Btn class="reveal__leave" onClick={p.onLeave}>
+                LEAVE
+              </Btn>
+            ) : (
+              <Twice class="reveal__leave" sure={t('gmenu.leave.sure')} disabled={p.offline} onDo={p.onLeave}>
+                LEAVE
+              </Twice>
+            ))}
         </div>
       </div>
     </main>

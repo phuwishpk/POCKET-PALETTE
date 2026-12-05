@@ -111,6 +111,10 @@ export function Board(p: {
     // Nearer pegs are drawn later, so they cover the ones behind when the board is flat.
     .sort((a, b) => a.y - b.y);
 
+  /** How many pegs stand on each cell: a peg still being aimed stands on none. */
+  const standingOn = new Map<number, number>();
+  for (const peg of p.pegs) if (!peg.ghost) standingOn.set(peg.cell, (standingOn.get(peg.cell) ?? 0) + 1);
+
   const aimAt = p.aim === null ? null : cellXY(grid, orient, p.aim);
   const trackPitch = (nx * cell) / 31;
 
@@ -144,6 +148,7 @@ export function Board(p: {
                 type="button"
                 class="cell"
                 data-cell={c}
+                data-pegs={standingOn.get(c)}
                 aria-label={cellLabel(grid, c)}
                 aria-pressed={p.aim === c ? 'true' : 'false'}
                 tabIndex={-1}

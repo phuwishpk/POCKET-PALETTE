@@ -172,20 +172,66 @@ const TEXT: Record<string, [string, string]> = {
   'play.place': ['ปักหมาก', 'Place the peg'],
   'play.place.stack': ['ปักซ้อน', 'Place on top'],
   'play.next': ['ไปต่อ', 'Go on'],
+  'play.players': ['ผู้เล่น', 'Players'],
+  'play.picking': ['กำลังเลือกสี', 'is choosing a colour'],
+  'play.clueing': ['กำลังคิดคำใบ้ที่ {n}', 'is thinking of clue {n}'],
+  'play.sub.watch': ['คุณกำลังดูเกมนี้อยู่ ไม่ได้ร่วมเล่น', 'You are looking on, not playing'],
+  'play.sub.caller': ['คุณเป็นผู้ใบ้ กรอบบนกระดานคือสีเป้าหมาย', 'You are the caller. The frame on the board is the target.'],
+  'play.sub.soon': ['รอคำใบ้ก่อน แล้วจึงปักหมาก', 'Wait for the clue, then place a peg'],
+  'play.sub.you': ['ตาคุณแล้ว แตะช่องสี แล้วกดปักหมาก', 'Your turn. Tap a colour, then press place.'],
+  'play.sub.move': ['คุณปักแล้ว กด B ถ้าอยากย้าย', 'You have placed. Press B to move the peg.'],
+  'play.sub.placed': ['คุณปักหมากตัวนี้แล้ว', 'You have placed this peg'],
+  'play.sub.later': ['ยังไม่ถึงตาคุณ', 'Not your turn yet'],
+  'play.wait.pick': ['รอ {name} เลือกสี', 'Waiting for {name} to choose a colour'],
+  'play.wait.clue': ['รอ {name} ใบ้คำ', 'Waiting for {name} to give the clue'],
+  'play.placed.wait': ['ปักแล้ว รอ {names}', 'Placed. Waiting for {names}.'],
+  'play.move': ['ย้าย', 'Move'],
+  'list.and': [' และ ', ' and '],
   'err.own-cell': ['ห้ามซ้ำหมากตัวแรกของตัวเอง', 'Not on your own first peg'],
   'err.cell-taken': ['ช่องนี้มีหมากแล้ว', 'This cell is taken'],
   'err.other': ['ปักช่องนี้ไม่ได้', 'A peg cannot go there'],
+  'err.late': ['ช้าไปนิด ตานี้ผ่านไปแล้ว', 'Too late: the turn has moved on'],
+  'err.refused': ['ทำรายการไม่สำเร็จ ลองอีกครั้ง', 'That did not go through. Try again.'],
 
   'gmenu.scores': ['แต้มตอนนี้', 'Scores so far'],
   'gmenu.skip': ['ข้ามตาของ {name}', 'Pass over {name}'],
   'gmenu.skip.none': ['ไม่มีใครให้ข้าม', 'Nobody to pass over'],
   'gmenu.quit': ['ออกจากเกม เกมยังเก็บไว้ให้', 'Leave. The game is kept.'],
   'gmenu.back': ['กลับไปเล่นต่อ', 'Back to the game'],
+  'gmenu.skip.rest': ['ข้ามทุกคนที่ยังไม่ปัก', 'Pass over everyone still to place'],
+  'gmenu.hint.host': ['แตะชื่อผู้เล่นเพื่อเชิญออกจากห้อง', 'Tap a player to remove them from the room'],
+  'gmenu.end': ['จบเกมตอนนี้ ตัดสินจากแต้มที่มี', 'End the game now, on the scores as they stand'],
+  'gmenu.end.sure': ['แตะซ้ำเพื่อจบเกม', 'Again to end the game'],
+  'gmenu.leave': ['คืนที่นั่ง กลับเข้าเกมนี้ไม่ได้อีก', 'Give up the seat. There is no way back into this game.'],
+  'gmenu.leave.sure': ['แตะซ้ำเพื่อออกจากเกม', 'Again to leave the game'],
+  'gmenu.leave.watch': ['เลิกดู กลับหน้าเล่นออนไลน์', 'Stop watching and go back to Link Play'],
+
+  'desk.sub': ['คุณเป็นผู้ใบ้รอบที่ {n}', 'You call round {n}'],
+  'desk.pick': ['เลือก 1 สีเป็นเป้าหมายของรอบนี้ คนอื่นมองไม่เห็นจอนี้', 'Choose one colour as the target. Nobody else sees this screen.'],
+  'desk.pick.n': ['เลือกสีหมายเลข {n} · {label}', 'Choose colour number {n} · {label}'],
+  'desk.pick.go': ['ยืนยันสีนี้', 'Confirm this colour'],
+  'desk.pick.first': ['แตะสีที่จะใบ้ก่อน', 'Tap the colour you will give clues for'],
+  'desk.target': ['สีเป้าหมายของคุณ', 'Your target'],
+  'desk.window': ['กระดานรอบสีเป้าหมาย {label} และหมากที่ปักแล้ว', 'The board around the target, {label}, with the pegs placed so far'],
+  'desk.clue.1': ['คำใบ้ที่ 1 · หนึ่งคำ', 'Clue 1 · one word'],
+  'desk.clue.2': ['คำใบ้ที่ 2 · ไม่เกินสองคำ', 'Clue 2 · two words at most'],
+  'desk.clue.was': ['คำใบ้ที่ 1', 'Clue 1'],
+  'desk.send': ['ส่งคำใบ้', 'Send the clue'],
+  'desk.rule': ['ห้ามใช้ชื่อสี ห้ามบอกพิกัด', 'No colour names, no coordinates'],
+  'desk.refused': ['ส่งไม่สำเร็จ ลองอีกครั้ง', 'That was not taken. Try again.'],
+
+  'pause.why': ['รอผู้เล่นกลับมา ต้องมีอย่างน้อย 3 คน', 'Waiting for players to come back: the game needs at least 3'],
+  'pause.who': ['สัญญาณหลุด: {names}', 'Not connected: {names}'],
+  'pause.few': ['เหลือผู้เล่น {n} คน เกมนี้เล่นต่อไม่ได้แล้ว', 'Only {n} players are left: this game cannot go on'],
+  'pause.host': ['{name} จบเกมได้ถ้าไม่อยากรอ', '{name} can end the game instead of waiting'],
+  'pause.host.few': ['รอ {name} จบเกม แล้วเริ่มเกมใหม่ด้วยกันได้', 'Waiting for {name} to end the game. A new one can then be started together.'],
 
   'reveal.sub': ['เฉลยรอบที่ {n}', 'The target of round {n}'],
   'reveal.window': ['กระดานรอบสีเป้าหมาย {label}', 'The board around the target, {label}'],
   'reveal.legend': ['ตรงเป้า {bull} · เส้นทึบ {near} · เส้นประ {far} แต้ม', 'On target {bull} · solid ring {near} · dashed ring {far}'],
   'reveal.void': ['รอบนี้โมฆะ ไม่มีใครได้แต้ม', 'This round is void. Nobody scores.'],
+  'reveal.off': ['รอบนี้ยกเลิก ไม่มีใครได้แต้ม', 'This round was called off. Nobody scores.'],
+  'reveal.wait': ['รอ {name} กดไปต่อ', 'Waiting for {name} to go on'],
   'reveal.rows': ['แต้มรอบนี้', 'Points this round'],
   'reveal.caller': ['ผู้ใบ้', 'Caller'],
   'reveal.close': ['{n} ในวง', '{n} close'],
@@ -201,6 +247,8 @@ const TEXT: Record<string, [string, string]> = {
   'over.rank': ['อันดับ', 'Final standings'],
   'over.again': ['เล่นอีกครั้ง คนเดิม เริ่มจาก 0', 'Same players, from zero'],
   'over.setup': ['ตั้งค่าใหม่', 'New setup'],
+  'over.again.room': ['กลับไปที่ห้อง เริ่มเกมใหม่จาก 0', 'Back to the lobby, for a new game from zero'],
+  'over.wait': ['รอ {name} เปิดเกมใหม่', 'Waiting for {name} to open a new game'],
 
   'assist.dpad': ['ปุ่มทิศทาง', 'D-pad'],
   'assist.up': ['ขึ้น', 'Up'],
@@ -260,7 +308,6 @@ const TEXT: Record<string, [string, string]> = {
   'lobby.err.not-host': ['เฉพาะเจ้าของห้องทำได้', 'Only the host can do that'],
   'lobby.err.other': ['ทำรายการไม่สำเร็จ ลองอีกครั้ง', 'That did not go through. Try again.'],
 
-  'room.started': ['เกมเริ่มแล้ว', 'The game has started'],
   'net.connecting': ['กำลังเชื่อมต่อ', 'Connecting'],
   'net.retrying': ['สัญญาณหลุด กำลังต่อใหม่', 'Connection lost. Reconnecting.'],
   'end.kicked': ['คุณถูกเชิญออกจากห้อง', 'The host removed you from the room'],
@@ -277,6 +324,9 @@ const TEXT: Record<string, [string, string]> = {
 
 /** Is there a text for `key`? For keys made from what the server says. */
 export const hasText = (key: string): boolean => Object.hasOwn(TEXT, key);
+
+/** Names in a row, as a sentence lists them: A, B and C. */
+export const listOf = (names: readonly string[]): string => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')}${t('list.and')}${names[names.length - 1]}`);
 
 /** The text for `key` in the chosen language, with `{name}` placeholders filled in. Unknown keys show as themselves. */
 export function t(key: string, vars?: Record<string, string | number>): string {

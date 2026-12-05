@@ -25,6 +25,19 @@ export function localGame(n: number, settings?: Partial<Settings>): GameState {
   return run(s, { type: 'start', by: 'p1' });
 }
 
+/** A started online room: players a, b, c... (names from NAMES), host and first caller `a`. */
+export function onlineGame(n: number, settings?: Partial<Settings>): GameState {
+  let s = createGame({ mode: 'online', seed: 1 });
+  for (let i = 0; i < n; i++) s = run(s, { type: 'join', playerId: 'abcdefgh'[i], name: NAMES[i] });
+  if (settings) s = run(s, { type: 'setSettings', by: 'a', settings });
+  return run(s, { type: 'start', by: 'a' });
+}
+
+/** Caller `a` picks the first option and gives clue 1 in an online room. */
+export function onlineToPlace1(s: GameState): GameState {
+  return run(s, { type: 'pickTarget', playerId: 'a', index: 0 }, { type: 'submitClue', playerId: 'a', text: 'sea' });
+}
+
 /** Force the first target option to be the cell at column `c`, row `r`. */
 export function aimAt(s: GameState, c: number, r: number): GameState {
   const options = s.round!.options.slice();

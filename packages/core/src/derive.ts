@@ -1,5 +1,8 @@
 import type { GameState, Phase } from './types';
 
+/** Seconds the caller gets to choose a target when the timer is on. */
+export const PICK_SECONDS = 30;
+
 export const NAME_MAX = 8;
 export const CLUE_MAX = 24;
 export const MAX_PLAYERS = 8;
@@ -60,3 +63,51 @@ export function pending(s: GameState): string[] {
 
 /** Turn-by-turn placing: whose turn it is. Null when nobody is up or everyone places together. */
 export const turnOf = (s: GameState): string | null => (s.settings.place === 'turns' ? (pending(s)[0] ?? null) : null);
+
+/** What the game is waiting for, and for how long. */
+export interface Waiting {
+  /** Changes whenever the awaited thing changes; a timeout must quote it to count. */
+  key: string;
+  kind: 'pick' | 'clue' | 'place';
+  /** Who is being waited on. */
+  ids: string[];
+  /** Null = no countdown. */
+  seconds: number | null;
+}
+
+/** An online game stops while fewer than three players are connected. */
+export const isPaused = (s: GameState): boolean =>
+  s.mode === 'online' && inGame(s.phase) && s.players.filter((p) => p.connected).length < MIN_PLAYERS;
+
+/**
+ * Null when nothing is awaited: lobby, reveal, game over, paused, or (on one shared device)
+ * a placing phase everyone has finished. On one device the caller is holding it, so
+ * only placing is ever timed.
+ */
+export function waiting(s: GameState): Waiting | null {
+  const round = s.round;
+  if (!round || isPaused(s)) return null;
+  const timer = s.settings.timer;
+  const callerSeconds = (seconds: number): number | null => (s.mode === 'local' || timer === 0 ? null : seconds);
+  switch (s.phase) {
+    case 'pick':
+      return { key: `${round.n}:pick:*`, kind: 'pick', ids: [round.callerId], seconds: callerSeconds(PICK_SECONDS) };
+    case 'clue1':
+    case 'clue2':
+      return { key: `${round.n}:${s.phase}:*`, kind: 'clue', ids: [round.callerId], seconds: callerSeconds(timer * 2) };
+    case 'place1':
+    case 'place2': {
+      const owed = pending(s);
+      if (owed.length === 0) return null;
+      const turns = s.settings.place === 'turns';
+      return {
+        key: `${round.n}:${s.phase}:${turns ? owed[0] : '*'}`,
+        kind: 'place',
+        ids: turns ? [owed[0]] : owed,
+        seconds: timer === 0 ? null : timer,
+      };
+    }
+    default:
+      return null;
+  }
+}

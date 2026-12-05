@@ -1,0 +1,185 @@
+import { cellColor, cellCount, cellLabel } from '@pocket-palette/core';
+import type { Grid, Shape } from '@pocket-palette/core';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { PegSprite } from '../ui/Peg';
+import { FRAME, GUTTER, HEADROOM, SLAB, TRACK_GAP, cellAtXY, cellXY, fanPegs, fitBoard, pegUnit, ringBox, trackRows } from './geometry';
+import type { Fit } from './geometry';
+import { Track } from './Track';
+import type { TrackData } from './Track';
+
+export type { TrackData } from './Track';
+
+export interface BoardPeg {
+  key: string;
+  shape: Shape;
+  /** The player's own drawing; without it the stock head of `shape`. */
+  art?: string | null;
+  cell: number;
+  /** A peg still being aimed: it hovers over its cell. */
+  ghost?: boolean;
+  /** A name flag over the peg. */
+  tag?: string;
+}
+
+/** Where the cells start inside the tray: past the frame and the label gutter. */
+const ORIGIN = FRAME + GUTTER;
+
+/**
+ * The colour board: a tray of cells that leans back in 3D view, with pegs standing on it.
+ * It measures the room it is given and picks the orientation and cell size itself.
+ * Cells are real buttons; tapping one only aims (`onAim`): placing is a separate, deliberate press.
+ */
+export function Board(p: {
+  grid: Grid;
+  pegs: BoardPeg[];
+  aim: number | null;
+  canAim: boolean;
+  onAim: (cell: number) => void;
+  flat: boolean;
+  /** Show the scoring rings around this target cell. */
+  rings: number | null;
+  /** The score track, drawn on the tray when the board lies down and there is room. */
+  track: TrackData | null;
+  trackLabel?: string;
+  onFit?: (fit: Fit) => void;
+}) {
+  const { grid } = p;
+  const box = useRef<HTMLDivElement>(null);
+  const [avail, setAvail] = useState({ w: 0, h: 0 });
+
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const measure = (): void => {
+      const w = el.clientWidth;
+      const h = el.clientHeight;
+      setAvail((old) => (old.w === w && old.h === h ? old : { w, h }));
+    };
+    measure();
+    const watcher = new ResizeObserver(measure);
+    watcher.observe(el);
+    return () => watcher.disconnect();
+  }, []);
+
+  const trackRowCount = p.track ? trackRows(p.track.goal).length : 0;
+  const fit = useMemo(() => fitBoard(avail, grid, { flat: p.flat, trackRows: trackRowCount }), [avail, grid, p.flat, trackRowCount]);
+  const { cell, nx, ny, tilt, orient } = fit;
+
+  const { onFit } = p;
+  useEffect(() => {
+    onFit?.(fit);
+    // Only a new fit is news; a new callback is not.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fit]);
+
+  const colours = useMemo(() => Array.from({ length: cellCount(grid) }, (_, c) => cellColor(grid, c)), [grid]);
+  /** Cells in the order they appear on screen, row by row. */
+  const order = useMemo(() => {
+    const out: number[] = [];
+    for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) out.push(cellAtXY(grid, orient, x, y));
+    return out;
+  }, [grid, orient, nx, ny]);
+
+  const u = pegUnit(cell);
+  const lean = (tilt * Math.PI) / 180;
+  const stageH = HEADROOM + fit.trayH * Math.cos(lean) + SLAB * Math.sin(lean);
+  const edge = cell >= 36 ? 4 : 3;
+
+  /** Centre of a cell's painted square, in tray pixels. */
+  const centre = (c: number): { x: number; y: number } => {
+    const at = cellXY(grid, orient, c);
+    return { x: ORIGIN + (at.x + 0.5) * cell - 1, y: ORIGIN + (at.y + 0.5) * cell - 1 };
+  };
+  /** A frame around a block of cells, `out` pixels outside their painted edge. */
+  const frame = (b: { x: number; y: number; w: number; h: number }, out: number): string =>
+    `left:${ORIGIN + b.x * cell - out}px;top:${ORIGIN + b.y * cell - out}px;width:${b.w * cell - 2 + 2 * out}px;height:${b.h * cell - 2 + 2 * out}px`;
+
+  const standing = fanPegs(p.pegs, cell * 0.35)
+    .map((peg) => {
+      const mid = centre(peg.cell);
+      return { ...peg, x: mid.x + peg.dx, y: mid.y + peg.dy };
+    })
+    // Nearer pegs are drawn later, so they cover the ones behind when the board is flat.
+    .sort((a, b) => a.y - b.y);
+
+  const aimAt = p.aim === null ? null : cellXY(grid, orient, p.aim);
+  const trackPitch = (nx * cell) / 31;
+
+  const pick = (e: MouseEvent): void => {
+    const hit = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-cell]') : null;
+    if (hit && p.canAim) p.onAim(Number(hit.dataset.cell));
+  };
+
+  return (
+    <div class="board" ref={box} style={`--u:${u}px;--edge:${edge}px`} data-orient={orient} data-flat={p.flat ? '' : undefined}>
+      <div class="board__stage" style={`width:${fit.trayW}px;height:${stageH}px;margin:${-stageH / 2}px 0 0 ${-fit.trayW / 2}px`}>
+        <div class="tray" style={`top:${HEADROOM}px;width:${fit.trayW}px;height:${fit.trayH}px;transform:rotateX(${tilt}deg)`}>
+          <span class="tray__slab" style={`height:${SLAB}px`} />
+
+          <div class="tray__labels" aria-hidden="true" style={`left:${ORIGIN}px;top:${FRAME}px;height:${GUTTER}px;grid-template-columns:repeat(${nx},${cell - 2}px)`}>
+            {Array.from({ length: nx }, (_, x) => {
+              const name = cellLabel(grid, cellAtXY(grid, orient, x, 0));
+              return <span>{orient === 'land' ? name.slice(1) : name[0]}</span>;
+            })}
+          </div>
+          <div class="tray__labels" aria-hidden="true" style={`left:${FRAME}px;top:${ORIGIN}px;width:${GUTTER}px;grid-auto-rows:${cell - 2}px`}>
+            {Array.from({ length: ny }, (_, y) => {
+              const name = cellLabel(grid, cellAtXY(grid, orient, 0, y));
+              return <span>{orient === 'land' ? name[0] : name.slice(1)}</span>;
+            })}
+          </div>
+
+          <div class="cells" style={`left:${ORIGIN}px;top:${ORIGIN}px;grid-template-columns:repeat(${nx},${cell - 2}px);grid-auto-rows:${cell - 2}px`} onClick={pick}>
+            {order.map((c) => (
+              <button
+                type="button"
+                class="cell"
+                data-cell={c}
+                aria-label={cellLabel(grid, c)}
+                aria-pressed={p.aim === c ? 'true' : 'false'}
+                tabIndex={-1}
+                disabled={!p.canAim}
+                style={`background:${colours[c]}`}
+              />
+            ))}
+          </div>
+
+          {fit.track && p.track && (
+            <Track {...p.track} cellW={trackPitch} u={trackPitch >= 30 ? 3 : 2.5} tilt={tilt} label={p.trackLabel} at={{ left: ORIGIN, top: ORIGIN + ny * cell - 2 + TRACK_GAP }} />
+          )}
+
+          {p.rings !== null && (
+            <>
+              <span class="ring ring--far" style={frame(ringBox(grid, orient, p.rings, 2), 3)} />
+              <span class="ring" style={frame(ringBox(grid, orient, p.rings, 1), 3)} />
+              <span class="ring ring--bull" style={frame(ringBox(grid, orient, p.rings, 0), 0)} />
+            </>
+          )}
+
+          {aimAt && <span class="cursor" style={frame({ ...aimAt, w: 1, h: 1 }, edge)} />}
+
+          {standing.map((peg) => (
+            <span key={`s-${peg.key}`} class="bpeg__shadow" style={`left:${peg.x - 3.5 * u}px;top:${peg.y - 0.75 * u}px;width:${7 * u}px;height:${3.5 * u}px`} />
+          ))}
+          {standing.map((peg) => (
+            <span
+              key={peg.key}
+              class={`bpeg${peg.ghost ? ' bpeg--ghost' : ''}`}
+              style={`left:${peg.x - 4 * u}px;top:${peg.y - 12 * u}px;transform:rotateX(${-tilt}deg)`}
+            >
+              <span class="bpeg__body">
+                {peg.tag && (
+                  <span class="bpeg__tag">
+                    <span>{peg.tag}</span>
+                  </span>
+                )}
+                <PegSprite shape={peg.shape} art={peg.art} u={u} outline />
+                {peg.badge && <span class="bpeg__badge">{peg.badge}</span>}
+              </span>
+            </span>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}

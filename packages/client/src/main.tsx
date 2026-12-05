@@ -2,6 +2,7 @@ import { effect } from '@preact/signals';
 import { render } from 'preact';
 import './styles/base.css';
 import './styles/ui.css';
+import './styles/board.css';
 import './styles/screens.css';
 import { App } from './app';
 import { sfx } from './audio';

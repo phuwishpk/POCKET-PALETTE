@@ -1,6 +1,6 @@
 import { cellLabel, cellOf, gridOf } from '@pocket-palette/core';
 import { expect, test } from 'vitest';
-import { cellAtXY, cellXY, fanPegs, fitBoard, loupe, moveAim, trackRows, trackSlot } from '../src/board/geometry';
+import { cellAtXY, cellXY, fanPegs, fitBoard, loupe, moveAim, pegUnit, ringBox, trackRows, trackSlot } from '../src/board/geometry';
 
 const M = gridOf('M');
 
@@ -85,4 +85,23 @@ test('track folds after 31 cells and clamps at GOAL', () => {
   expect(trackSlot(30, 38)).toEqual({ row: 0, col: 30 });
   expect(trackSlot(60, 31)).toEqual({ row: 1, col: 0 });
   expect(trackSlot(30, -4)).toEqual({ row: 0, col: 0 });
+});
+
+test('pegs are drawn in whole pixels on big cells and half pixels on small ones', () => {
+  expect(pegUnit(48)).toBe(5);
+  expect(pegUnit(44)).toBe(4);
+  expect(pegUnit(40)).toBe(4);
+  expect(pegUnit(30)).toBe(3);
+  expect(pegUnit(24)).toBe(2.5);
+  expect(pegUnit(18)).toBe(2);
+  expect(pegUnit(1)).toBe(1.5);
+});
+
+test('score rings are boxes in screen cells, cut off at the board edge', () => {
+  expect(ringBox(M, 'land', cellOf(M, 10, 5), 1)).toEqual({ x: 9, y: 4, w: 3, h: 3 });
+  expect(ringBox(M, 'land', cellOf(M, 10, 5), 2)).toEqual({ x: 8, y: 3, w: 5, h: 5 });
+  expect(ringBox(M, 'land', cellOf(M, 0, 0), 2)).toEqual({ x: 0, y: 0, w: 3, h: 3 });
+  expect(ringBox(M, 'land', cellOf(M, 23, 11), 1)).toEqual({ x: 22, y: 10, w: 2, h: 2 });
+  // Upright, columns run down the screen.
+  expect(ringBox(M, 'port', cellOf(M, 23, 0), 1)).toEqual({ x: 0, y: 22, w: 2, h: 2 });
 });

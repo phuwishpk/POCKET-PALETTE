@@ -1,0 +1,317 @@
+/* ── the colour board ──────────────────────────────────────────────────────
+   .board fills the room it is given and only measures it; the stage inside is
+   sized by script and centred, so the board never pushes its own container. */
+.board {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.board__stage {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+}
+
+/* The tray leans back around its top edge. There is no perspective: far cells stay as wide as near ones. */
+.tray {
+  position: absolute;
+  left: 0;
+  background: var(--ink);
+  transform-origin: 50% 0;
+  transform-style: preserve-3d;
+  transition: transform 0.4s steps(6);
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.tray__slab {
+  position: absolute;
+  left: 0;
+  top: 100%;
+  width: 100%;
+  background: var(--moss);
+  transform-origin: 50% 0;
+  transform: rotateX(-90deg);
+}
+.tray__labels {
+  position: absolute;
+  display: grid;
+  gap: 2px;
+  align-items: center;
+  justify-items: center;
+  color: var(--glass);
+  font-size: 12px;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.cells {
+  position: absolute;
+  display: grid;
+  gap: 2px;
+}
+.cell {
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+}
+.cell:disabled {
+  cursor: default;
+}
+.cell:focus-visible {
+  outline: var(--edge) solid var(--glint);
+  outline-offset: 0;
+}
+
+/* The aimed cell: an ink frame with a pale lining, readable on every shade. */
+.cursor {
+  position: absolute;
+  border: var(--edge) solid var(--ink);
+  box-shadow: inset 0 0 0 calc(var(--edge) - 1px) var(--glint);
+  pointer-events: none;
+  transition:
+    left 0.2s steps(4),
+    top 0.2s steps(4);
+}
+
+/* Scoring rings at the reveal: NEAR is the solid frame, FAR the dashed one. */
+.ring {
+  position: absolute;
+  border: 3px solid var(--ink);
+  box-shadow:
+    inset 0 0 0 2px var(--glint),
+    0 0 0 2px var(--glint);
+  pointer-events: none;
+}
+.ring--far {
+  border-style: dashed;
+}
+.ring--bull {
+  border-width: var(--edge);
+  box-shadow: inset 0 0 0 calc(var(--edge) - 1px) var(--glint);
+}
+
+/* A peg stands on its cell and turns back upright against the lean of the tray. */
+.bpeg {
+  position: absolute;
+  transform-origin: 50% 100%;
+  pointer-events: none;
+  transition: transform 0.4s steps(6);
+}
+.bpeg--ghost,
+.bpeg--pawn {
+  transition:
+    left 0.2s steps(4),
+    top 0.2s steps(4),
+    transform 0.4s steps(6);
+}
+.bpeg__body {
+  position: relative;
+  display: block;
+}
+.bpeg--ghost .bpeg__body {
+  animation: pp-hover 0.8s steps(2) infinite;
+}
+@keyframes pp-hover {
+  0%,
+  100% {
+    transform: translateY(calc(var(--u) * -2.5));
+  }
+  50% {
+    transform: translateY(calc(var(--u) * -4));
+  }
+}
+.bpeg__shadow {
+  position: absolute;
+  background: rgba(22, 41, 28, 0.42);
+  pointer-events: none;
+}
+.bpeg--ghost + .bpeg__shadow {
+  transition:
+    left 0.2s steps(4),
+    top 0.2s steps(4);
+}
+.bpeg__badge,
+.bpeg__tag {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ink);
+  color: var(--glint);
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+}
+.bpeg__badge {
+  left: 62%;
+  top: -12px;
+  min-width: 22px;
+  height: 16px;
+  padding: 0 3px;
+}
+.bpeg__tag {
+  left: 50%;
+  bottom: calc(100% + 4px);
+  height: 18px;
+  padding: 0 5px;
+  margin-left: -40px;
+  width: 80px;
+  background: none;
+}
+.bpeg__tag > span {
+  padding: 3px 5px;
+  background: var(--ink);
+  box-shadow: 0 0 0 2px var(--glint);
+}
+
+/* ── the score track ───────────────────────────────────────────────────── */
+.track {
+  position: relative;
+  /* Pawns stand upright on a leaning tray, so the track must not flatten them. */
+  transform-style: preserve-3d;
+}
+.track__row {
+  position: absolute;
+  left: 0;
+  display: grid;
+  gap: 2px;
+}
+.track__slot {
+  position: relative;
+  background: var(--glass);
+}
+.track__slot--five {
+  background: var(--leaf);
+}
+.track__slot--goal {
+  background: repeating-conic-gradient(var(--ink) 0% 25%, var(--glass) 0% 50%) 0 0 / 12px 12px;
+}
+.track__num {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 2px);
+  width: 30px;
+  margin-left: -15px;
+  color: var(--glass);
+  font-size: 12px;
+  line-height: 1;
+  text-align: center;
+}
+
+/* ── help for small cells: d-pad and loupe ─────────────────────────────── */
+.assist {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+}
+.dpad {
+  position: relative;
+  flex: none;
+  width: 132px;
+  height: 132px;
+}
+.dpad__btn,
+.dpad__hub {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: var(--ink);
+  color: var(--glass);
+}
+.dpad__btn {
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.dpad__btn:active {
+  background: var(--moss);
+}
+.dpad__btn--up {
+  left: 44px;
+  top: 0;
+}
+.dpad__btn--left {
+  left: 0;
+  top: 44px;
+}
+.dpad__btn--right {
+  left: 88px;
+  top: 44px;
+}
+.dpad__btn--down {
+  left: 44px;
+  top: 88px;
+}
+.dpad__hub {
+  left: 44px;
+  top: 44px;
+}
+.dpad__hub::after {
+  content: '';
+  width: 14px;
+  height: 14px;
+  background: var(--moss);
+}
+
+.loupe {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  width: 72px;
+}
+.loupe__glass {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: 72px;
+  height: 72px;
+  border: 3px solid var(--ink);
+}
+.loupe__cell--aim {
+  box-shadow:
+    inset 0 0 0 2px var(--ink),
+    inset 0 0 0 4px var(--glint);
+}
+.loupe__label {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+/* ── test card (#/dev/board) ───────────────────────────────────────────── */
+.dev {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100%;
+  padding: 12px 16px;
+}
+.dev__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+.dev__bar .head {
+  margin-right: auto;
+}
+.dev__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex: none;
+}

@@ -41,6 +41,14 @@ const TEXT: Record<string, [string, string]> = {
   'opt.lang': ['ภาษาของคำอธิบาย', 'Language of the help text'],
   'opt.view': ['มุมมองกระดานตอนเริ่ม สลับได้ระหว่างเล่น', 'Board view at the start; switch any time while playing'],
   'opt.view.label': ['มุมมอง', 'View'],
+
+  'assist.dpad': ['ปุ่มทิศทาง', 'D-pad'],
+  'assist.up': ['ขึ้น', 'Up'],
+  'assist.down': ['ลง', 'Down'],
+  'assist.left': ['ซ้าย', 'Left'],
+  'assist.right': ['ขวา', 'Right'],
+  'assist.loupe': ['แว่นขยายช่องที่เล็ง', 'Loupe on the aimed cell'],
+  'board.track': ['กระดานแต้ม 0 ถึง {goal}', 'Score track, 0 to {goal}'],
 };
 
 /** The text for `key` in the chosen language, with `{name}` placeholders filled in. Unknown keys show as themselves. */

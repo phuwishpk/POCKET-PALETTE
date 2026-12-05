@@ -156,3 +156,22 @@ export function trackSlot(goal: number, score: number): { row: number; col: numb
   const at = clamp(score, 0, goal);
   return { row: Math.floor(at / TRACK_PER_ROW), col: at % TRACK_PER_ROW };
 }
+
+/**
+ * Screen pixels per peg pixel for a given cell size (a peg is 8 units wide, about four fifths of a cell).
+ * Whole numbers keep the pixel art crisp on any screen; small cells only happen on phones,
+ * whose screens are dense enough for half steps.
+ */
+export function pegUnit(cell: number): number {
+  return cell >= 30 ? Math.round(cell / 10) : Math.max(1.5, Math.round(cell / 5) / 2);
+}
+
+/** The square of cells within `reach` of `target`, in screen cells, cut off at the board's edge. */
+export function ringBox(g: Grid, o: Orient, target: number, reach: number): { x: number; y: number; w: number; h: number } {
+  const nx = o === 'land' ? g.cols : g.rows;
+  const ny = o === 'land' ? g.rows : g.cols;
+  const at = cellXY(g, o, target);
+  const x = Math.max(0, at.x - reach);
+  const y = Math.max(0, at.y - reach);
+  return { x, y, w: Math.min(nx - 1, at.x + reach) - x + 1, h: Math.min(ny - 1, at.y + reach) - y + 1 };
+}

@@ -9,12 +9,14 @@ export function Chip({ kind = 'line', thai = false, children }: { kind?: 'line' 
   return <span class={cx('chip', kind !== 'line' && `chip--${kind}`, thai && 'chip--thai')}>{children}</span>;
 }
 
+const TURN = { right: 0, down: 90, left: 180, up: -90 } as const;
+
 /** A pixel arrow, 7 x 9 units, in the current text colour. */
-export function Arrow({ dir = 'right', blink = false }: { dir?: 'left' | 'right'; blink?: boolean }) {
-  const d = dir === 'right' ? 'M0 0h2v1h2v2h2v1h1v1h-1v1h-2v2h-2v1h-2z' : 'M7 0h-2v1h-2v2h-2v1h-1v1h1v1h2v2h2v1h2z';
+export function Arrow({ dir = 'right', blink = false }: { dir?: keyof typeof TURN; blink?: boolean }) {
+  const style = `flex:none;transform:rotate(${TURN[dir]}deg)${blink ? ';animation:pp-blink 1s steps(1) infinite' : ''}`;
   return (
-    <svg aria-hidden="true" width="14" height="18" viewBox="0 0 7 9" shape-rendering="crispEdges" style={blink ? 'animation: pp-blink 1s steps(1) infinite; flex: none' : 'flex: none'}>
-      <path d={d} fill="currentColor" />
+    <svg aria-hidden="true" width="14" height="18" viewBox="0 0 7 9" shape-rendering="crispEdges" style={style}>
+      <path d="M0 0h2v1h2v2h2v1h1v1h-1v1h-2v2h-2v1h-2z" fill="currentColor" />
     </svg>
   );
 }

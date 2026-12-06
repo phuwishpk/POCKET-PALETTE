@@ -5,7 +5,7 @@ import { sfx } from '../audio';
 import { Assist } from '../board/Assist';
 import { Board } from '../board/Board';
 import type { BoardPeg } from '../board/Board';
-import { ASSIST_BELOW, moveAim } from '../board/geometry';
+import { ASSIST_BELOW, moveAim, smallestCell } from '../board/geometry';
 import type { Fit } from '../board/geometry';
 import { rememberOrient } from '../board/orient';
 import { listOf, t } from '../i18n';
@@ -14,6 +14,7 @@ import { prefs } from '../prefs';
 import { Btn, Chip, Ticks } from '../ui/controls';
 import { useMedia, usePageVisible } from '../ui/hooks';
 import { PegSprite } from '../ui/Peg';
+import { lettersWide } from '../ui/text';
 import { ViewSwitch } from '../ui/ViewSwitch';
 import { GameMenu, MenuButton } from './GameMenu';
 import type { HostActs } from './GameMenu';
@@ -254,7 +255,8 @@ export function Play(p: {
   const shared = aim !== null && round.pegs.some((peg) => peg.cell === aim);
   const placeLabel = shared && !forbid ? t('play.place.stack') : t('play.place');
   const canUndo = round.done.length > 0;
-  const assist = fit !== null && fit.cell < ASSIST_BELOW;
+  // On a board that leans, the far cells are the small ones: they decide.
+  const assist = fit !== null && smallestCell(fit) < ASSIST_BELOW;
   const toClue2 = round.placing === 1 && view.settings.clues === 2;
 
   let hint = '';
@@ -350,20 +352,6 @@ export function Play(p: {
           <span class="play__sub">{allDone ? hint : t(online ? part : 'play.sub')}</span>
         </div>
 
-        <div class="play__clues">
-          {clues.map((clue) => (
-            <span class={`clue${clue.n === round.clues.length ? ' clue--now' : ''}`}>
-              <span class="clue__n">
-                <span class="clue__word">CLUE </span>
-                {clue.n}
-              </span>
-              <span class="clue__text" data-testid={`clue-${clue.n}`}>
-                {clue.text || t('play.spoken')}
-              </span>
-            </span>
-          ))}
-        </div>
-
         {seconds !== null &&
           !allDone &&
           (p.ownClock ? (
@@ -383,6 +371,31 @@ export function Play(p: {
             </span>
           ))}
         </div>
+      </section>
+
+      {/* The clue is what everybody plays to: it has a band of its own, in large letters in the middle. */}
+      <section class="play__clues">
+        {clues.length === 0 ? (
+          // No clue yet: the band keeps its place, so the board does not jump when the clue comes.
+          <span class="clue clue--now clue--none" aria-hidden="true">
+            <span class="clue__text">· · ·</span>
+          </span>
+        ) : (
+          clues.map((clue) => {
+            const words = clue.text || t('play.spoken');
+            return (
+              <span class={`clue${clue.n === round.clues.length ? ' clue--now' : ''}`} style={`--len:${Math.max(4, lettersWide(words))}`}>
+                <span class="clue__n">
+                  <span class="clue__word">CLUE </span>
+                  {clue.n}
+                </span>
+                <span class="clue__text" data-testid={`clue-${clue.n}`}>
+                  {words}
+                </span>
+              </span>
+            );
+          })
+        )}
       </section>
 
       <Board
@@ -438,7 +451,8 @@ export function Play(p: {
             <output class="play__cell">{aim === null ? '--' : cellLabel(grid, aim)}</output>
           </>
         )}
-        {!allDone && (idle || !assist) && <p class="play__hint">{hint}</p>}
+        {/* Beside the D-pad the hint is shown only where the bar is wide enough for both (see the stylesheet). */}
+        {!allDone && (idle || !assist || !handheld) && <p class={`play__hint${assist && !idle ? ' play__hint--beside' : ''}`}>{hint}</p>}
 
         {idle ? (
           canMove &&

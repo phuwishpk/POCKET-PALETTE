@@ -45,17 +45,42 @@ test('small cells get a d-pad and loupe; big cells do not', async ({ page }, inf
   await c11.click();
   await expect(c11).toHaveAttribute('aria-pressed', 'true');
   const right = page.getByRole('button', { name: 'ขวา', exact: true });
-  // Only a phone has cells under 40 pixels, whichever way it is held.
-  const cell = (await page.getByRole('button', { name: 'C11', exact: true }).boundingBox())!.width;
-  expect(cell < 40).toBe(sizeOf(info).startsWith('phone'));
-  if (cell < 40) {
-    await right.click();
-    // One step right on screen: the next row letter on an upright board, the next column on one lying down.
-    await expect(page.getByRole('button', { name: sizeOf(info) === 'phone' ? 'D11' : 'C12', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByRole('img', { name: /แว่นขยาย/ })).toBeVisible();
-  } else {
-    await expect(right).toHaveCount(0);
-  }
+  // A board that leans is seen in depth: its far cells are under 40 pixels on every screen, so the D-pad is there.
+  const upright = (await page.locator('.board').getAttribute('data-orient')) === 'port';
+  await right.click();
+  // One step right on screen: the next row letter on an upright board, the next column on one lying down.
+  await expect(page.getByRole('button', { name: upright ? 'D11' : 'C12', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('img', { name: /แว่นขยาย/ })).toBeVisible();
+
+  // Flat, every cell is as big as the next: a phone has cells under 40 pixels whichever way it is held, a desktop
+  // has not. (On the test card the D-pad itself takes room from the board, so a tablet can fall either side.)
+  await page.getByRole('button', { name: '2D', exact: true }).click();
+  await expect(page.locator('.board')).toHaveAttribute('data-flat', '');
+  const cell = (await c11.boundingBox())!.width;
+  if (sizeOf(info).startsWith('phone')) expect(cell).toBeLessThan(40);
+  if (sizeOf(info) === 'desktop') expect(cell).toBeGreaterThanOrEqual(40);
+  await expect(right).toHaveCount(cell < 40 ? 1 : 0);
+});
+
+test('a board that leans is seen in depth: the far row is drawn smaller than the near one, and still takes a tap', async ({ page }) => {
+  await page.goto('/#/dev/board');
+  const upright = (await page.locator('.board').getAttribute('data-orient')) === 'port';
+  // The far row and the near row of the same column, whichever way the board lies.
+  const far = page.getByRole('button', { name: 'A1', exact: true });
+  const near = page.getByRole('button', { name: upright ? 'A24' : 'L1', exact: true });
+  const farBox = (await far.boundingBox())!;
+  const nearBox = (await near.boundingBox())!;
+  expect(nearBox.y).toBeGreaterThan(farBox.y);
+  expect(farBox.height).toBeLessThan(nearBox.height * 0.75);
+  await far.click();
+  await expect(far).toHaveAttribute('aria-pressed', 'true');
+  await near.click();
+  await expect(near).toHaveAttribute('aria-pressed', 'true');
+
+  // Flat, a cell is a cell.
+  await page.getByRole('button', { name: '2D', exact: true }).click();
+  await expect(page.locator('.board')).toHaveAttribute('data-flat', '');
+  await expect.poll(async () => Math.abs((await far.boundingBox())!.height - (await near.boundingBox())!.height)).toBeLessThan(1);
 });
 
 test('pegs never swallow a tap meant for the cell under them', async ({ page }) => {

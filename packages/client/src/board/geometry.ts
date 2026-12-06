@@ -9,9 +9,11 @@ import type { Grid } from '@pocket-palette/core';
 export type Orient = 'land' | 'port';
 
 /** Degrees the tray leans back in 3D view. */
-export const TILT = { land: 36, port: 40 } as const;
+export const TILT = { land: 50, port: 46 } as const;
+/** How far the eye stands from the near edge of a leaning tray, in tray depths: what is far is drawn smaller. */
+export const EYE = 3;
 export const MAX_CELL = 48;
-/** Below this cell size a fingertip covers several cells, so the D-pad and loupe appear. */
+/** When the smallest cell on screen is narrower than this a fingertip covers several cells, so the D-pad and loupe appear. */
 export const ASSIST_BELOW = 40;
 
 /** Tray furniture, in px. GUTTER holds the row and column labels. */
@@ -20,6 +22,8 @@ export const PAD = 10;
 export const FRAME = 4;
 /** Thickness of the tray's front edge. */
 export const SLAB = 14;
+/** The same on the full board, which is seen from further back. */
+export const BOARD_SLAB = 22;
 /** Room above the tray for pegs standing on the far row. */
 export const HEADROOM = 30;
 export const TRACK_ROW = 38;
@@ -45,14 +49,41 @@ export interface Fit {
   track: boolean;
 }
 
+/** A tray as it is seen once it leans back. */
+export interface Lean {
+  /** Distance from the eye to the screen in px, for CSS `perspective`; 0 when the tray lies flat. */
+  eye: number;
+  /** The size of the far edge as a share of the near one. */
+  far: number;
+  /** The height the tray takes on screen. */
+  height: number;
+  /** The height its front edge takes on screen. */
+  slab: number;
+}
+
+/**
+ * How a tray `trayH` deep is seen when it leans back by `tilt` degrees around its near edge.
+ * The near edge keeps its size; the far edge is `far` times as wide.
+ */
+export function leanOf(trayH: number, tilt: number): Lean {
+  if (tilt === 0) return { eye: 0, far: 1, height: trayH, slab: 0 };
+  const lean = (tilt * Math.PI) / 180;
+  const far = EYE / (EYE + Math.sin(lean));
+  return { eye: EYE * trayH, far, height: trayH * Math.cos(lean) * far, slab: BOARD_SLAB * Math.sin(lean) };
+}
+
+/** The width on screen of the smallest cell of a board: a far one, when it leans. */
+export const smallestCell = (fit: Fit): number => fit.cell * leanOf(fit.trayH, fit.tilt).far;
+
 function fitOne(avail: { w: number; h: number }, grid: Grid, orient: Orient, flat: boolean, trackRowCount: number): Fit {
   const nx = orient === 'land' ? grid.cols : grid.rows;
   const ny = orient === 'land' ? grid.rows : grid.cols;
   const tilt = flat ? 0 : TILT[orient];
   const chromeW = GUTTER + PAD + 2 * FRAME;
   const chromeH = chromeW + (trackRowCount > 0 ? trackRowCount * TRACK_ROW + TRACK_GAP : 0);
-  // Leaning the tray back squeezes its height on screen by cos(tilt).
-  const roomH = (avail.h - HEADROOM - (flat ? 0 : SLAB)) / Math.cos((tilt * Math.PI) / 180);
+  // Leaning the tray back squeezes its height on screen: by cos(tilt), and again by how far its far edge is.
+  const seen = leanOf(1, tilt);
+  const roomH = (avail.h - HEADROOM - seen.slab) / seen.height;
   const cellW = Math.floor((avail.w - chromeW) / nx);
   const cellH = Math.floor((roomH - chromeH) / ny);
   const cell = Math.max(1, Math.min(cellW, cellH, MAX_CELL));

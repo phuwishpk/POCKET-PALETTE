@@ -14,6 +14,7 @@ import type { RevealRow } from '../play/summary';
 import { prefs } from '../prefs';
 import { Btn, Chip, Twice } from '../ui/controls';
 import { prefersReducedMotion, useMedia } from '../ui/hooks';
+import { lettersWide } from '../ui/text';
 import { PegSprite } from '../ui/Peg';
 import { ViewSwitch } from '../ui/ViewSwitch';
 
@@ -23,9 +24,6 @@ const STEP_MS = 140;
 const HOLD_STEPS = 5;
 /** Wide enough, and lying down: the whole board fits beside the list of scores. */
 const WIDE = '(min-width: 720px) and (min-aspect-ratio: 1/1)';
-
-/** Thai vowels and tone marks that sit above or below a letter: they add nothing to the width of a word. */
-const ABOVE_OR_BELOW = /[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E]/g;
 
 function Row({ row, total }: { row: RevealRow; total: number }) {
   const { player } = row;
@@ -40,7 +38,7 @@ function Row({ row, total }: { row: RevealRow; total: number }) {
         <PegSprite shape={player.shape} art={player.art} u={1.5} />
         <span class="rrow__name">{player.name}</span>
         {/* The words where they fit beside this name, the marks where they do not: `--len` is how many letters wide the words are. */}
-        <span class="rrow__says" style={`--len:${words.replace(ABOVE_OR_BELOW, '').length}`}>
+        <span class="rrow__says" style={`--len:${lettersWide(words)}`}>
           <span class="rrow__marks" role="img" aria-label={words}>
             {row.rings.map((ring) => (
               <i class={`mark mark--${ring}`} />

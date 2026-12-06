@@ -13,7 +13,8 @@
   top: 50%;
 }
 
-/* The tray leans back around its top edge. There is no perspective: far cells stay as wide as near ones. */
+/* The tray leans back. On the full board it turns around its near edge and is seen in depth (the stage sets the
+   perspective, see Board.tsx): far cells are smaller. The close-up window leans around its top edge, without depth. */
 .tray {
   position: absolute;
   left: 0;

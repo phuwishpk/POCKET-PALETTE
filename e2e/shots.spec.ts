@@ -111,12 +111,16 @@ test('shot: a round of eight players, from the hand-over to the winner', async (
   await page.getByRole('button', { name: towardsMiddle(target, ...FIRST[4]!), exact: true }).click();
   await shot('play');
   // The board lies the way that gives the bigger cells: down on wide screens, upright on tall ones
-  // (A2 is then under A1, not beside it). Cells too small for a fingertip get the D-pad and loupe; big ones do not.
+  // (A2 is then under A1, not beside it).
   const a1 = (await page.getByRole('button', { name: 'A1', exact: true }).boundingBox())!;
   const a2 = (await page.getByRole('button', { name: 'A2', exact: true }).boundingBox())!;
   expect(Math.abs(a2.y - a1.y) < 1 ? 'lying down' : 'upright').toBe(LYING.includes(sizeOf(info)) ? 'lying down' : 'upright');
-  await expect(page.locator('.dpad')).toHaveCount(a1.width < 40 ? 1 : 0);
+  // Cells too small for a fingertip get the D-pad and loupe: leaning, the far cells of every board; flat, only small boards.
+  await expect(page.locator('.dpad')).toHaveCount(1);
   await press('2D');
+  await expect(page.locator('.board')).toHaveAttribute('data-flat', '');
+  const flatA1 = (await page.getByRole('button', { name: 'A1', exact: true }).boundingBox())!;
+  await expect(page.locator('.dpad')).toHaveCount(flatA1.width < 40 ? 1 : 0);
   await shot('play-2d');
   await press('3D');
   await press('เมนู');

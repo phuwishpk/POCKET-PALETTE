@@ -1,13 +1,13 @@
 import { cellLabel, cellOf, gridOf } from '@pocket-palette/core';
 import { expect, test } from 'vitest';
-import { cellAtXY, cellXY, fanPegs, fitBoard, fitWindow, loupe, moveAim, pegUnit, ringBox, trackRows, trackSlot } from '../src/board/geometry';
+import { ASSIST_BELOW, BOARD_SLAB, HEADROOM, cellAtXY, cellXY, fanPegs, fitBoard, fitWindow, leanOf, loupe, smallestCell, moveAim, pegUnit, ringBox, trackRows, trackSlot } from '../src/board/geometry';
 
 const M = gridOf('M');
 
 test('orientation picks the bigger cell', () => {
-  expect(fitBoard({ w: 1114, h: 640 }, M, { flat: false, trackRows: 1 })).toMatchObject({ orient: 'land', cell: 44, track: true, tilt: 36 });
-  expect(fitBoard({ w: 780, h: 900 }, M, { flat: false, trackRows: 1 })).toMatchObject({ orient: 'port', cell: 44, track: false, tilt: 40 });
-  expect(fitBoard({ w: 366, h: 520 }, M, { flat: false, trackRows: 1 })).toMatchObject({ orient: 'port', cell: 24 });
+  expect(fitBoard({ w: 1114, h: 640 }, M, { flat: false, trackRows: 1 })).toMatchObject({ orient: 'land', cell: 44, track: true, tilt: 50 });
+  expect(fitBoard({ w: 780, h: 900 }, M, { flat: false, trackRows: 1 })).toMatchObject({ orient: 'port', cell: 48, track: false, tilt: 46 });
+  expect(fitBoard({ w: 366, h: 520 }, M, { flat: false, trackRows: 1 })).toMatchObject({ orient: 'port', cell: 27 });
   expect(fitBoard({ w: 366, h: 520 }, M, { flat: true, trackRows: 0 })).toMatchObject({ orient: 'port', cell: 18, tilt: 0 });
 });
 
@@ -15,7 +15,51 @@ test('the tray is the cells plus its gutters, and the track when it fits', () =>
   const wide = fitBoard({ w: 1114, h: 640 }, M, { flat: false, trackRows: 1 });
   expect(wide).toMatchObject({ nx: 24, ny: 12, trayW: 24 * 44 + 40, trayH: 12 * 44 + 40 + 38 + 10 });
   const tall = fitBoard({ w: 780, h: 900 }, M, { flat: false, trackRows: 1 });
-  expect(tall).toMatchObject({ nx: 12, ny: 24, trayW: 12 * 44 + 40, trayH: 24 * 44 + 40 });
+  expect(tall).toMatchObject({ nx: 12, ny: 24, trayW: 12 * 48 + 40, trayH: 24 * 48 + 40 });
+});
+
+test('a leaning tray is seen in depth: its far edge is drawn smaller, and it takes about half its height on screen', () => {
+  // Flat, a tray is what it is.
+  expect(leanOf(600, 0)).toEqual({ eye: 0, far: 1, height: 600, slab: 0 });
+  // The eye stands three tray depths away, whatever the size of the tray: every board leans the same.
+  const lying = leanOf(600, 50);
+  expect(lying.eye).toBe(1800);
+  expect(lying.far).toBeCloseTo(3 / (3 + Math.sin((50 * Math.PI) / 180)), 6);
+  expect(lying.far).toBeGreaterThan(0.75);
+  expect(lying.far).toBeLessThan(0.85);
+  expect(lying.height).toBeCloseTo(600 * Math.cos((50 * Math.PI) / 180) * lying.far, 6);
+  expect(lying.height / 600).toBeLessThan(0.55);
+  expect(lying.slab).toBeCloseTo(BOARD_SLAB * Math.sin((50 * Math.PI) / 180), 6);
+  expect(leanOf(1200, 50).far).toBeCloseTo(lying.far, 6);
+});
+
+test('the smallest cell on screen is a far one when the board leans: that is the one a fingertip has to hit', () => {
+  const room = { w: 1300, h: 700 };
+  const flat = fitBoard(room, M, { flat: true, trackRows: 1 });
+  expect(flat.cell).toBe(48);
+  expect(smallestCell(flat)).toBe(48);
+  const lying = fitBoard(room, M, { flat: false, trackRows: 1 });
+  expect(lying.cell).toBe(48);
+  expect(smallestCell(lying)).toBeCloseTo(48 * leanOf(lying.trayH, 50).far, 6);
+  // The biggest board there is has far cells under the size a fingertip needs: leaning, the D-pad and loupe are always there.
+  expect(smallestCell(lying)).toBeLessThan(ASSIST_BELOW);
+  expect(smallestCell(flat)).toBeGreaterThanOrEqual(ASSIST_BELOW);
+});
+
+test('a leaning board still fits the room it is given', () => {
+  for (const room of [
+    { w: 1114, h: 640 },
+    { w: 780, h: 900 },
+    { w: 366, h: 520 },
+    { w: 820, h: 300 },
+    { w: 1400, h: 380 },
+    { w: 340, h: 300 },
+  ]) {
+    const fit = fitBoard(room, M, { flat: false, trackRows: 1 });
+    const lean = leanOf(fit.trayH, fit.tilt);
+    expect(fit.trayW, JSON.stringify(room)).toBeLessThanOrEqual(room.w);
+    expect(HEADROOM + lean.height + lean.slab, JSON.stringify(room)).toBeLessThanOrEqual(room.h);
+  }
 });
 
 test('a track that would shrink the cells below 30px is left out', () => {
@@ -109,12 +153,12 @@ test('score rings are boxes in screen cells, cut off at the board edge', () => {
 test('a preferred orientation is kept unless it costs more than a fifth of the cell size', () => {
   // Nearly a tie: upright wins by nature, lying down is close enough to be kept when asked for.
   const near = { w: 1000, h: 860 };
-  expect(fitBoard(near, M, { flat: false, trackRows: 1 })).toMatchObject({ orient: 'port', cell: 42 });
+  expect(fitBoard(near, M, { flat: false, trackRows: 1 })).toMatchObject({ orient: 'port', cell: 48 });
   expect(fitBoard(near, M, { flat: false, trackRows: 1, prefer: 'land' })).toMatchObject({ orient: 'land', cell: 40, track: true });
-  expect(fitBoard(near, M, { flat: false, trackRows: 1, prefer: 'port' })).toMatchObject({ orient: 'port', cell: 42 });
+  expect(fitBoard(near, M, { flat: false, trackRows: 1, prefer: 'port' })).toMatchObject({ orient: 'port', cell: 48 });
   // Far from a tie: the preference gives way.
-  expect(fitBoard({ w: 780, h: 900 }, M, { flat: false, trackRows: 1, prefer: 'land' })).toMatchObject({ orient: 'port', cell: 44 });
-  expect(fitBoard({ w: 1114, h: 640 }, M, { flat: false, trackRows: 1, prefer: 'port' })).toMatchObject({ orient: 'land', cell: 44 });
+  expect(fitBoard({ w: 780, h: 900 }, M, { flat: false, trackRows: 1, prefer: 'land' })).toMatchObject({ orient: 'port', cell: 48 });
+  expect(fitBoard({ w: 1400, h: 500 }, M, { flat: false, trackRows: 1, prefer: 'port' })).toMatchObject({ orient: 'land', cell: 48 });
 });
 
 test('the close-up window takes four fifths of the width', () => {

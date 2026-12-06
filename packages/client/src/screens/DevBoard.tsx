@@ -4,7 +4,7 @@ import { useState } from 'preact/hooks';
 import { Assist } from '../board/Assist';
 import { Board } from '../board/Board';
 import type { BoardPeg, TrackData } from '../board/Board';
-import { ASSIST_BELOW, moveAim } from '../board/geometry';
+import { ASSIST_BELOW, moveAim, smallestCell } from '../board/geometry';
 import type { Fit } from '../board/geometry';
 import { t } from '../i18n';
 import { prefs } from '../prefs';
@@ -99,7 +99,7 @@ export function DevBoard() {
         />
 
         <div class="dev__foot">
-          {fit && fit.cell < ASSIST_BELOW ? (
+          {fit && smallestCell(fit) < ASSIST_BELOW ? (
             <Assist grid={grid} orient={fit.orient} aim={aim} onMove={(dx, dy) => setAim((now) => moveAim(grid, fit.orient, now, dx, dy))} />
           ) : (
             <span class="note">{aim === null ? '--' : cellLabel(grid, aim)}</span>

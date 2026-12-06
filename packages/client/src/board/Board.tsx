@@ -2,7 +2,7 @@ import { cellColor, cellCount, cellLabel } from '@pocket-palette/core';
 import type { Grid, Shape } from '@pocket-palette/core';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { PegSprite } from '../ui/Peg';
-import { FRAME, GUTTER, HEADROOM, SLAB, TRACK_GAP, cellAtXY, cellXY, fanPegs, fitBoard, pegUnit, ringBox, trackRows } from './geometry';
+import { BOARD_SLAB, FRAME, GUTTER, HEADROOM, TRACK_GAP, cellAtXY, cellXY, fanPegs, fitBoard, leanOf, pegUnit, ringBox, trackRows } from './geometry';
 import type { Fit, Orient } from './geometry';
 import { Track } from './Track';
 import type { TrackData } from './Track';
@@ -25,7 +25,8 @@ export interface BoardPeg {
 const ORIGIN = FRAME + GUTTER;
 
 /**
- * The colour board: a tray of cells that leans back in 3D view, with pegs standing on it.
+ * The colour board: a tray of cells that leans back in 3D view and is seen in depth (what is far is smaller),
+ * with pegs standing on it.
  * It measures the room it is given and picks the orientation and cell size itself.
  * Cells are real buttons; tapping one only aims (`onAim`): placing is a separate, deliberate press.
  */
@@ -90,8 +91,11 @@ export function Board(p: {
   if (!measured) return <div class="board" ref={box} />;
 
   const u = pegUnit(cell);
-  const lean = (tilt * Math.PI) / 180;
-  const stageH = HEADROOM + fit.trayH * Math.cos(lean) + SLAB * Math.sin(lean);
+  // The tray turns around its near edge, which keeps its place and its size; the eye looks at the middle of that edge.
+  const seen = leanOf(fit.trayH, tilt);
+  const nearY = HEADROOM + seen.height;
+  const stageH = nearY + seen.slab;
+  const depth = seen.eye > 0 ? `;perspective:${seen.eye}px;perspective-origin:50% ${nearY}px` : '';
   const edge = cell >= 36 ? 4 : 3;
 
   /** Centre of a cell's painted square, in tray pixels. */
@@ -125,9 +129,9 @@ export function Board(p: {
 
   return (
     <div class="board" ref={box} style={`--u:${u}px;--edge:${edge}px`} data-orient={orient} data-flat={p.flat ? '' : undefined}>
-      <div class="board__stage" style={`width:${fit.trayW}px;height:${stageH}px;margin:${-stageH / 2}px 0 0 ${-fit.trayW / 2}px`}>
-        <div class="tray" style={`top:${HEADROOM}px;width:${fit.trayW}px;height:${fit.trayH}px;transform:rotateX(${tilt}deg)`}>
-          <span class="tray__slab" style={`height:${SLAB}px`} />
+      <div class="board__stage" style={`width:${fit.trayW}px;height:${stageH}px;margin:${-stageH / 2}px 0 0 ${-fit.trayW / 2}px${depth}`}>
+        <div class="tray" style={`top:${nearY - fit.trayH}px;width:${fit.trayW}px;height:${fit.trayH}px;transform-origin:50% 100%;transform:rotateX(${tilt}deg)`}>
+          <span class="tray__slab" style={`height:${BOARD_SLAB}px`} />
 
           <div class="tray__labels" aria-hidden="true" style={`left:${ORIGIN}px;top:${FRAME}px;height:${GUTTER}px;grid-template-columns:repeat(${nx},${cell - 2}px)`}>
             {Array.from({ length: nx }, (_, x) => {

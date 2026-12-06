@@ -1041,11 +1041,11 @@
 }
 
 /* ── placing pegs ──────────────────────────────────────────────────────────
-   Four bands: the top bar, whose turn it is, the board, and the bar the peg is placed from.
-   The board takes whatever the other three leave. */
+   Five bands: the top bar, whose turn it is, the clue, the board, and the bar the peg is placed from.
+   The board takes whatever the other four leave. */
 .play {
   display: grid;
-  grid-template: 'top' auto 'turn' auto 'board' minmax(0, 1fr) 'bar' auto / minmax(0, 1fr);
+  grid-template: 'top' auto 'turn' auto 'clue' auto 'board' minmax(0, 1fr) 'bar' auto / minmax(0, 1fr);
   overflow: hidden;
 }
 .play > .board {
@@ -1101,7 +1101,7 @@
 .play__turn {
   grid-area: turn;
   display: grid;
-  grid-template: 'face who clues clock order' auto / auto auto minmax(0, 1fr) auto auto;
+  grid-template: 'face who clock order' auto / auto minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 6px 12px;
   min-height: 68px;
@@ -1135,19 +1135,27 @@
   line-height: 1.25;
   color: var(--moss);
 }
+/* The clue: large letters in the middle of a band of its own. `--len` is how many letters wide it is, and
+   `--room` the width a clue has: a long clue is set smaller, so that it is read whole on one line where it can be. */
 .play__clues {
-  grid-area: clues;
+  grid-area: clue;
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 2px;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0 28px;
   min-width: 0;
+  padding: 0 16px 6px;
+  --room: min(100vw - 130px, 1000px);
+  --most: clamp(34px, 5vw, 56px);
 }
 .clue {
+  --len: 4;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   min-width: 0;
+  max-width: 100%;
 }
 .clue__n {
   flex: none;
@@ -1158,21 +1166,26 @@
   font-weight: 700;
   white-space: nowrap;
 }
+/* The clue before this one: still there to read, at half the size. */
 .clue__text {
   min-width: 0;
   font-family: var(--thai);
   font-weight: 700;
-  font-size: 16px;
-  line-height: 1.15;
+  font-size: clamp(16px, calc(var(--most) / 2), 26px);
+  line-height: 1.2;
   color: var(--moss);
+  text-align: center;
   overflow-wrap: anywhere;
 }
 .clue--now .clue__n {
   background: var(--ink);
 }
 .clue--now .clue__text {
-  font-size: 24px;
+  font-size: clamp(20px, calc(var(--room) / (var(--len) * 0.66)), var(--most));
   color: var(--ink);
+}
+.clue--none .clue__text {
+  color: var(--leaf);
 }
 .play__clock {
   grid-area: clock;
@@ -1258,6 +1271,12 @@
 .play__hint--done {
   color: var(--ink);
   font-weight: 700;
+}
+/* With the D-pad in the bar there is room for the hint only on a wide screen. */
+@media (max-width: 1099px) {
+  .play__hint--beside {
+    display: none;
+  }
 }
 .play__acts {
   display: flex;
@@ -1383,17 +1402,8 @@
   cursor: default;
 }
 
-/* Tablets held upright: the clue gets a line of its own under the turn. */
+/* Tablets held upright. */
 @media (max-width: 1023px) {
-  .play__turn {
-    grid-template: 'face who clock order' auto 'clues clues clues clues' auto / auto minmax(0, 1fr) auto auto;
-  }
-  .play__clues {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px 16px;
-  }
   .play__go {
     min-width: 180px;
   }
@@ -1426,10 +1436,10 @@
     display: none;
   }
   .play__turn {
-    grid-template: 'face who clock' auto 'clues clues clues' auto / auto minmax(0, 1fr) auto;
+    grid-template: 'face who clock' auto / auto minmax(0, 1fr) auto;
     gap: 4px 10px;
     min-height: 0;
-    padding: 6px 12px 4px;
+    padding: 6px 12px 2px;
   }
   .play__face {
     width: 30px;
@@ -1445,14 +1455,16 @@
   .play__name {
     font-size: 20px;
   }
+  .play__clues {
+    gap: 0 16px;
+    padding: 0 12px 4px;
+    --room: calc(100vw - 64px);
+  }
+  .clue {
+    gap: 8px;
+  }
   .clue__word {
     display: none;
-  }
-  .clue__text {
-    font-size: 15px;
-  }
-  .clue--now .clue__text {
-    font-size: 20px;
   }
   .play__bar {
     gap: 10px;
@@ -1479,7 +1491,13 @@
 /* A phone on its side: the board on the left, everything else in a column on the right. */
 @media (max-height: 519px) and (min-width: 560px) {
   .play {
-    grid-template: 'top top' auto 'board turn' auto 'board bar' minmax(0, 1fr) / minmax(0, 1fr) 248px;
+    grid-template: 'top top' auto 'board turn' auto 'board clue' auto 'board bar' minmax(0, 1fr) / minmax(0, 1fr) 248px;
+  }
+  /* The clue is in the middle of the column beside the board, as large as that column lets it be. */
+  .play__clues {
+    padding: 2px 10px 0;
+    --room: 190px;
+    --most: 30px;
   }
   .play > .board {
     margin: 0 4px 0 12px;
@@ -2490,7 +2508,7 @@ button.lseat {
 }
 @media (min-width: 1280px) and (min-height: 640px) {
   .play--table {
-    grid-template: 'top top' auto 'turn turn' auto 'board side' minmax(0, 1fr) 'bar bar' auto / minmax(0, 1fr) 236px;
+    grid-template: 'top top' auto 'turn turn' auto 'clue clue' auto 'board side' minmax(0, 1fr) 'bar bar' auto / minmax(0, 1fr) 236px;
   }
   .play--table > .board {
     margin-right: 12px;

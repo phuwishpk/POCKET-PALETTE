@@ -233,18 +233,19 @@ test('placing together: pegs stay hidden, a placed peg can be moved, the last pe
   for (const page of [b, c, d]) expect(leaks(framesOf(page))).toEqual([]);
 });
 
-test('with stacking forbidden a taken cell is refused on the spot, and so is a second peg on one’s own first', async ({ browser }, info) => {
-  const phone = ['phone', 'phone-land'].includes(sizeOf(info));
+test('with stacking forbidden a taken cell is refused on the spot, and so is a second peg on one’s own first', async ({ browser }) => {
   const [a, b, c] = (await startedRoom(browser, 3, { ...NO_CLOCK, ...NO_SHARING })) as [Page, Page, Page];
+  // The bar holds the pad and the loupe (the board leans: its far cells are small). Beside them it has room for words only on a wide screen.
+  const roomy = c.viewportSize()!.width >= 1100;
   await pick(a);
   await clue(a, 1, 'ทะเล');
 
   await placeAt(b, 'C11');
   await expect(turn(c)).toContainText('FAH');
-  // The cell shows its peg. Where the bar has room for words it says so before anything is pressed
-  // (a phone's bar holds the pad and the loupe instead), and on every screen the press is answered at once.
+  // The cell shows its peg. Where the bar has room for words it says so before anything is pressed,
+  // and on every screen the press is answered at once.
   await cell(c, 'C11').click();
-  if (!phone) await expect(c.getByText('ช่องนี้มีหมากแล้ว เลือกช่องอื่น')).toBeVisible();
+  if (roomy) await expect(c.getByText('ช่องนี้มีหมากแล้ว เลือกช่องอื่น')).toBeVisible();
   await placeButton(c).click();
   await expect(c.getByRole('alert')).toHaveText('ช่องนี้มีหมากแล้ว');
   await expect(turn(a)).toContainText('FAH');
@@ -597,9 +598,9 @@ test('a wide screen lists who is doing what, beside the board', async ({ browser
     await expect(row(page, 'TON')).not.toContainText('OFFLINE');
   }
   await expect(pausedSheet(a)).toHaveCount(0);
-  // The list takes nothing from the board: FAH's cells are still big enough for a fingertip, with no help called in.
+  // The list takes nothing from the board: the cells of its near row are still as big as a fingertip.
   await expect(placeButton(c)).toBeVisible();
-  await expect(c.locator('.assist')).toHaveCount(0);
+  expect((await cell(c, 'L12').boundingBox())!.width).toBeGreaterThanOrEqual(40);
   await expectSoundLayout(a, { fits: true });
   await expectSoundLayout(c, { fits: true });
 });
@@ -611,8 +612,8 @@ test('the board keeps its size on a tablet lying down: the list of players is in
   await clue(a, 1, 'ทะเล');
   await expect(placeButton(b)).toBeVisible();
   for (const page of [a, b]) await expect(page.getByRole('list', { name: 'ผู้เล่น', exact: true })).toHaveCount(0);
-  // Cells big enough for a fingertip: the pad and the loupe that stand in for small ones are not called in.
-  await expect(b.locator('.assist')).toHaveCount(0);
+  // The cells of the near row are as big as a fingertip (the far ones are small on a board that leans: the pad is there for them).
+  expect((await cell(b, 'L12').boundingBox())!.width).toBeGreaterThanOrEqual(40);
   // Who is doing what is still said, by the pegs in the strip above the board.
   await expect(b.getByRole('img', { name: /TON กำลังปัก, FAH รออยู่/ })).toBeVisible();
 });

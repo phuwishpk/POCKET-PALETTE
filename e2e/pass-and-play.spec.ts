@@ -383,6 +383,47 @@ test('a three-player game runs to the winner', async ({ page }) => {
   await expect(page.getByTestId('winner')).toHaveText('FAH');
 });
 
+test('the clue stands large in the middle, between whose turn it is and the board', async ({ page }, info) => {
+  await setupGame(page, { goal: 30, players: 3 });
+  await pickFirstOption(page, 'ทะเล');
+  const text = page.getByTestId('clue-1');
+  await expect(text).toHaveText('ทะเล');
+  const band = (await page.locator('.play__clues').boundingBox())!;
+  const clue = (await page.locator('.clue').boundingBox())!;
+  const size = await text.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  // The number and the word stand together in the middle of their band.
+  expect(Math.abs(clue.x + clue.width / 2 - (band.x + band.width / 2))).toBeLessThanOrEqual(1);
+
+  if (info.project.name === 'phone-land') {
+    // A phone on its side: the board has the left, and the clue is in the middle of the column beside it.
+    expect(size).toBeGreaterThanOrEqual(26);
+    return;
+  }
+  const view = page.viewportSize()!;
+  expect(size).toBeGreaterThanOrEqual(34);
+  expect(Math.abs(band.x + band.width / 2 - view.width / 2)).toBeLessThanOrEqual(1);
+  const turn = (await page.locator('.play__turn').boundingBox())!;
+  const board = (await page.locator('.play > .board').boundingBox())!;
+  expect(band.y).toBeGreaterThanOrEqual(turn.y + turn.height - 1);
+  expect(band.y + band.height).toBeLessThanOrEqual(board.y + 1);
+});
+
+test('a clue as long as a clue may be is still read whole, and smaller', async ({ page }) => {
+  const long = 'กขคงจฉชซญดตถทธนบปผฝพฟภมย';
+  await setupGame(page, { goal: 30, players: 3 });
+  await pickFirstOption(page, long);
+  const text = page.getByTestId('clue-1');
+  await expect(text).toHaveText(long);
+  const band = (await page.locator('.play__clues').boundingBox())!;
+  const box = (await text.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(band.x);
+  expect(box.x + box.width).toBeLessThanOrEqual(band.x + band.width + 1);
+  // Nothing of it is cut, and it does not push the page sideways.
+  expect(await text.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(await text.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(18);
+});
+
 test('reload mid-round resumes without showing the target', async ({ page }) => {
   await setupGame(page, { goal: 30, players: 3 });
   const label = await pickFirstOption(page, 'ทะเล');

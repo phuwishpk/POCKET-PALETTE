@@ -7,3 +7,4 @@ e2e/shots/
 .DS_Store
 .markdown-collab/
 .superpowers/
+.env

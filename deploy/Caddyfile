@@ -1,0 +1,7 @@
+{$DOMAIN} {
+	encode zstd gzip
+	# Browsers keep to https for this site for a year.
+	header Strict-Transport-Security "max-age=31536000"
+	# The pages, the health check and the socket (wss://) all go to the game.
+	reverse_proxy game:8080
+}

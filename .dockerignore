@@ -1,0 +1,14 @@
+# Nothing built or downloaded on this machine goes into the image: it builds its own.
+**/node_modules
+**/dist
+.git
+.vscode
+.superpowers
+.markdown-collab
+data
+test-results
+playwright-report
+e2e
+docs
+packages/*/test
+**/.env

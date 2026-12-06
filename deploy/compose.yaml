@@ -1,0 +1,41 @@
+# The game behind Caddy, which gets and renews the https certificate for DOMAIN by itself.
+#   cp .env.example .env      (and put your domain in it)
+#   docker compose up -d --build
+name: pocket-palette
+
+services:
+  game:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    restart: unless-stopped
+    # No port is published: only the proxy below reaches the game.
+    expose:
+      - "8080"
+    volumes:
+      - game-data:/data
+    stop_grace_period: 10s
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      game:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:?put DOMAIN=your.domain in deploy/.env (see .env.example)}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  # The rooms under way.
+  game-data:
+  # The certificates. Keep it: a new one cannot be asked for too often.
+  caddy-data:
+  caddy-config:

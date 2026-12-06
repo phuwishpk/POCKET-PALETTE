@@ -287,6 +287,24 @@ describe('limits', () => {
     expect(hub.connect('10.0.0.1', connect(hub, '10.0.0.3'))).toBeNull();
   });
 
+  test('a socket closed by the hub keeps its address slot until its session ends', () => {
+    const { hub } = newHub({ limits: { socketsPerIp: 2 } });
+    const ip = '10.0.0.1';
+    const { wires } = hubRoom(hub, 2, ip);
+    const [host, closed] = wires;
+    for (let i = 0; i < 3; i++) closed.say('[]');
+    expect(closed.closed).toBe('strikes');
+    expect(player(host, 's2').connected).toBe(false);
+    closed.say({ t: 'ping' });
+    expect(closed.late).toBe(0);
+    expect(hub.connect(ip, peer())).toBeNull();
+
+    closed.session.end();
+    closed.session.end();
+    expect(hub.connect(ip, peer())).not.toBeNull();
+    expect(hub.connect(ip, peer())).toBeNull();
+  });
+
   test('the server takes so many rooms and no more', () => {
     const { hub, clock } = newHub({ limits: { rooms: 2 } });
     const a = open(hub, { t: 'create', v: 1, name: 'MALI' }, '10.0.0.1');

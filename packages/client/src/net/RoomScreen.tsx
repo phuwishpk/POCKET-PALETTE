@@ -193,6 +193,7 @@ export function RoomScreen({ code, sub }: { code: string; sub: RoomSub }) {
   } else if (sub === 'peg') {
     const others = view.players.filter((p) => p.id !== you.id);
     const save = (look: Look): void => {
+      if (link.value.phase !== 'on') return;
       // One request says it all: a ready-made head is chosen by its shape, anything else is a drawing.
       if (look.art !== null) {
         if (look.art !== you.art) act({ type: 'setArt', art: look.art });
@@ -210,6 +211,7 @@ export function RoomScreen({ code, sub }: { code: string; sub: RoomSub }) {
         problem={(art) => artProblem(art, you.shape, others)}
         onSave={save}
         back={home}
+        online={l.phase === 'on'}
       />
     );
   } else {

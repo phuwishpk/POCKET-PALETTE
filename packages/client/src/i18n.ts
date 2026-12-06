@@ -311,7 +311,7 @@ const TEXT: Record<string, [string, string]> = {
   'net.connecting': ['กำลังเชื่อมต่อ', 'Connecting'],
   'net.retrying': ['สัญญาณหลุด กำลังต่อใหม่', 'Connection lost. Reconnecting.'],
   'end.kicked': ['คุณถูกเชิญออกจากห้อง', 'The host removed you from the room'],
-  'end.expired': ['ห้องนี้หมดอายุแล้ว เพราะไม่มีใครอยู่นานเกินไป', 'This room has expired: nobody was in it for too long'],
+  'end.expired': ['ห้องนี้ปิดแล้ว เพราะไม่มีผู้เล่นเหลืออยู่ หรือไม่มีใครอยู่นานเกินไป', 'This room has closed: no player is left in it, or nobody was in it for too long'],
   'end.no-room': ['ไม่พบห้องนี้ รหัสอาจผิด หรือห้องปิดไปแล้ว', 'No such room. The code may be wrong, or the room has closed.'],
   'end.replaced': ['ที่นั่งนี้ถูกเปิดจากแท็บหรือเครื่องอื่น', 'This seat was opened in another tab or on another device'],
   'end.unreachable': ['ต่อเซิร์ฟเวอร์ไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่', 'The server cannot be reached. Check the connection and try again.'],

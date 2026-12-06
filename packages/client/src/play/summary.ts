@@ -53,6 +53,17 @@ export function placeProblem(v: View, cell: number): 'own-cell' | 'cell-taken' |
   return null;
 }
 
+/** The place-button label key and aim-hint key when `seat` aims at `aim`. */
+export function aimCopy(v: View, seat: string | null, aim: number | null): { button: 'play.place' | 'play.place.stack'; hint: string } {
+  const round = v.round;
+  const forbid = v.settings.stack === 'forbid';
+  if (aim === null || !round) return { button: 'play.place', hint: 'play.aim.none' };
+  if (seat !== null && round.pegs.some((peg) => peg.cell === aim && peg.playerId === seat)) return { button: 'play.place', hint: 'err.own-cell' };
+  const shared = round.pegs.some((peg) => peg.cell === aim);
+  if (shared) return { button: forbid ? 'play.place' : 'play.place.stack', hint: forbid ? 'play.aim.taken' : 'play.aim.shared' };
+  return { button: 'play.place', hint: forbid ? 'play.aim.one' : 'play.aim.free' };
+}
+
 export type SeatState = 'caller' | 'done' | 'now' | 'next';
 
 /**

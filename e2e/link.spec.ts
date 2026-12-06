@@ -914,3 +914,32 @@ test('a page of an older build loads the new one once, and says so when that has
   expect(loads).toBe(2);
   await expect(seats(a)).toHaveText(['MALI']);
 });
+
+test('a character drawn while the line is down stays in the editor and saves once the line is back', async ({ browser }) => {
+  const a = await device(browser);
+  const line = await onTheLine(a);
+  await host(browser, 'MALI', a);
+  const code = await codeOf(a);
+  const b = await guest(browser, code, 'TON');
+
+  await myPeg(a).click();
+  await expect(a).toHaveURL(at(`/r/${code}/peg`));
+  await drawBlock(a);
+  const save = a.getByRole('button', { name: /SAVE/ });
+  await expect(save).toBeEnabled();
+
+  line.down(true);
+  line.cut();
+  await expect(save).toBeDisabled();
+  await expect(a.locator('.char__side').getByRole('status')).toContainText('กำลังต่อใหม่');
+  await expect(a).toHaveURL(at(`/r/${code}/peg`));
+
+  line.down(false);
+  await a.evaluate(() => dispatchEvent(new Event('online')));
+  // The editor has no badge for the line: the note going and SAVE coming back are how it says so.
+  await expect(save).toBeEnabled();
+  await expect(a.locator('.char__side').getByRole('status')).toHaveCount(0);
+  await save.click();
+  await expect(a).toHaveURL(at(`/r/${code}`));
+  for (const page of [a, b]) await expect(pegOf(page, 'MALI')).toHaveAttribute('data-art', BLOCK);
+});

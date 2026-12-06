@@ -9,7 +9,7 @@ import { ASSIST_BELOW, moveAim, smallestCell } from '../board/geometry';
 import type { Fit } from '../board/geometry';
 import { rememberOrient } from '../board/orient';
 import { listOf, t } from '../i18n';
-import { seatStates } from '../play/summary';
+import { aimCopy, seatStates } from '../play/summary';
 import { prefs } from '../prefs';
 import { Btn, Chip, Ticks } from '../ui/controls';
 import { useMedia, usePageVisible } from '../ui/hooks';
@@ -251,9 +251,8 @@ export function Play(p: {
   }
   if (me && aim !== null) pegs.push({ key: 'aim', shape: me.shape, art: me.art, cell: aim, ghost: true, tag: me.name });
 
-  const forbid = view.settings.stack === 'forbid';
-  const shared = aim !== null && round.pegs.some((peg) => peg.cell === aim);
-  const placeLabel = shared && !forbid ? t('play.place.stack') : t('play.place');
+  const aimedCopy = aimCopy(view, me?.id ?? null, aim);
+  const placeLabel = t(aimedCopy.button);
   const canUndo = round.done.length > 0;
   // On a board that leans, the far cells are the small ones: they decide.
   const assist = fit !== null && smallestCell(fit) < ASSIST_BELOW;
@@ -266,9 +265,7 @@ export function Play(p: {
     if (placed && owedNames.length > 0) hint = t('play.placed.wait', { names: listOf(owedNames) });
     else if (turn) hint = turn.id !== p.seat ? t('play.wait', { name: turn.name }) : '';
     else if (owedNames.length > 0) hint = t('play.wait', { name: listOf(owedNames) });
-  } else if (aim === null) hint = t('play.aim.none');
-  else if (shared) hint = t(forbid ? 'play.aim.taken' : 'play.aim.shared');
-  else hint = t(forbid ? 'play.aim.one' : 'play.aim.free');
+  } else hint = t(aimedCopy.hint);
 
   /** A typed clue is shown; a clue that was only spoken is mentioned once, for the newest one. */
   const clues = round.clues.map((text, i) => ({ n: i + 1, text })).filter((clue) => clue.text !== '' || clue.n === round.clues.length);

@@ -39,6 +39,8 @@ export function Character(p: {
   problem: (art: string) => 'art-invalid' | 'art-taken' | null;
   onSave: (look: Look) => void;
   back: string;
+  /** False while an online room is reconnecting: keep the drawing and hold off saving until the line returns. */
+  online?: boolean;
 }) {
   const [canvas, setCanvas] = useState(() => artOf(p));
   const [brush, setBrush] = useState<Tone>(1);
@@ -52,12 +54,13 @@ export function Character(p: {
   /** A press has painted its dot already: the click that ends the same press must not paint it again. */
   const pressed = useRef(false);
 
+  const online = p.online !== false;
   // A canvas that shows a ready-made head means "I want that head", not a drawing of it.
   const stock = SHAPES.find((shape) => STOCK_ART[shape] === canvas) ?? null;
   const problem = stock === null ? p.problem(canvas) : p.lockedShapes.includes(stock) ? 'art-taken' : null;
 
   const save = (): void => {
-    if (problem === null) p.onSave(stock === null ? { shape: p.shape, art: canvas } : { shape: stock, art: null });
+    if (online && problem === null) p.onSave(stock === null ? { shape: p.shape, art: canvas } : { shape: stock, art: null });
   };
 
   /** Touching a dot that already has the brush's tone rubs it out. */
@@ -226,12 +229,16 @@ export function Character(p: {
             </div>
 
             <div class="page__end page__end--fill">
-              {problem !== null && (
+              {problem !== null ? (
                 <p class="note note--alert" role="status">
                   {t(`char.${problem}`)}
                 </p>
-              )}
-              <Btn kind="solid" big raised disabled={problem !== null} onClick={save}>
+              ) : !online ? (
+                <p class="note note--alert" role="status">
+                  {t('net.retrying')}
+                </p>
+              ) : null}
+              <Btn kind="solid" big raised disabled={problem !== null || !online} onClick={save}>
                 SAVE
                 <span class="btn__note">{t('char.save')}</span>
               </Btn>

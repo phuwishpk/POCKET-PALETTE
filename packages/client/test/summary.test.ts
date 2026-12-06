@@ -1,7 +1,7 @@
 import { apply, cellOf, createGame, gridOf, reduce, viewFor } from '@pocket-palette/core';
 import type { Action, GameState, Settings, View } from '@pocket-palette/core';
 import { expect, test } from 'vitest';
-import { placeProblem, revealRows, ringAt, scoresBefore, seatStates, standings, stepScores } from '../src/play/summary';
+import { aimCopy, placeProblem, revealRows, ringAt, scoresBefore, seatStates, standings, stepScores } from '../src/play/summary';
 
 const M = gridOf('M');
 const TARGET = cellOf(M, 10, 5);
@@ -182,4 +182,26 @@ test('pawns walk from the old score to the new one, one cell at a time', () => {
   expect(stepScores(final, final)).toBeNull();
   // A score never walks backwards: a player who left the list is dropped, not rewound.
   expect(stepScores({ p1: 5 }, { p1: 2 })).toEqual({ p1: 2 });
+});
+
+test('aiming at your own first peg warns with own-cell and does not offer to stack', () => {
+  const s = play(
+    started(),
+    { type: 'pickTarget', playerId: 'p1', index: 0 },
+    { type: 'submitClue', playerId: 'p1', text: '' },
+    { type: 'placePeg', playerId: 'p2', cell: TARGET },
+    { type: 'placePeg', playerId: 'p3', cell: TARGET + 1 },
+    { type: 'next', by: 'p1' },
+    { type: 'submitClue', playerId: 'p1', text: '' },
+  );
+  const v = viewFor(s, null);
+  expect(aimCopy(v, 'p2', null)).toEqual({ button: 'play.place', hint: 'play.aim.none' });
+  expect(aimCopy(v, 'p2', TARGET)).toEqual({ button: 'play.place', hint: 'err.own-cell' });
+  expect(aimCopy(v, 'p2', TARGET + 1)).toEqual({ button: 'play.place.stack', hint: 'play.aim.shared' });
+  expect(aimCopy(v, 'p2', TARGET + 2)).toEqual({ button: 'play.place', hint: 'play.aim.free' });
+
+  const forbid = viewFor({ ...s, settings: { ...s.settings, stack: 'forbid' } }, null);
+  expect(aimCopy(forbid, 'p2', TARGET)).toEqual({ button: 'play.place', hint: 'err.own-cell' });
+  expect(aimCopy(forbid, 'p2', TARGET + 1)).toEqual({ button: 'play.place', hint: 'play.aim.taken' });
+  expect(aimCopy(forbid, 'p2', TARGET + 2)).toEqual({ button: 'play.place', hint: 'play.aim.one' });
 });

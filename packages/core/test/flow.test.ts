@@ -129,6 +129,26 @@ test('clues and names', () => {
   expect(checkName('a​b\tc')).toBe('ab c'); // invisible characters cannot disguise a duplicate
 });
 
+test.each([
+  ['ที่นั่ง', 'ที่นั่ง'],
+  ['กุ้ง', 'กุ้ง'],
+  ['ผู้', 'ผู้'],
+  ['สิ์', 'สิ์'],
+  ['ก' + '\u0E49'.repeat(10), 'ก\u0E49\u0E49\u0E49'],
+  ['\u0E49ก', 'ก'],
+  ['ก \u0E49ข', 'ก ข'],
+  ['ก \u0E49 ข', 'ก ข'],
+  ['\u0E49', null],
+  ['x' + '\u0301'.repeat(10), 'x\u0301\u0301\u0301'],
+  ['e\u0301', 'é'],
+  ['ก\u0E38\u0E49\u0E4C\u0E49ข\u0E38\u0E49\u0E4C', 'ก\u0E38\u0E49\u0E4Cข\u0E38\u0E49\u0E4C'],
+  ['x\u093E\u20DD\u0301\u20DD', 'x\u093E\u20DD\u0301'],
+  ['👍🏽😀', '👍🏽😀'],
+])('names and clues keep at most three marks per base: %j', (raw, cleaned) => {
+  expect(checkName(raw)).toBe(cleaned);
+  expect(checkClue(raw, 2, true)).toBe(cleaned);
+});
+
 test('a name nobody can see is no name, and unseen characters cannot tell two names apart', () => {
   // Fillers that show as a gap, and marks that show as nothing at all.
   const unseen = ['ㅤ', 'ᅟᅠ', 'ﾠ', '⠀⠀', '͏', '️', '\u{E0100}', '឴឵', '᠋', ' ㅤ​⠀ '];

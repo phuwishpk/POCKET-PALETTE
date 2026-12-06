@@ -54,6 +54,7 @@ interface Conn {
   strikes: number;
   messages: Counter;
   done: boolean;
+  ended: boolean;
 }
 
 /**
@@ -145,6 +146,7 @@ export class Hub {
       strikes: 0,
       messages: new Counter(this.limits.messages, MESSAGE_WINDOW_MS, this.clock),
       done: false,
+      ended: false,
     };
     this.conns.add(c);
     return { receive: (raw) => this.receive(c, raw), end: () => this.finish(c, null) };
@@ -188,12 +190,16 @@ export class Hub {
 
   /** The connection is over. `why` is what to tell it when it is the server that ends it. */
   private finish(c: Conn, why: Closed | null): void {
+    // A closing socket still occupies its address slot until the transport reports its end.
+    if (why === null && !c.ended) {
+      c.ended = true;
+      const open = (this.perIp.get(c.ip) ?? 1) - 1;
+      if (open > 0) this.perIp.set(c.ip, open);
+      else this.perIp.delete(c.ip);
+    }
     if (c.done) return;
     c.done = true;
     this.conns.delete(c);
-    const open = (this.perIp.get(c.ip) ?? 1) - 1;
-    if (open > 0) this.perIp.set(c.ip, open);
-    else this.perIp.delete(c.ip);
     if (c.entry !== null) {
       // A seat waits for its player; a room that has let this connection go no longer knows it.
       c.entry.room.drop(c.peer);
@@ -203,7 +209,7 @@ export class Hub {
     try {
       c.socket.close(why);
     } catch {
-      // It is gone either way.
+      // The transport still reports when the socket ends.
     }
   }
 

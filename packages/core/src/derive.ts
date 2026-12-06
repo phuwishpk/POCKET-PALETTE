@@ -20,7 +20,9 @@ const UNSEEN = /[\p{Cf}\p{Default_Ignorable_Code_Point}]/gu;
 
 /** What is left of a text for the eye: gaps become spaces, unseen characters go, runs of whitespace collapse. */
 const tidy = (raw: string): string =>
-  raw.normalize('NFC').replace(GAPS, ' ').replace(UNSEEN, '').replace(/[\p{Cc}\s]+/gu, ' ').trim();
+  raw.normalize('NFC').replace(GAPS, ' ').replace(UNSEEN, '').replace(/[\p{Cc}\s]+/gu, ' ')
+    // Three marks allow Thai stacks without letting one grapheme overrun its line.
+    .replace(/(^| )\p{M}+/gu, '$1').replace(/(\p{M}{3})\p{M}+/gu, '$1').replace(/ +/g, ' ').trim();
 
 /** A displayable player name of at most NAME_MAX characters, or null when nothing is left. */
 export function checkName(raw: unknown): string | null {

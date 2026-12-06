@@ -29,8 +29,9 @@ export function sfx(kind: Sfx): void {
   if (!prefs.peek().sound) return;
   try {
     ctx ??= new AudioContext();
-    // Browsers keep audio suspended until the first tap; every sound here follows one.
-    if (ctx.state === 'suspended') void ctx.resume();
+    // Browsers keep audio suspended until the first tap; iOS Safari also uses 'interrupted' after a call or screen lock.
+    const state: string = ctx.state;
+    if (state === 'suspended' || state === 'interrupted') void ctx.resume();
     let at = ctx.currentTime;
     for (const [freq, seconds] of TUNES[kind]) {
       const osc = ctx.createOscillator();

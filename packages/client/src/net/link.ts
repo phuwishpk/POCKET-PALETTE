@@ -377,11 +377,15 @@ export function sit(me: Me): void {
 /**
  * Ask the room for something. The number returned comes back in `refusal` if the server says no.
  * A press made while the line is down is not kept for later: by then the table may look different.
+ * A press that goes out is followed by a question, so that a line that has died in silence is found out in three seconds.
  */
 export function act(a: WireAction): number {
   lastId += 1;
   if (state.value.refusal !== null) set({ refusal: null });
-  if (bound) say({ t: 'act', id: lastId, a });
+  if (!bound) return lastId;
+  say({ t: 'act', id: lastId, a });
+  // A line can be dead without having said so: the press would be lost and nobody told. Ask with it.
+  ask(WAKE_MS);
   return lastId;
 }
 

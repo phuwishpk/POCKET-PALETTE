@@ -534,7 +534,7 @@ test('the countdown is on this device clock', () => {
 test('a refused action is reported with its id', () => {
   const s = seatedIn();
   const id = act({ type: 'placePeg', cell: 5 });
-  expect(s.sent.at(-1)).toEqual({ t: 'act', id, a: { type: 'placePeg', cell: 5 } });
+  expect(s.sent.at(-2)).toEqual({ t: 'act', id, a: { type: 'placePeg', cell: 5 } });
   s.say({ t: 'error', code: 'not-your-turn', id });
   expect(link.value.refusal).toEqual({ id, code: 'not-your-turn' });
   expect(link.value.fault).toBeNull();
@@ -543,7 +543,7 @@ test('a refused action is reported with its id', () => {
   // The next press is a new question: the old answer goes.
   const next = act({ type: 'start' });
   expect(next).toBeGreaterThan(id);
-  expect(s.sent.at(-1)).toEqual({ t: 'act', id: next, a: { type: 'start' } });
+  expect(s.sent.at(-2)).toEqual({ t: 'act', id: next, a: { type: 'start' } });
   expect(link.value.refusal).toBeNull();
 
   // A complaint that names no action is about the connection.
@@ -577,7 +577,7 @@ test('a press while the line is down is not saved up for later', () => {
 
   const again = act({ type: 'placePeg', cell: 8 });
   expect(again).toBeGreaterThan(early);
-  expect(line().sent).toEqual([RESUME, { t: 'act', id: again, a: { type: 'placePeg', cell: 8 } }]);
+  expect(line().sent).toEqual([RESUME, { t: 'act', id: again, a: { type: 'placePeg', cell: 8 } }, { t: 'ping' }]);
 });
 
 test('what comes down the line is read as data, and what is no message changes nothing', () => {
@@ -685,6 +685,43 @@ test('an answer within three seconds keeps the line', () => {
   expect(link.value.phase).toBe('on');
   expect(s.closed).toBe(false);
   expect(sockets).toHaveLength(1);
+});
+
+test('a press on a line that has gone silent is found out within three seconds', () => {
+  const s = seatedIn();
+  clock.advance(5_000);
+  const id = act({ type: 'placePeg', cell: 5 });
+  // The press goes out with a question behind it: whatever the server says next shows the line lives.
+  expect(s.sent.slice(-2)).toEqual([{ t: 'act', id, a: { type: 'placePeg', cell: 5 } }, { t: 'ping' }]);
+  clock.advance(2_999);
+  expect(link.value.phase).toBe('on');
+  expect(s.closed).toBe(false);
+  clock.advance(1);
+  expect(s.closed).toBe(true);
+  expect(link.value.phase).toBe('retrying');
+  clock.advance(500);
+  line().open();
+  expect(line().sent).toEqual([RESUME]);
+});
+
+test('a press the server answers keeps the line', () => {
+  const s = seatedIn();
+  act({ type: 'placePeg', cell: 5 });
+  clock.advance(2_999);
+  s.say({ t: 'view', view: aView(), left: null });
+  clock.advance(10_000);
+  expect(link.value.phase).toBe('on');
+  expect(s.closed).toBe(false);
+  expect(sockets).toHaveLength(1);
+});
+
+test('a press while the line is down asks nothing of it', () => {
+  const s = seatedIn();
+  s.drop();
+  const waiting = clock.pending;
+  act({ type: 'placePeg', cell: 6 });
+  expect(clock.pending).toBe(waiting);
+  expect(pings(s)).toBe(0);
 });
 
 test('checking again and again neither puts the verdict off nor waits longer than the shortest check', () => {

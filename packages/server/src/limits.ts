@@ -23,6 +23,37 @@ export const DEFAULT_LIMITS: Limits = { rooms: 200, socketsPerIp: 20, creates: 6
 /** For the browser tests, which play every part from one address. Junk still gets a connection closed. */
 export const NO_LIMITS: Limits = { rooms: Infinity, socketsPerIp: Infinity, creates: Infinity, misses: Infinity, messages: Infinity, strikes: 3, watchers: 24 };
 
+/** The setting of each limit that can be changed where the server runs, with the least and the most it may be. */
+const SETTINGS: readonly (readonly [name: string, limit: Exclude<keyof Limits, 'strikes'>, min: number])[] = [
+  ['PP_ROOMS', 'rooms', 1],
+  ['PP_SOCKETS_PER_IP', 'socketsPerIp', 1],
+  ['PP_CREATES', 'creates', 1],
+  ['PP_MISSES', 'misses', 1],
+  // A page at the table asks every twenty seconds and with every press: under ten it could not be played.
+  ['PP_MESSAGES', 'messages', 10],
+  ['PP_WATCHERS', 'watchers', 0],
+];
+const MOST = 1_000_000;
+
+/**
+ * The limits a server keeps, from its environment: the usual ones (or none that count per address, with
+ * `PP_LIMITS=off`), and over those any that has a setting of its own. Visitors who reach the server through one
+ * address (a proxy of someone else's, a school's network) are counted as one: these settings are for that.
+ * Throws an error whose message names the setting that makes no sense.
+ */
+export function limitsFrom(env: Readonly<Record<string, string | undefined>>): Limits {
+  const base = env.PP_LIMITS || 'default';
+  if (base !== 'default' && base !== 'off') throw new Error(`PP_LIMITS must be one of default, off, not "${base}"`);
+  const limits = { ...(base === 'off' ? NO_LIMITS : DEFAULT_LIMITS) };
+  for (const [name, limit, min] of SETTINGS) {
+    const raw = env[name];
+    if (raw === undefined || raw === '') continue;
+    if (!/^\d{1,7}$/.test(raw) || Number(raw) < min || Number(raw) > MOST) throw new Error(`${name} must be a whole number from ${min} to ${MOST}, not "${raw}"`);
+    limits[limit] = Number(raw);
+  }
+  return limits;
+}
+
 export const CREATE_WINDOW_MS = 600_000;
 export const MISS_WINDOW_MS = 600_000;
 export const MESSAGE_WINDOW_MS = 10_000;

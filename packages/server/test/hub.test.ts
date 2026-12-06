@@ -251,6 +251,31 @@ describe('limits', () => {
     expect(open(hub, { t: 'watch', v: 1, room: codes[0] }, mine).sent[0]).toEqual({ t: 'watching', room: codes[0] });
   });
 
+  test('an address shut out for wrong codes still lets a seat holder back in, and tells a guesser nothing', () => {
+    // Players behind one address (a school, a phone network, a proxy of someone else's) share its count of wrong codes.
+    const { hub } = newHub();
+    const mine = '10.0.0.1';
+    const host = open(hub, { t: 'create', v: 1, name: 'MALI' }, mine);
+    const { room, token } = joined(host);
+    const scanner = connect(hub, mine);
+    for (let i = 0; i < 30; i++) scanner.say({ t: 'watch', v: 1, room: other(room) });
+    expect(scanner.sent.at(-1)).toEqual({ t: 'error', code: 'no-room' });
+    scanner.say({ t: 'watch', v: 1, room });
+    expect(scanner.sent.at(-1)).toEqual({ t: 'error', code: 'busy' });
+
+    // The seat's own token is no guess: its holder comes back, here after a dropped line.
+    host.session.end();
+    const back = open(hub, { t: 'resume', v: 1, room, token }, mine);
+    expect(joined(back)).toMatchObject({ room, you: 's1' });
+
+    // Everything else from there is still turned away, and the answer does not say whether the code was right.
+    const busy = [{ t: 'error', code: 'busy' }];
+    expect(open(hub, { t: 'resume', v: 1, room, token: 'x'.repeat(43) }, mine).sent).toEqual(busy);
+    expect(open(hub, { t: 'resume', v: 1, room: other(room), token }, mine).sent).toEqual(busy);
+    expect(open(hub, { t: 'join', v: 1, room, name: 'TON' }, mine).sent).toEqual(busy);
+    expect(open(hub, { t: 'watch', v: 1, room }, mine).sent).toEqual(busy);
+  });
+
   test('an address gets so many connections and no more; one that ends makes room', () => {
     const { hub } = newHub({ limits: { socketsPerIp: 2 } });
     const first = connect(hub, '10.0.0.1');

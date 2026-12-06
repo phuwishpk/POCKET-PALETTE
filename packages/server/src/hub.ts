@@ -274,9 +274,11 @@ export class Hub {
       return;
     }
 
-    // Whoever has guessed wrong too often is not told any more which codes are right.
-    if (this.misses.full(c.ip)) return this.refuse(c, 'busy');
     const entry = this.open.get(m.room);
+    // Whoever has guessed wrong too often is not told any more which codes are right. A seat's own token is no
+    // guess: its holder comes back whatever else has come from that address (others may share it).
+    const returning = m.t === 'resume' && entry !== undefined && entry.room.holds(m.token);
+    if (!returning && this.misses.full(c.ip)) return this.refuse(c, 'busy');
     if (entry === undefined) {
       this.misses.hit(c.ip);
       return this.refuse(c, 'no-room');

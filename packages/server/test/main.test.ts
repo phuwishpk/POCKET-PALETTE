@@ -73,6 +73,8 @@ test('a setting that makes no sense stops the process with a line that says whic
     ['TRUST_PROXY', 'maybe'],
     ['PP_LIMITS', 'none'],
     ['PP_GRACE_MS', '-5'],
+    ['PP_ROOMS', 'lots'],
+    ['PP_SOCKETS_PER_IP', '0'],
     ['PP_EXPIRE_MS', '1.5'],
   ] as const) {
     const s = run({ PORT: '0', HOST: '127.0.0.1', STATIC_DIR: '', [name]: value });
@@ -83,4 +85,19 @@ test('a setting that makes no sense stops the process with a line that says whic
   const s = run({ PORT: '0', HOST: '127.0.0.1', STATIC_DIR: join(tmpdir(), 'pp-no-such-folder') });
   expect(await s.exit).toBe(1);
   expect(s.output()).toContain('STATIC_DIR');
+});
+
+test('a limit set in the environment is the one the server keeps', async () => {
+  const s = run({ PORT: '0', HOST: '127.0.0.1', STATIC_DIR: '', PP_ROOMS: '1' });
+  const port = await portOf(s);
+  const answers: string[] = [];
+  for (const name of ['MALI', 'TON']) {
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
+    const first = new Promise<{ t: string; code?: string }>((resolve) => ws.once('message', (data) => resolve(JSON.parse(String(data)))));
+    await new Promise((resolve) => ws.on('open', resolve));
+    ws.send(JSON.stringify({ t: 'create', v: 1, name }));
+    const m = await first;
+    answers.push(m.t === 'error' ? `error ${m.code}` : m.t);
+  }
+  expect(answers).toEqual(['joined', 'error busy']);
 });

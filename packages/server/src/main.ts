@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { kindOf, placeOf } from './failure.ts';
 import { DEFAULT_HUB_CONFIG } from './hub.ts';
-import { DEFAULT_LIMITS, NO_LIMITS } from './limits.ts';
+import { limitsFrom } from './limits.ts';
 import { startServer } from './server.ts';
 
 /**
@@ -14,6 +14,8 @@ import { startServer } from './server.ts';
  *   DATA_DIR      folder where rooms are written down, so a restart does not end them; unset = not written
  *   TRUST_PROXY   1 when a reverse proxy of your own stands in front (it then says who is asking); 0 otherwise
  *   PP_LIMITS     default | off (off lifts the per-address limits: for tests that play every part from one machine)
+ *   PP_ROOMS, PP_SOCKETS_PER_IP, PP_CREATES, PP_MISSES, PP_MESSAGES, PP_WATCHERS
+ *                 one limit each, over the usual ones (see limits.ts): for a server whose visitors share an address
  *   PP_GRACE_MS   how long a seat waits for a player whose connection dropped (30000)
  *   PP_EXPIRE_MS  how long a room nobody is connected to is kept (1800000)
  */
@@ -43,7 +45,14 @@ function oneOf<T extends string>(name: string, fallback: T, choices: readonly T[
 const port = whole('PORT', 8080, 0, 65_535);
 const host = env.HOST || '0.0.0.0';
 const trustProxy = oneOf('TRUST_PROXY', '0', ['0', '1']) === '1';
-const limits = oneOf('PP_LIMITS', 'default', ['default', 'off']) === 'off' ? NO_LIMITS : DEFAULT_LIMITS;
+const limits = (() => {
+  try {
+    return limitsFrom(env);
+  } catch (e) {
+    // The message is this program's own and quotes a setting, never a player.
+    refuse(e instanceof Error ? e.message : 'the limits make no sense');
+  }
+})();
 const graceMs = whole('PP_GRACE_MS', DEFAULT_HUB_CONFIG.graceMs, 0, 3_600_000);
 const expireMs = whole('PP_EXPIRE_MS', DEFAULT_HUB_CONFIG.expireMs, 1_000, 604_800_000);
 const dataDir = env.DATA_DIR || null;
@@ -71,7 +80,7 @@ const server = await startServer({ port, host, staticDir, dataDir, trustProxy, l
 
 log(staticDir === null ? 'serving no pages: the socket and the health check only' : `serving the game from ${staticDir}`);
 log(dataDir === null ? 'rooms are kept in memory only (no DATA_DIR): a restart ends them' : `rooms are written to ${dataDir}`);
-if (limits === NO_LIMITS) log('the per-address limits are OFF (PP_LIMITS=off): for tests only');
+if (env.PP_LIMITS === 'off') log('the per-address limits are OFF (PP_LIMITS=off): for tests only');
 if (trustProxy) log('trusting the proxy in front for the address of each visitor (TRUST_PROXY=1)');
 log(`listening on http://${host.includes(':') ? `[${host}]` : host}:${server.port}`);
 

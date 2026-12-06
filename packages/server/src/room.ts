@@ -106,6 +106,11 @@ export class Room {
     return true;
   }
 
+  /** Whether `token` is the token of a seat at this table. */
+  holds(token: string): boolean {
+    return this.byHash.has(tokenHash(token));
+  }
+
   /** Come back to a seat with its token. A connection still holding that seat is replaced by this one. */
   resume(peer: Peer, token: string): boolean {
     if (this.seated(peer)) return this.refuse(peer, 'already-joined');

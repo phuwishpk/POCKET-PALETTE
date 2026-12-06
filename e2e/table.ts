@@ -110,12 +110,12 @@ export async function setRules(page: Page, picks: Picks): Promise<void> {
 }
 
 /**
- * A room of `n` players whose game has just begun: their pages in seating order, the host first.
- * MALI calls the first round. Every page is listened to, unless `prepare` (called for each device
- * before it opens the game, with its seat counted from 0) says by returning false that it has
- * put something of its own on that device's line.
+ * A room of `n` players in its lobby: their pages in seating order, the host first. Every page is
+ * listened to, unless `prepare` (called for each device before it opens the game, with its seat
+ * counted from 0) says by returning false that it has put something of its own on that device's line.
+ * `names`: who sits where, MALI and friends if not said.
  */
-export async function startedRoom(browser: Browser, n: number, picks: Picks = {}, prepare?: (page: Page, seat: number) => Promise<boolean | void>): Promise<Page[]> {
+export async function seatedRoom(browser: Browser, n: number, prepare?: (page: Page, seat: number) => Promise<boolean | void>, names: readonly string[] = NAMES): Promise<Page[]> {
   const pages: Page[] = [];
   for (let seat = 0; seat < n; seat++) {
     const page = await device(browser);
@@ -123,14 +123,32 @@ export async function startedRoom(browser: Browser, n: number, picks: Picks = {}
     pages.push(page);
   }
   const a = pages[0]!;
-  await host(browser, NAMES[0], a);
+  await host(browser, names[0]!, a);
   const code = await codeOf(a);
-  for (let seat = 1; seat < n; seat++) await guest(browser, code, NAMES[seat]!, pages[seat]);
+  for (let seat = 1; seat < n; seat++) await guest(browser, code, names[seat]!, pages[seat]);
   await expect(seats(a)).toHaveCount(n);
+  return pages;
+}
+
+/** From the lobby: the host (the first page, called `caller`) sets the rules and starts the game, and calls its first round. */
+export async function beginGame(pages: readonly Page[], picks: Picks, caller: string): Promise<void> {
+  const a = pages[0]!;
   if (Object.keys(picks).length > 0) await setRules(a, picks);
   await a.getByRole('button', { name: /START GAME/ }).click();
   await expect(a.getByRole('heading', { name: 'CALLER' })).toBeVisible();
-  for (const page of pages.slice(1)) await expect(turn(page)).toContainText(NAMES[0]);
+  for (const page of pages.slice(1)) await expect(turn(page)).toContainText(caller);
+}
+
+/** A room of `n` players whose game has just begun: `seatedRoom`, then `beginGame`. */
+export async function startedRoom(
+  browser: Browser,
+  n: number,
+  picks: Picks = {},
+  prepare?: (page: Page, seat: number) => Promise<boolean | void>,
+  names: readonly string[] = NAMES,
+): Promise<Page[]> {
+  const pages = await seatedRoom(browser, n, prepare, names);
+  await beginGame(pages, picks, names[0]!);
   return pages;
 }
 

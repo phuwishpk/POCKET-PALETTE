@@ -16,6 +16,7 @@
     "start": "npm run build && node packages/server/src/main.ts",
     "test": "vitest run",
     "e2e": "playwright test",
+    "shots": "playwright test -c playwright.shots.config.ts",
     "typecheck": "tsc -p packages/core --noEmit && tsc -p packages/core/test --noEmit && tsc -p packages/server --noEmit && tsc -p packages/client --noEmit"
   },
   "devDependencies": {

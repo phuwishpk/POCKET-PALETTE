@@ -31,7 +31,7 @@ export function GameMenu(p: { view: View; seat: string | null; onSkip?: () => vo
 
   return (
     <dialog
-      class="sheet"
+      class="sheet sheet--menu"
       ref={sheet}
       aria-label={t('play.menu')}
       onClose={p.onClose}

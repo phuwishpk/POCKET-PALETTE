@@ -24,6 +24,9 @@ const HOLD_STEPS = 5;
 /** Wide enough, and lying down: the whole board fits beside the list of scores. */
 const WIDE = '(min-width: 720px) and (min-aspect-ratio: 1/1)';
 
+/** Thai vowels and tone marks that sit above or below a letter: they add nothing to the width of a word. */
+const ABOVE_OR_BELOW = /[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E]/g;
+
 function Row({ row, total }: { row: RevealRow; total: number }) {
   const { player } = row;
   const words = row.caller
@@ -36,12 +39,17 @@ function Row({ row, total }: { row: RevealRow; total: number }) {
       <div class="rrow__in">
         <PegSprite shape={player.shape} art={player.art} u={1.5} />
         <span class="rrow__name">{player.name}</span>
-        <span class="rrow__marks" role="img" aria-label={words}>
-          {row.rings.map((ring) => (
-            <i class={`mark mark--${ring}`} />
-          ))}
+        {/* The words where they fit beside this name, the marks where they do not: `--len` is how many letters wide the words are. */}
+        <span class="rrow__says" style={`--len:${words.replace(ABOVE_OR_BELOW, '').length}`}>
+          <span class="rrow__marks" role="img" aria-label={words}>
+            {row.rings.map((ring) => (
+              <i class={`mark mark--${ring}`} />
+            ))}
+          </span>
+          <span class="rrow__note" aria-hidden="true">
+            {words}
+          </span>
         </span>
-        <span class="rrow__note">{words}</span>
         <span class={`chip rrow__gain${row.gain > 0 ? ' chip--leaf' : ''}`}>+{row.gain}</span>
         <span class="rrow__total">{total}</span>
       </div>

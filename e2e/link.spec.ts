@@ -881,3 +881,36 @@ test('a server that cannot be reached is said so, and trying again works once it
   await b.getByRole('button', { name: /JOIN ROOM/ }).click();
   for (const page of [a, b]) await expect(seats(page)).toHaveText(['MALI', 'TON']);
 });
+
+test('a page of an older build loads the new one once, and says so when that has not helped', async ({ browser }) => {
+  const a = await host(browser, 'MALI');
+  const code = await codeOf(a);
+  const b = await device(browser);
+  // A page that was built before the server was updated: whatever it says first, it says in an older protocol.
+  await b.routeWebSocket(/\/ws$/, (ws) => {
+    const server = ws.connectToServer();
+    ws.onMessage((message) => {
+      const said = JSON.parse(String(message)) as Record<string, unknown>;
+      server.send(JSON.stringify('v' in said ? { ...said, v: 0 } : said));
+    });
+    server.onMessage((message) => ws.send(message));
+  });
+  let loads = 0;
+  b.on('load', () => {
+    loads += 1;
+  });
+
+  await atTheDoor(b, code, 'TON');
+  expect(loads).toBe(1);
+  await b.getByRole('button', { name: 'JOIN', exact: true }).click();
+  // Turned away as outdated, the page loads itself again by itself: a newer build would be fetched here.
+  await expect.poll(() => loads).toBe(2);
+  await expect(b).toHaveURL(at(`/r/${code}`));
+
+  // The build it got is no newer. It says so, and does not go round again.
+  await b.getByRole('button', { name: /JOIN ROOM/ }).click();
+  await expect(b.getByText('เกมมีรุ่นใหม่แล้ว ปิดหน้านี้แล้วเปิดใหม่อีกครั้ง')).toBeVisible();
+  await b.waitForTimeout(1_500);
+  expect(loads).toBe(2);
+  await expect(seats(a)).toHaveText(['MALI']);
+});

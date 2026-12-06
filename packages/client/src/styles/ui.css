@@ -372,6 +372,12 @@
   box-shadow: 8px 8px 0 var(--leaf);
   overflow-y: auto;
 }
+/* A phone on its side is short and wide: the menu takes the width, and its players stand two to a line. */
+@media (min-width: 600px) and (max-height: 519px) {
+  .sheet--menu {
+    width: min(560px, calc(100vw - 32px));
+  }
+}
 .sheet::backdrop {
   background: rgba(22, 41, 28, 0.72);
 }
@@ -385,9 +391,10 @@
   font-size: 20px;
   font-weight: 700;
 }
+/* Two to a line where a line holds two names of eight of the widest letters with their scores, and one where it does not. */
 .roster {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
   gap: 6px;
   margin: 0;
   padding: 0;

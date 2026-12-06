@@ -1594,10 +1594,6 @@
   padding: 0;
   list-style: none;
 }
-/* Each line measures itself: with room it spells the rings out, without it shows them as marks. */
-.rrow {
-  container-type: inline-size;
-}
 .rrow__in {
   display: flex;
   align-items: center;
@@ -1621,11 +1617,21 @@
   background: var(--ink);
   color: var(--glass);
 }
+/* Each line measures the room its name leaves: with room for the words it spells the rings out, without it
+   shows them as marks. The words need at most 7px a letter; the two widths below are all or nothing. */
+.rrow__says {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  --need: calc(var(--len) * 7px);
+}
 .rrow__marks {
   display: flex;
   gap: 3px;
   flex: none;
-  margin-right: auto;
+  max-width: clamp(0px, calc((var(--need) - 100%) * 9999), 100%);
+  overflow: hidden;
 }
 .mark {
   width: 12px;
@@ -1645,24 +1651,14 @@
   border: 2px dashed var(--moss);
 }
 .rrow__note {
-  display: none;
-  flex: 1;
-  min-width: 0;
+  flex: none;
+  max-width: clamp(0px, calc((100% - var(--need)) * 9999), 100%);
   overflow: hidden;
   font-family: var(--thai);
   font-weight: 600;
   font-size: 13px;
   color: var(--moss);
-  text-overflow: ellipsis;
   white-space: nowrap;
-}
-@container (min-width: 250px) {
-  .rrow__marks {
-    display: none;
-  }
-  .rrow__note {
-    display: block;
-  }
 }
 .rrow__gain {
   flex: none;
@@ -1850,6 +1846,7 @@
   white-space: nowrap;
 }
 .rank {
+  container-type: inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 4px;
@@ -1897,6 +1894,38 @@
 .rank__score {
   font-size: 20px;
   font-weight: 700;
+}
+/* Two to a line in a narrow block: the score goes under the name, and a name of eight of the widest letters has the line. */
+@container (max-width: 439px) {
+  .rank--many .rank__row {
+    display: grid;
+    grid-template: 'place peg name' auto 'place peg score' auto / auto auto minmax(0, 1fr);
+    align-content: center;
+    gap: 1px 4px;
+    padding: 2px 4px;
+  }
+  .rank--many .rank__place {
+    grid-area: place;
+    width: 12px;
+    font-size: 14px;
+  }
+  .rank--many .rank__row > .peg {
+    grid-area: peg;
+  }
+  .rank--many .rank__name {
+    grid-area: name;
+    font-size: clamp(10px, calc((50cqw - 54px) / 8.2), 14px);
+    line-height: 1.15;
+  }
+  .rank--many .rank__score {
+    grid-area: score;
+    font-size: 14px;
+    line-height: 1.15;
+  }
+  .rank--many .rank__score::after {
+    content: ' PTS';
+    font-size: 10px;
+  }
 }
 .over__acts .btn {
   flex-direction: column;
@@ -2311,6 +2340,24 @@ button.lseat {
   font-weight: 700;
   font-size: 14px;
   white-space: nowrap;
+}
+/* Up to a tablet the top of every screen is in use: the word has a strip of its own, and the screen makes room for it. */
+@media (max-width: 1279px) {
+  .netbar {
+    top: 0;
+    left: 0;
+    right: 0;
+    transform: none;
+    max-width: none;
+    height: calc(env(safe-area-inset-top) + 32px);
+    padding: calc(env(safe-area-inset-top) + 4px) 12px 0;
+    border-width: 0 0 3px;
+    line-height: 21px;
+    text-align: center;
+  }
+  :has(> .netbar) > .screen {
+    padding-top: calc(env(safe-area-inset-top) + 32px);
+  }
 }
 
 /* ── link play: a game in a room ───────────────────────────────────────── */

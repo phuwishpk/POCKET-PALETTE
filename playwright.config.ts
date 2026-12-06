@@ -12,10 +12,22 @@ const chrome = { channel: 'chrome' };
  */
 const safari = existsSync(webkit.executablePath()) ? { browserName: 'webkit' as const } : null;
 
+/**
+ * How many tests run at once. Every test opens a browser page for each player in it, and a table of
+ * eight is eight pages: on a machine that is also in use, more than a few at a time runs it out of
+ * memory. `PW_WORKERS=7 npm run e2e` on a machine with memory to spare.
+ */
+export const WORKERS = Number(process.env.PW_WORKERS) || 4;
+
+/** The pictures of a full table: far heavier than the rest, they have a run of their own (`npm run shots`). */
+export const FULL_TABLES = /link-shots\.spec\.ts/;
+
 export default defineConfig({
   testDir: 'e2e',
+  testIgnore: FULL_TABLES,
   outputDir: 'test-results',
   fullyParallel: true,
+  workers: WORKERS,
   // The installed Chrome now and then fails to start when several are launched at the same moment
   // (it dies in its own start-up, before any page opens). One more try covers that; a test that
   // only passes on its second try is listed as "flaky" at the end of the run and wants a look.

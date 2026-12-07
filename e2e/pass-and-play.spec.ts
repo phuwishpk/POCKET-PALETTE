@@ -466,6 +466,53 @@ test('undo gives the turn back, and SKIP in the menu passes it on', async ({ pag
   await expect(placedPegs(page)).toHaveCount(0);
 });
 
+test('for the second clue the caller sees the whole board with the first pegs, and the target on it only while holding', async ({ page }) => {
+  await setupGame(page, { goal: 30, players: 3 });
+  const label = await pickFirstOption(page);
+  // One peg beside the target and one far across the board: a close-up of the target would lose the second.
+  const far = label.startsWith('A') || label.startsWith('B') || label.startsWith('C') ? 'L24' : 'A1';
+  await placeAt(page, neighbour(label));
+  await placeAt(page, far);
+  await page.getByRole('button', { name: 'ไปต่อ' }).click();
+
+  const board = page.locator('.hand .board');
+  const hold = page.getByRole('button', { name: 'กดค้างเพื่อดูสี' });
+  await expect(hold).toBeVisible();
+  // Where the pegs stand is no secret: the table watched them go in.
+  await expect(board.locator('.bpeg')).toHaveCount(2);
+  await expect(board.locator(`[aria-label="${far}"]`)).toHaveAttribute('data-pegs', '1');
+  // The target is covered: nothing on the page says where it is.
+  await expect(board.locator('.ring')).toHaveCount(0);
+  await expect(page.getByTestId('target')).toHaveText('?');
+
+  await hold.scrollIntoViewIfNeeded();
+  await hold.dispatchEvent('pointerdown');
+  await expect(page.getByTestId('target')).toHaveText(label);
+  const bull = board.locator('.ring--bull');
+  await expect(bull).toBeVisible();
+  const ring = (await bull.boundingBox())!;
+  // The finger is on the button and the eye on the board: both are on the screen at once.
+  // (Measured, not asked of the browser: WebKit reports nothing of a leaning board as in view.)
+  const screen = page.viewportSize()!;
+  const button = (await page.getByRole('button', { name: 'ปล่อยนิ้วเพื่อปิดสี' }).boundingBox())!;
+  for (const box of [ring, button]) {
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(screen.height);
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(screen.width);
+  }
+  const cell = (await board.locator(`[aria-label="${label}"]`).boundingBox())!;
+  expect(Math.abs(ring.x + ring.width / 2 - (cell.x + cell.width / 2))).toBeLessThan(cell.width / 2);
+  expect(Math.abs(ring.y + ring.height / 2 - (cell.y + cell.height / 2))).toBeLessThan(cell.height / 2 + 2);
+  // A board to read, not one to squint at.
+  expect(cell.width).toBeGreaterThanOrEqual(9);
+
+  await page.getByRole('button', { name: 'ปล่อยนิ้วเพื่อปิดสี' }).dispatchEvent('pointerup');
+  await expect(board.locator('.ring')).toHaveCount(0);
+  await expect(page.getByTestId('target')).toHaveText('?');
+  // The first clue has no pegs to show: it keeps the plain colour.
+});
+
 test('a second peg may not stand on your own first peg', async ({ page }) => {
   await setupGame(page, { goal: 30, players: 3 });
   const label = await pickFirstOption(page);

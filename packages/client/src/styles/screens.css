@@ -970,6 +970,61 @@
   background: var(--ink);
   color: var(--glass);
 }
+/* The covered colour and the button that opens it. Side by side under the board, when there is one. */
+.hand__peek {
+  display: contents;
+}
+/* The second clue: the whole board, small, with the first pegs on it. It is as wide as its card, and as high
+   as a board of that width lying flat: half its width (the board is twice as wide as it is deep) and 50px for
+   its frame and for the pegs that stand above its far edge. The board inside fits itself to that. */
+.hand__board,
+.desk__board {
+  container-type: inline-size;
+  flex: none;
+  width: 100%;
+}
+.hand__board > .board,
+.desk__board > .board {
+  height: calc(50cqw + 50px);
+  min-height: 150px;
+  max-height: 46dvh;
+}
+/* On the desk the board stands in the middle of whatever height is left over. */
+.desk__board {
+  margin: auto 0;
+}
+.hand__board .cell,
+.desk__board .cell {
+  cursor: default;
+}
+.hand--map .hand__peek {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 8px;
+}
+.hand--map .slot {
+  height: 60px;
+}
+.hand--map .slot__label {
+  font-size: 28px;
+}
+.hand--map .slot__label--open {
+  font-size: 16px;
+}
+/* With a board to show, the caller's name steps back. */
+.hand--map .hand__who .peg {
+  width: 32px;
+  height: 56px;
+}
+.hand--map .hand__name {
+  font-size: min(40px, calc(100cqw / (var(--len) * 0.86)));
+  text-shadow: 4px 4px 0 var(--leaf);
+}
+@media (min-width: 600px) {
+  .page.hand--map {
+    max-width: 760px;
+  }
+}
 .hand__pick {
   display: flex;
   flex-direction: column;
@@ -1018,6 +1073,19 @@
   }
   .hand__do .page__end {
     margin-top: 4px;
+  }
+  /* With the board, the doing takes the wider half. */
+  .page.hand--map {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 16px 40px;
+    max-width: 1180px;
+  }
+  .hand--map .hand__who .peg {
+    width: 56px;
+    height: 98px;
+  }
+  .hand--map .hand__name {
+    font-size: min(60px, calc(100cqw / (var(--len) * 0.86)));
   }
 }
 /* A phone on its side: the same two halves, kept small. The form may still scroll. */
@@ -2694,6 +2762,12 @@ button.roster__row {
   }
   .desk__do .page__end {
     margin-top: 4px;
+  }
+  /* With the whole board to show, its half is the wider one. */
+  .page.desk--map {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: 16px 40px;
+    max-width: 1180px;
   }
 }
 /* A phone on its side: the same two halves, kept small. The form may still scroll. */

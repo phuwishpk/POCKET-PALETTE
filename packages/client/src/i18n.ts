@@ -133,6 +133,7 @@ const TEXT: Record<string, [string, string]> = {
   'hand.clue1.was': ['คำใบ้ที่ 1 คือ {clue}', 'Clue 1 was: {clue}'],
   'hand.options': ['สีเป้าหมาย 3 ตัวเลือก', 'Three colours to choose from'],
   'hand.target': ['สีเป้าหมายของรอบนี้', 'The target of this round'],
+  'hand.target.map': ['หมากรอบแรก และสีเป้าหมาย', 'The first pegs, and the target'],
   'hand.hold': ['กดค้างเพื่อดูสี', 'Hold to see the colours'],
   'hand.release': ['ปล่อยนิ้วเพื่อปิดสี', 'Let go to hide them'],
   'hand.pick': ['จำเลขไว้ ปล่อยนิ้ว แล้วเลือกเลขของสีที่จะใบ้', 'Remember the number, let go, then choose the number of your colour'],

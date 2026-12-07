@@ -23,6 +23,8 @@ export interface BoardPeg {
 
 /** Where the cells start inside the tray: past the frame and the label gutter. */
 const ORIGIN = FRAME + GUTTER;
+/** Cells narrower than this cannot carry a two-digit number each. */
+const THIN_LABELS_BELOW = 20;
 
 /**
  * The colour board: a tray of cells that leans back in 3D view and is seen in depth (what is far is smaller),
@@ -97,6 +99,10 @@ export function Board(p: {
   const stageH = nearY + seen.slab;
   const depth = seen.eye > 0 ? `;perspective:${seen.eye}px;perspective-origin:50% ${nearY}px` : '';
   const edge = cell >= 36 ? 4 : 3;
+  // Two digits do not fit over a small cell: there every other number is left out.
+  const thin = cell < THIN_LABELS_BELOW ? ' tray__labels--thin' : '';
+  const across = `tray__labels${orient === 'land' ? thin : ''}`;
+  const down = `tray__labels${orient === 'land' ? '' : thin}`;
 
   /** Centre of a cell's painted square, in tray pixels. */
   const centre = (c: number): { x: number; y: number } => {
@@ -133,13 +139,13 @@ export function Board(p: {
         <div class="tray" style={`top:${nearY - fit.trayH}px;width:${fit.trayW}px;height:${fit.trayH}px;transform-origin:50% 100%;transform:rotateX(${tilt}deg)`}>
           <span class="tray__slab" style={`height:${BOARD_SLAB}px`} />
 
-          <div class="tray__labels" aria-hidden="true" style={`left:${ORIGIN}px;top:${FRAME}px;height:${GUTTER}px;grid-template-columns:repeat(${nx},${cell - 2}px)`}>
+          <div class={across} aria-hidden="true" style={`left:${ORIGIN}px;top:${FRAME}px;height:${GUTTER}px;grid-template-columns:repeat(${nx},${cell - 2}px)`}>
             {Array.from({ length: nx }, (_, x) => {
               const name = cellLabel(grid, cellAtXY(grid, orient, x, 0));
               return <span>{orient === 'land' ? name.slice(1) : name[0]}</span>;
             })}
           </div>
-          <div class="tray__labels" aria-hidden="true" style={`left:${FRAME}px;top:${ORIGIN}px;width:${GUTTER}px;grid-auto-rows:${cell - 2}px`}>
+          <div class={down} aria-hidden="true" style={`left:${FRAME}px;top:${ORIGIN}px;width:${GUTTER}px;grid-auto-rows:${cell - 2}px`}>
             {Array.from({ length: ny }, (_, y) => {
               const name = cellLabel(grid, cellAtXY(grid, orient, 0, y));
               return <span>{orient === 'land' ? name[0] : name.slice(1)}</span>;

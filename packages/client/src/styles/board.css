@@ -46,6 +46,16 @@
   line-height: 1;
   pointer-events: none;
 }
+/* Over small cells: the odd numbers only, set smaller. The eye fills in the rest. */
+.tray__labels--thin {
+  font-size: 10px;
+}
+.tray__labels--thin span {
+  white-space: nowrap;
+}
+.tray__labels--thin span:nth-child(even) {
+  visibility: hidden;
+}
 
 .cells {
   position: absolute;

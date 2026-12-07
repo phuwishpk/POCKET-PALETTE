@@ -134,6 +134,12 @@ test('shot: a round of eight players, from the hand-over to the winner', async (
 
   await page.getByLabel(/คำใบ้ที่ 2/).fill('น้ำตื้น ใส');
   await shot('handoff-clue2', true);
+  // Held open: the target stands on the board among the first pegs.
+  const hold = page.getByRole('button', { name: 'กดค้างเพื่อดูสี' });
+  await hold.scrollIntoViewIfNeeded();
+  await hold.dispatchEvent('pointerdown');
+  await shot('handoff-clue2-peek', true);
+  await page.getByRole('button', { name: 'ปล่อยนิ้วเพื่อปิดสี' }).dispatchEvent('pointerup');
   await press(/เริ่มปักหมากตัวที่ 2/);
   for (let g = 0; g < 7; g++) await place(towardsMiddle(target, ...SECOND[g]!));
   await press('ไปต่อ');

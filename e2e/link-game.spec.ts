@@ -47,6 +47,32 @@ const gainOf = (page: Page, name: string) => page.getByRole('list', { name: 'แ
 /** The address of the room a page is in. */
 const roomOf = (page: Page): string => new URL(page.url()).hash;
 
+test('for the second clue the caller has the whole board: the target marked, and every first peg however far it landed', async ({ browser }) => {
+  const [a, b, c] = (await startedRoom(browser, 3, NO_CLOCK, quiet)) as [Page, Page, Page];
+  const target = await pick(a);
+  // Before any peg there is nothing to compare with: the close-up of the target is enough.
+  await expect(a.locator('.desk .window')).toHaveCount(1);
+  await clue(a, 1, 'ทะเล');
+  const far = farFrom(target);
+  await placeAt(b, far);
+  await placeAt(c, along(target, 1));
+
+  await expect(a.getByLabel(/คำใบ้ที่ 2/)).toBeVisible();
+  const board = a.locator('.desk .board');
+  await expect(a.locator('.desk .window')).toHaveCount(0);
+  await expect(board.locator('.bpeg')).toHaveCount(2);
+  await expect(board.locator(`[aria-label="${far}"]`)).toHaveAttribute('data-pegs', '1');
+  const bull = board.locator('.ring--bull');
+  await expect(bull).toBeVisible();
+  const ring = (await bull.boundingBox())!;
+  const on = (await board.locator(`[aria-label="${target}"]`).boundingBox())!;
+  expect(Math.abs(ring.x + ring.width / 2 - (on.x + on.width / 2))).toBeLessThan(on.width / 2);
+  expect(Math.abs(ring.y + ring.height / 2 - (on.y + on.height / 2))).toBeLessThan(on.height / 2 + 2);
+  expect(on.width).toBeGreaterThanOrEqual(9);
+  await expect(a.getByTestId('target')).toHaveText(target);
+  await expectSoundLayout(a);
+});
+
 test('a whole round on three devices: only the caller ever sees the target', async ({ browser }) => {
   const [a, b, c] = (await startedRoom(browser, 3, NO_CLOCK, quiet)) as [Page, Page, Page];
 
@@ -91,7 +117,7 @@ test('a whole round on three devices: only the caller ever sees the target', asy
   // The last peg hands the round back to the caller, with no press in between.
   for (const page of [b, c]) await expect(turn(page)).toContainText('กำลังคิดคำใบ้ที่ 2');
   await expect(a.getByText('ทะเล', { exact: true })).toBeVisible(); // the first clue stays in sight
-  await expect(a.locator('.window .bpeg')).toHaveCount(2); // and so do the pegs round the target
+  await expect(a.locator('.desk .board .bpeg')).toHaveCount(2); // and so do the pegs, on the whole board
   expect(await beepsOf(c)).not.toContain(REVEAL_NOTE);
   await clue(a, 2, 'น้ำตื้น ใส');
   for (const page of [b, c]) await expect(page.getByTestId('clue-2')).toHaveText('น้ำตื้น ใส');

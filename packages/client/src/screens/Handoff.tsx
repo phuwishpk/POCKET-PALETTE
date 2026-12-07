@@ -1,14 +1,21 @@
 import { cellColor, cellLabel, checkClue, gridOf } from '@pocket-palette/core';
 import type { ErrorCode, View } from '@pocket-palette/core';
 import { useEffect, useState } from 'preact/hooks';
+import { Board } from '../board/Board';
+import type { BoardPeg } from '../board/Board';
+import { lastOrient } from '../board/orient';
 import { t } from '../i18n';
+import { prefs } from '../prefs';
 import { Btn, Chip } from '../ui/controls';
+import { useMedia } from '../ui/hooks';
 import { PegSprite } from '../ui/Peg';
 
 /**
  * One shared device: hand it to the caller, who alone may look.
  * `pick`: hold to see three colours, let go, choose one by its number, and optionally type the first clue.
  * `clue1` / `clue2`: hold to see the target again, and optionally type the clue.
+ * For the second clue the whole board is there too, with the first pegs on it: where they stand is no secret
+ * (the table watched them go in), and while the button is held the target is marked among them.
  *
  * `secret` is the game as the caller sees it. It is only read while the hold button is down:
  * with the button up, neither a colour nor a cell label of the target is anywhere on the page.
@@ -23,6 +30,8 @@ export function Handoff(p: {
   const [peek, setPeek] = useState(false);
   const [pick, setPick] = useState<number | null>(null);
   const [text, setText] = useState('');
+  /** On a phone the whole board is small: it lies flat, so that its far cells are not smaller still. */
+  const narrow = useMedia('(max-width: 599px)');
 
   // Switching to another app with a finger still down must not leave the colours showing.
   useEffect(() => {
@@ -50,6 +59,17 @@ export function Handoff(p: {
   const hidden: number[] = picking ? (p.secret.round?.options ?? []) : target === null ? [] : [target];
   const slots = picking ? [0, 1, 2] : [0];
 
+  /** The second clue answers the first pegs: the caller needs to see where they stand. */
+  const map = p.step === 'clue2';
+  const players = new Map(p.view.players.map((player) => [player.id, player]));
+  const pegs: BoardPeg[] = [];
+  if (map) {
+    for (const peg of round.pegs) {
+      const by = players.get(peg.playerId);
+      if (by) pegs.push({ key: `${peg.playerId}:${peg.n}`, shape: by.shape, art: by.art, cell: peg.cell });
+    }
+  }
+
   const cover = (): void => setPeek(false);
   const go = (): void => {
     if (!ready) return;
@@ -59,7 +79,7 @@ export function Handoff(p: {
 
   return (
     <main class="screen">
-      <div class="page hand">
+      <div class={`page hand${map ? ' hand--map' : ''}`}>
         <header class="chips">
           {p.view.mode === 'local' && <Chip kind="solid">PASS &amp; PLAY</Chip>}
           <Chip>ROUND {round.n}</Chip>
@@ -82,46 +102,53 @@ export function Handoff(p: {
 
         <div class="hand__do">
           <section class="card card--raised">
-            <h2 class="card__title">{picking ? t('hand.options') : t('hand.target')}</h2>
-            <div class={`slots${picking ? '' : ' slots--one'}`}>
-              {slots.map((i) => {
-                const cell = peek ? hidden[i] : undefined;
-                return (
-                  <div class={`slot${picking && pick === i ? ' slot--picked' : ''}`} style={cell === undefined ? undefined : `background:${cellColor(grid, cell)}`}>
-                    {picking && (
-                      <span class="slot__n" aria-hidden="true">
-                        {i + 1}
+            <h2 class="card__title">{picking ? t('hand.options') : map ? t('hand.target.map') : t('hand.target')}</h2>
+            {map && (
+              <div class="hand__board">
+                <Board grid={grid} pegs={pegs} aim={null} canAim={false} onAim={() => {}} flat={prefs.value.flat || narrow} rings={peek ? target : null} track={null} prefer={lastOrient()} />
+              </div>
+            )}
+            <div class="hand__peek">
+              <div class={`slots${picking ? '' : ' slots--one'}`}>
+                {slots.map((i) => {
+                  const cell = peek ? hidden[i] : undefined;
+                  return (
+                    <div class={`slot${picking && pick === i ? ' slot--picked' : ''}`} style={cell === undefined ? undefined : `background:${cellColor(grid, cell)}`}>
+                      {picking && (
+                        <span class="slot__n" aria-hidden="true">
+                          {i + 1}
+                        </span>
+                      )}
+                      <span class={`slot__label${cell === undefined ? '' : ' slot__label--open'}`} data-testid={picking ? `option-${i + 1}` : 'target'}>
+                        {cell === undefined ? '?' : cellLabel(grid, cell)}
                       </span>
-                    )}
-                    <span class={`slot__label${cell === undefined ? '' : ' slot__label--open'}`} data-testid={picking ? `option-${i + 1}` : 'target'}>
-                      {cell === undefined ? '?' : cellLabel(grid, cell)}
-                    </span>
-                  </div>
-                );
-              })}
+                    </div>
+                  );
+                })}
+              </div>
+              <button
+                type="button"
+                class={`hold${peek ? ' hold--on' : ''}`}
+                data-quiet
+                onPointerDown={(e) => {
+                  if (e.button === 0) setPeek(true);
+                }}
+                onPointerUp={cover}
+                onPointerLeave={cover}
+                onPointerCancel={cover}
+                onKeyDown={(e) => {
+                  if (e.key === ' ' || e.key === 'Enter') {
+                    setPeek(true);
+                    e.preventDefault();
+                  }
+                }}
+                onKeyUp={cover}
+                onBlur={cover}
+                onContextMenu={(e) => e.preventDefault()}
+              >
+                {peek ? t('hand.release') : t('hand.hold')}
+              </button>
             </div>
-            <button
-              type="button"
-              class={`hold${peek ? ' hold--on' : ''}`}
-              data-quiet
-              onPointerDown={(e) => {
-                if (e.button === 0) setPeek(true);
-              }}
-              onPointerUp={cover}
-              onPointerLeave={cover}
-              onPointerCancel={cover}
-              onKeyDown={(e) => {
-                if (e.key === ' ' || e.key === 'Enter') {
-                  setPeek(true);
-                  e.preventDefault();
-                }
-              }}
-              onKeyUp={cover}
-              onBlur={cover}
-              onContextMenu={(e) => e.preventDefault()}
-            >
-              {peek ? t('hand.release') : t('hand.hold')}
-            </button>
           </section>
 
           {picking && (

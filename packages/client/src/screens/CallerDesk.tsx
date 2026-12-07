@@ -2,6 +2,7 @@ import { cellColor, cellLabel, checkClue, gridOf } from '@pocket-palette/core';
 import type { ErrorCode, ServerFault, View } from '@pocket-palette/core';
 import type { JSX } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { Board } from '../board/Board';
 import type { BoardPeg } from '../board/Board';
 import { lastOrient } from '../board/orient';
 import { TargetWindow } from '../board/Window';
@@ -18,8 +19,9 @@ const ANSWER_MS = 3_000;
 
 /**
  * The caller's own screen in a room. Nobody else sees it, so nothing on it is covered.
- * `pick`: the three colours to choose the target from. `clue1` / `clue2`: the target, the pegs
- * standing round it, and the field the clue is typed in: in a room the typed clue is the clue.
+ * `pick`: the three colours to choose the target from. `clue1`: the target in a close-up of the board.
+ * `clue2`: the target on the whole board, with every first peg wherever it landed. Under both, the field
+ * the clue is typed in: in a room the typed clue is the clue.
  * Give it the step as `key`, so each step starts with an empty field.
  * The way out (`onLeave`) is in the game menu, as on the board's screen.
  */
@@ -43,6 +45,8 @@ export function CallerDesk(p: {
   const [sent, setSent] = useState(false);
   const [menu, setMenu] = useState(false);
   const upright = useMedia('(orientation: portrait)');
+  /** On a phone the whole board is small: it lies flat, so that its far cells are not smaller still. */
+  const narrow = useMedia('(max-width: 599px)');
 
   // A refusal that was already there when this step began is about something else.
   const old = useRef(true);
@@ -114,7 +118,7 @@ export function CallerDesk(p: {
   return (
     <main class="screen">
       <form
-        class={`page desk desk--${picking ? 'pick' : 'clue'}`}
+        class={`page desk desk--${picking ? 'pick' : 'clue'}${!picking && n === 2 ? ' desk--map' : ''}`}
         onSubmit={(e) => {
           e.preventDefault();
           if (!picking) send();
@@ -194,14 +198,20 @@ export function CallerDesk(p: {
                       ) : null}
                     </div>
                   </section>
-                  <TargetWindow
-                    grid={grid}
-                    orient={lastOrient() ?? (upright ? 'port' : 'land')}
-                    target={target}
-                    pegs={pegs}
-                    flat={prefs.value.flat}
-                    label={t('desk.window', { label: cellLabel(grid, target) })}
-                  />
+                  {n === 2 ? (
+                    <div class="desk__board">
+                      <Board grid={grid} pegs={pegs} aim={null} canAim={false} onAim={() => {}} flat={prefs.value.flat || narrow} rings={target} track={null} prefer={lastOrient()} />
+                    </div>
+                  ) : (
+                    <TargetWindow
+                      grid={grid}
+                      orient={lastOrient() ?? (upright ? 'port' : 'land')}
+                      target={target}
+                      pegs={pegs}
+                      flat={prefs.value.flat}
+                      label={t('desk.window', { label: cellLabel(grid, target) })}
+                    />
+                  )}
                 </>
               )}
             </div>

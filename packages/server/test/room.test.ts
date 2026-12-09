@@ -2,7 +2,7 @@ import { STOCK_ART } from '@pocket-palette/core';
 import { describe, expect, test } from 'vitest';
 import { tokenHash } from '../src/ids.ts';
 import { Room } from '../src/room.ts';
-import { CODE, act, atPlace1, config, lastView, lobby, onDisk, peer, player, seated, timeLeft, tokenOf } from './helpers.ts';
+import { CODE, act, atPlace1, config, fakeClock, joined, lastView, lobby, onDisk, peer, player, seated, timeLeft, tokenOf } from './helpers.ts';
 
 /** A head nobody else has: the orb with one dot moved. */
 const MY_ART = `1${STOCK_ART.orb.slice(1)}`;
@@ -475,4 +475,89 @@ describe('a room written down and read back', () => {
     expect(room.peers).toBe(0);
     expect([...peers, watcher].every((p) => p.late === 0)).toBe(true);
   });
+});
+
+test('hybrid room: three seats on one shared device plus one online seat, acting, disconnecting, resuming and saving', () => {
+  const clock = fakeClock();
+  const room = new Room({ code: CODE, seed: 42, clock, config, onChange() {} });
+
+  const shared = peer();
+  const remote = peer();
+  expect(room.create(shared, { name: 'MALI', shape: 'orb' })).toBe(true);
+  const sharedToken = joined(shared).token;
+  act(room, shared, { type: 'addPlayer', name: 'TON', shape: 'cube' });
+  act(room, shared, { type: 'addPlayer', name: 'FAH', shape: 'pyra' });
+  expect(room.join(remote, { name: 'BOSS', shape: 'gem' })).toBe(true);
+  const remoteToken = joined(remote).token;
+
+  expect(room.seats).toBe(4);
+  expect(room.peers).toBe(2);
+  expect(lastView(shared).yours).toEqual(['s1', 's2', 's3']);
+  expect(lastView(remote).yours).toEqual(['s4']);
+  expect(lastView(shared).settings.place).toBe('turns');
+
+  // Neither device can act as a seat belonging to the other device.
+  room.act(shared, 77, { type: 'pickShape', shape: 'ring', as: 's4' });
+  expect(shared.sent.at(-1)).toEqual({ t: 'error', code: 'unknown-player', id: 77 });
+  room.act(remote, 78, { type: 'pickShape', shape: 'ring', as: 's2' });
+  expect(remote.sent.at(-1)).toEqual({ t: 'error', code: 'unknown-player', id: 78 });
+
+  // Extra local seats can customize their own peg, or be removed and re-added in the lobby.
+  act(room, shared, { type: 'pickShape', shape: 'ring', as: 's2' });
+  expect(player(remote, 's2').shape).toBe('ring');
+  act(room, shared, { type: 'leave', playerId: 's3' });
+  expect(shared.closed).toBeNull();
+  expect(lastView(shared).yours).toEqual(['s1', 's2']);
+  act(room, shared, { type: 'addPlayer', name: 'FAH', shape: 'pyra' });
+  expect(lastView(shared).yours).toEqual(['s1', 's2', 's5']);
+
+  // Start the game: s1 calls (+15s handoff bonus = 45s pick, 75s clue), s4 has no target in view.
+  act(room, shared, { type: 'start' });
+  expect(timeLeft(shared)).toBe(45_000);
+  expect(lastView(shared).round!.options).toHaveLength(3);
+  expect(lastView(remote).round!.options).toBeNull();
+
+  act(room, shared, { type: 'pickTarget', index: 1, as: 's1' });
+  expect(timeLeft(shared)).toBe(75_000);
+  expect(lastView(remote).round!.target).toBeNull();
+  act(room, shared, { type: 'submitClue', text: 'ทะเล', as: 's1' });
+
+  // Seating order is now s1, s2, s4 (remote), s5 (re-added after s4).
+  // A double-tap for s2 after s2 placed is refused, not applied to another seat on the shared device.
+  expect(lastView(shared).round!.turnId).toBe('s2');
+  act(room, shared, { type: 'placePeg', cell: 10, as: 's2' });
+  expect(lastView(shared).round!.turnId).toBe('s4');
+  room.act(shared, 79, { type: 'placePeg', cell: 11, as: 's2' });
+  expect(shared.sent.at(-1)).toEqual({ t: 'error', code: 'already-placed', id: 79 });
+
+  // Mode A: when the 1 remote player (s4) drops on their turn, 3 connected seats remain on the shared device,
+  // so the game does not pause; after 30s grace s4 is marked away and the turn passes to s5.
+  room.drop(remote);
+  expect(lastView(shared).paused).toBe(false);
+  clock.advance(30_000);
+  expect(player(shared, 's4')).toMatchObject({ connected: false, away: true });
+  expect(lastView(shared).round!.turnId).toBe('s5');
+  act(room, shared, { type: 'placePeg', cell: 12, as: 's5' });
+  expect(lastView(shared).phase).toBe('clue2');
+
+  // Remote comes back, then the shared device drops (only 1 connected left -> game pauses) and resumes all 3 seats with 1 token.
+  const remoteBack = peer();
+  expect(room.resume(remoteBack, remoteToken)).toBe(true);
+  expect(player(shared, 's4')).toMatchObject({ connected: true, away: false });
+
+  const saved = onDisk(room);
+  room.drop(shared);
+  expect(lastView(remoteBack).paused).toBe(true);
+  const sharedBack = peer();
+  expect(room.resume(sharedBack, sharedToken)).toBe(true);
+  expect(lastView(sharedBack)).toMatchObject({ paused: false, you: 's1', yours: ['s1', 's2', 's5'] });
+  expect(lastView(remoteBack).players.every((p) => p.connected)).toBe(true);
+
+  // Snapshot round-trip preserves all seats sharing the one token.
+  const restored = new Room({ code: CODE, seed: 0, clock, config, onChange() {}, saved });
+  const fromDisk = peer();
+  expect(restored.resume(fromDisk, sharedToken)).toBe(true);
+  expect(lastView(fromDisk).yours).toEqual(['s1', 's2', 's5']);
+  room.dispose('expired');
+  restored.dispose('expired');
 });

@@ -5,6 +5,7 @@ import { placeProblem } from '../play/summary';
 import { go } from '../router';
 import { CallerDesk } from '../screens/CallerDesk';
 import { GameOver } from '../screens/GameOver';
+import { Handoff } from '../screens/Handoff';
 import { Paused } from '../screens/Paused';
 import { Play } from '../screens/Play';
 import { Reveal } from '../screens/Reveal';
@@ -27,10 +28,11 @@ export function RoomGame(p: {
 }) {
   const { view, online } = p;
   const round = view.round;
-  const you = view.you;
-  const watching = you === null;
-  const isHost = you !== null && you === view.hostId;
-  /** On every device but the host's: who the table waits for between rounds and games. */
+  const yours = view.yours;
+  const shared = yours.length > 1;
+  const watching = yours.length === 0;
+  const isHost = view.hostId !== null && yours.includes(view.hostId);
+  /** On every device that does not hold the host: who the table waits for between rounds and games. */
   const waitingFor = isHost ? undefined : (view.players.find((player) => player.id === view.hostId)?.name ?? '');
 
   /** A reveal that was already up when this device opened the game has been seen: its pawns do not walk again. */
@@ -72,8 +74,29 @@ export function RoomGame(p: {
         offline={!online}
       />
     );
-  } else if (you === round.callerId && (view.phase === 'pick' || view.phase === 'clue1' || view.phase === 'clue2')) {
-    screen = (
+  } else if (yours.includes(round.callerId) && (view.phase === 'pick' || view.phase === 'clue1' || view.phase === 'clue2')) {
+    screen = shared ? (
+      <Handoff
+        key={`${round.n}:${view.phase}`}
+        view={view}
+        secret={view}
+        step={view.phase}
+        room={p.code}
+        deadline={p.deadline}
+        refusal={p.refusal}
+        offline={!online}
+        onPick={(index) => {
+          act({ type: 'pickTarget', index, as: round.callerId });
+          return null;
+        }}
+        onClue={(text) => {
+          act({ type: 'submitClue', text, as: round.callerId });
+          return null;
+        }}
+        onLeave={leave}
+        host={host}
+      />
+    ) : (
       <CallerDesk
         key={`${round.n}:${view.phase}`}
         view={view}
@@ -81,17 +104,18 @@ export function RoomGame(p: {
         deadline={p.deadline}
         refusal={p.refusal}
         offline={!online}
-        onPick={(index) => act({ type: 'pickTarget', index })}
-        onClue={(text) => act({ type: 'submitClue', text })}
+        onPick={(index) => act({ type: 'pickTarget', index, as: round.callerId })}
+        onClue={(text) => act({ type: 'submitClue', text, as: round.callerId })}
         onLeave={leave}
         host={host}
       />
     );
   } else {
+    const activeSeat = shared ? (round.turnId !== null && yours.includes(round.turnId) ? round.turnId : null) : view.you;
     screen = (
       <Play
         view={view}
-        seat={you}
+        seat={activeSeat}
         room={p.code}
         deadline={p.deadline}
         refusal={p.refusal}
@@ -99,11 +123,11 @@ export function RoomGame(p: {
         offline={!online}
         // What the table shows to be in the way is said on the spot. Anything else is the room's to answer.
         onPlace={(cell) => {
-          const problem = placeProblem(view, cell);
-          if (problem === null) act({ type: 'placePeg', cell });
+          const problem = placeProblem(view, cell, activeSeat);
+          if (problem === null && activeSeat !== null) act({ type: 'placePeg', cell, as: activeSeat });
           return problem;
         }}
-        onMove={view.settings.place === 'together' ? () => act({ type: 'unplace' }) : undefined}
+        onMove={view.settings.place === 'together' && activeSeat !== null ? () => act({ type: 'unplace', as: activeSeat }) : undefined}
         host={host}
         onQuit={leave}
       />

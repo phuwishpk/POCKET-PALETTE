@@ -4,7 +4,7 @@ import type { Action, GameState } from '../src/index.ts';
 import { onlineLobby, place, run } from './helpers.ts';
 
 const wireShape = {
-  protocol: 1,
+  protocol: 2,
   paths: [
     'final',
     'hostId',
@@ -16,6 +16,7 @@ const wireShape = {
     'players[].art',
     'players[].away',
     'players[].connected',
+    'players[].device',
     'players[].id',
     'players[].name',
     'players[].score',
@@ -63,6 +64,8 @@ const wireShape = {
     'winners',
     'winners[]',
     'you',
+    'yours',
+    'yours[]',
   ],
 };
 

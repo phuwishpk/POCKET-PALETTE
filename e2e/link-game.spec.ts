@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { expectSoundLayout } from './audit';
-import { closeDevices, device, onTheLine, seats } from './helpers';
+import { closeDevices, codeOf, device, guest, host, onTheLine, pegOf, seatOf, seats } from './helpers';
 import type { Line } from './helpers';
 import { sizeOf } from './sizes';
 import {
@@ -27,6 +27,7 @@ import {
   placeButton,
   placedPegs,
   quiet,
+  setRules,
   startedRoom,
   tablesIn,
   turn,
@@ -760,4 +761,159 @@ test('in a game, a press made while the line is down is not kept for later', asy
   for (const button of [next, leave]) await expect(button).toBeEnabled();
   await next.click();
   await expect(heading(b, 'CALLER')).toBeVisible();
+});
+
+test('three players sharing one device and one online player on another: handoff on the shared screen, caller desk on the solo screen, and no target leaks either way', async ({ browser }) => {
+  const ipad = listen(await device(browser));
+  const phone = listen(await device(browser));
+  await quiet(ipad);
+  await quiet(phone);
+
+  // Device A (shared iPad): MALI opens the room and adds TON and FAH on the same device.
+  await host(browser, 'MALI', ipad);
+  const code = await codeOf(ipad);
+
+  for (const friend of ['TON', 'FAH']) {
+    await ipad.getByRole('link', { name: /ADD HERE/ }).click();
+    await expect(heading(ipad, 'ADD PLAYER')).toBeVisible();
+    await expectSoundLayout(ipad);
+    await ipad.getByLabel(/ชื่อผู้เล่นที่จะเพิ่ม/).fill(friend);
+    await ipad.getByRole('button', { name: /ADD PLAYER/ }).click();
+    await expect(heading(ipad, 'LOBBY')).toBeVisible();
+  }
+
+  // Edit TON's peg on the shared device (extra seats also offer REMOVE; primary seat MALI does not).
+  await ipad.getByRole('link', { name: /ออกแบบตัวละครของ TON/ }).click();
+  await expect(heading(ipad, 'CHARACTER')).toBeVisible();
+  await expect(ipad.getByRole('button', { name: /REMOVE/ })).toBeVisible();
+  await ipad.getByRole('button', { name: 'แบบสำเร็จ ห่วง' }).click();
+  await ipad.getByRole('button', { name: /SAVE/ }).click();
+  await expect(pegOf(ipad, 'TON')).toHaveAttribute('data-shape', 'ring');
+
+  // Device B (remote phone): BOSS joins online by code.
+  await guest(browser, code, 'BOSS', phone);
+  for (const page of [ipad, phone]) {
+    await expect(seats(page)).toHaveText(['MALI', 'TON', 'FAH', 'BOSS']);
+    await expect(page.getByText('4 / 8')).toBeVisible();
+  }
+  for (const localName of ['MALI', 'TON', 'FAH']) await expect(seatOf(ipad, localName)).toContainText('YOU');
+  await expect(seatOf(ipad, 'BOSS')).not.toContainText('YOU');
+  await expect(seatOf(phone, 'BOSS')).toContainText('YOU');
+  await expect(seatOf(phone, 'MALI')).not.toContainText('YOU');
+  await expectSoundLayout(ipad);
+  await expectSoundLayout(phone);
+
+  // Rules lock placing order to turns while players share a device.
+  await ipad.getByRole('link', { name: /RULES/ }).click();
+  await expect(ipad.getByText('มีคนแชร์เครื่องเดียวกัน ปักหมากทีละคน')).toBeVisible();
+  await expect(ipad.getByRole('group', { name: 'ลำดับปักหมาก', exact: true }).getByRole('button', { name: 'พร้อมกัน', exact: true })).toBeDisabled();
+  await ipad.getByRole('group', { name: 'แต้มเส้นชัยสำเร็จรูป' }).getByRole('button', { name: '20', exact: true }).click();
+  await ipad.getByRole('group', { name: 'แต้มเส้นชัย', exact: true }).getByRole('button', { name: /^ลด/ }).click();
+  await expectSoundLayout(ipad);
+  await ipad.getByRole('link', { name: /OK/ }).click();
+  await setRules(ipad, { ...NO_CLOCK, ...ONE_CLUE });
+
+  /** Hold-to-peek on the shared device: options stay hidden ('?') until held, and hide again on release. */
+  const handoffCall = async (who: string, word: string): Promise<string> => {
+    await expect(heading(ipad, who)).toBeVisible();
+    await expect(ipad.getByText('ส่งเครื่องให้')).toBeVisible();
+    await expect(ipad.getByTestId('option-2')).toHaveText('?');
+    await expectSoundLayout(ipad);
+
+    const hold = ipad.getByRole('button', { name: /กดค้างเพื่อดูสี/ });
+    const box = (await hold.boundingBox())!;
+    await ipad.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await ipad.mouse.down();
+    const chosen = await ipad.getByTestId('option-2').innerText();
+    expect(chosen).toMatch(/^[A-L]\d{1,2}$/);
+    await ipad.mouse.up();
+    await expect(ipad.getByTestId('option-2')).toHaveText('?');
+
+    await ipad.getByRole('button', { name: 'เลือกสีหมายเลข 2' }).click();
+    await ipad.getByRole('button', { name: /ยืนยันสีนี้/ }).click();
+
+    // Clue step on shared device: target stays hidden behind hold-to-peek, and typed clue is required.
+    await expect(ipad.getByTestId('target')).toHaveText('?');
+    const sendBtn = ipad.getByRole('button', { name: /ส่งคำใบ้/ });
+    await expect(sendBtn).toBeDisabled();
+    await expectSoundLayout(ipad);
+    await ipad.getByLabel(/คำใบ้ที่ 1/).fill(word);
+    await sendBtn.click();
+    return chosen;
+  };
+
+  await ipad.getByRole('button', { name: /START GAME/ }).click();
+
+  // Round 1: MALI (shared) calls; TON (shared), FAH (shared), BOSS (online) place in turn.
+  const r1Target = await handoffCall('MALI', 'ทะเล');
+  await expect(phone.getByTestId('clue-1')).toHaveText('ทะเล');
+  // The shared screen must NOT show the caller's target while guessers share the screen!
+  await expect(ipad.getByTestId('target')).toHaveCount(0);
+  await expect(ipad.locator('.board .ring')).toHaveCount(0);
+  await expect(turn(ipad)).toContainText('TON');
+  await expectSoundLayout(ipad, { fits: true });
+  await placeAt(ipad, r1Target);
+  await expect(turn(ipad)).toContainText('FAH');
+  await placeAt(ipad, along(r1Target, 1));
+  await expect(turn(ipad)).toContainText('BOSS');
+  await expect(placeButton(ipad)).toHaveCount(0);
+  await placeAt(phone, farFrom(r1Target));
+
+  await expect(heading(ipad, 'REVEAL')).toBeVisible();
+  await expect(heading(phone, 'REVEAL')).toBeVisible();
+  // Remote phone never received options or target before reveal!
+  expect(leaks(framesOf(phone))).toEqual([]);
+  await ipad.getByRole('button', { name: /NEXT ROUND/ }).click();
+
+  // Round 2: TON (2nd seat on shared iPad) calls; FAH (shared), BOSS (online), MALI (shared) place.
+  const r2Target = await handoffCall('TON', 'ป่า');
+  await expect(turn(ipad)).toContainText('FAH');
+  await placeAt(ipad, along(r2Target, 1));
+  await expect(turn(phone)).toContainText('BOSS');
+  await placeAt(phone, farFrom(r2Target));
+  await expect(turn(ipad)).toContainText('MALI');
+  await placeAt(ipad, r2Target);
+  await expect(heading(ipad, 'REVEAL')).toBeVisible();
+  expect(leaks(framesOf(phone))).toEqual([]);
+  await ipad.getByRole('button', { name: /NEXT ROUND/ }).click();
+
+  // Round 3: FAH (3rd seat on shared iPad) calls; BOSS (online), MALI (shared), TON (shared) place.
+  const r3Target = await handoffCall('FAH', 'ฟ้า');
+  await expect(turn(phone)).toContainText('BOSS');
+  await placeAt(phone, farFrom(r3Target));
+  await expect(turn(ipad)).toContainText('MALI');
+  await placeAt(ipad, along(r3Target, 2));
+  await expect(turn(ipad)).toContainText('TON');
+  await placeAt(ipad, r3Target);
+  await expect(heading(ipad, 'REVEAL')).toBeVisible();
+  expect(leaks(framesOf(phone))).toEqual([]);
+
+  // Mark frames received on the shared iPad so far, then enter Round 4 where BOSS (solo online phone) calls!
+  const beforeRound4 = framesOf(ipad).length;
+  await ipad.getByRole('button', { name: /NEXT ROUND/ }).click();
+
+  // BOSS sits alone on their phone -> gets CallerDesk directly (colours open, no hold-to-peek needed).
+  await expect(heading(phone, 'CALLER')).toBeVisible();
+  await expect(turn(ipad)).toContainText('BOSS');
+  const r4Target = await pick(phone, 1);
+  await clue(phone, 1, 'ไฟ');
+
+  // Shared iPad never received BOSS's target or options over WebSocket before reveal!
+  expect(leaks(framesOf(ipad).slice(beforeRound4))).toEqual([]);
+
+  // MALI, TON, FAH place 1-2-3 in turn on the shared iPad; TON reaches 20 points and wins!
+  await expect(turn(ipad)).toContainText('MALI');
+  await placeAt(ipad, farFrom(r4Target));
+  await expect(turn(ipad)).toContainText('TON');
+  await placeAt(ipad, r4Target);
+  await expect(turn(ipad)).toContainText('FAH');
+  await placeAt(ipad, farFrom(r4Target));
+
+  await expect(heading(ipad, 'REVEAL')).toBeVisible();
+  await ipad.getByRole('button', { name: /FINISH/ }).click();
+  for (const page of [ipad, phone]) {
+    await expect(over(page)).toBeVisible();
+    await expect(page.getByTestId('winner')).toHaveText('TON');
+    await expectSoundLayout(page);
+  }
 });

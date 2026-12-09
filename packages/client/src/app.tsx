@@ -18,8 +18,8 @@ import { Redirect } from './ui/Redirect';
 /** `/setup/peg/3` = the character of the third seat. */
 const PEG = /^\/setup\/peg\/(.+)$/;
 
-/** `/r/K7Q2` = the room with that code; `/r/K7Q2/rules` and the like hang off it. */
-const ROOM = /^\/r\/([^/]+)(?:\/(peg|rules|seat))?$/;
+/** `/r/K7Q2` = the room with that code; `/r/K7Q2/rules`, `/r/K7Q2/add`, `/r/K7Q2/peg/s2` and the like hang off it. */
+const ROOM = /^\/r\/([^/]+)(?:\/(rules|seat|add|add\/peg|peg(?:\/[^/]+)?))?$/;
 
 /** The room code in an address, as someone typed or pasted it. Null when it is none. */
 function codeIn(raw: string): string | null {

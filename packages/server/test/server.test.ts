@@ -161,13 +161,13 @@ const act = (c: Client, a: object): void => c.say({ t: 'act', id: ++lastId, a })
 async function table(s: Running, n: number): Promise<{ room: string; clients: Client[]; tokens: string[] }> {
   const names = ['MALI', 'TON', 'FAH', 'BOSS'];
   const host = await client(s);
-  host.say({ t: 'create', v: 1, name: names[0] });
+  host.say({ t: 'create', v: 2, name: names[0] });
   const first = await host.seat();
   const clients = [host];
   const tokens = [first.token];
   for (let i = 1; i < n; i++) {
     const c = await client(s);
-    c.say({ t: 'join', v: 1, room: first.room, name: names[i] });
+    c.say({ t: 'join', v: 2, room: first.room, name: names[i] });
     tokens.push((await c.seat()).token);
     clients.push(c);
   }
@@ -363,10 +363,10 @@ test('one home is one address, also when every device in it has its own', () => 
 test('a socket that stops answering pings is dropped and its seat waits for the player', async () => {
   const s = await started({ pingMs: 50 });
   const host = await client(s);
-  host.say({ t: 'create', v: 1, name: 'MALI' });
+  host.say({ t: 'create', v: 2, name: 'MALI' });
   const { room } = await host.seat();
   const silent = await client(s, { autoPong: false });
-  silent.say({ t: 'join', v: 1, room, name: 'TON' });
+  silent.say({ t: 'join', v: 2, room, name: 'TON' });
   const { token, you } = await silent.seat();
   await host.view((v) => v.players.length === 2);
 
@@ -375,7 +375,7 @@ test('a socket that stops answering pings is dropped and its seat waits for the 
   expect(host.ws.readyState).toBe(WebSocket.OPEN); // the one that answers stays
 
   const back = await client(s);
-  back.say({ t: 'resume', v: 1, room, token });
+  back.say({ t: 'resume', v: 2, room, token });
   expect((await back.seat()).you).toBe(you);
   await host.view((v) => v.players[1]?.connected === true && host.got.filter((m) => m.t === 'view').length > 3);
 });
@@ -396,7 +396,7 @@ test('shutting down saves every room and tells the sockets to come back', async 
   const two = await started({ dataDir });
   expect(two.log).toContain('1 room(s) restored');
   const back = await client(two);
-  back.say({ t: 'resume', v: 1, room, token: tokens[1] });
+  back.say({ t: 'resume', v: 2, room, token: tokens[1] });
   expect((await back.seat()).you).toBe('s2');
   expect((await back.view(() => true)).phase).toBe('pick');
 });

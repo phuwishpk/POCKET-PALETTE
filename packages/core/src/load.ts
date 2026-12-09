@@ -96,10 +96,11 @@ function readState(raw: unknown, mode: Mode): GameState | null {
   const phase = PHASES.find((p) => p === raw.phase);
   if (phase === undefined || !isRecord(raw.settings)) return null;
   if (!isCount(raw.seed) || raw.seed > MAX_SEED) return null;
-  const settings = normalizeSettings(raw.settings, DEFAULT_SETTINGS, mode);
 
   if (!Array.isArray(raw.players) || raw.players.length > MAX_PLAYERS) return null;
   const players: Player[] = [];
+  const devices = new Set<string>();
+  let shared = mode === 'local';
   for (const p of raw.players as unknown[]) {
     if (!isRecord(p)) return null;
     const name = checkName(p.name);
@@ -109,12 +110,17 @@ function readState(raw: unknown, mode: Mode): GameState | null {
     const art = isArt(p.art) ? p.art : null;
     if (mode === 'local') {
       // One shared device: everybody is always here.
-      players.push({ id: p.id, name, shape, art, score: p.score, connected: true, away: false });
+      players.push({ id: p.id, name, shape, art, device: null, score: p.score, connected: true, away: false });
     } else {
       if (typeof p.connected !== 'boolean' || typeof p.away !== 'boolean') return null;
-      players.push({ id: p.id, name, shape, art, score: p.score, connected: p.connected, away: p.away });
+      const device = p.device === undefined || p.device === null ? p.id : isPlainId(p.device) ? p.device : null;
+      if (device === null) return null;
+      if (devices.has(device)) shared = true;
+      devices.add(device);
+      players.push({ id: p.id, name, shape, art, device, score: p.score, connected: p.connected, away: p.away });
     }
   }
+  const settings = normalizeSettings(raw.settings, DEFAULT_SETTINGS, mode, shared);
   const ids = players.map((p) => p.id);
   const known = (x: unknown): x is string => typeof x === 'string' && ids.includes(x);
 

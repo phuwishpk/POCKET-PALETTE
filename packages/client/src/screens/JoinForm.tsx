@@ -1,5 +1,5 @@
-import { artProblem, checkName } from '@pocket-palette/core';
-import type { Player } from '@pocket-palette/core';
+import { SHAPES, artProblem, checkName } from '@pocket-palette/core';
+import type { Player, Shape } from '@pocket-palette/core';
 import { hasText, t } from '../i18n';
 import { clipName } from '../local/store';
 import { me, setMe } from '../net/seat';
@@ -34,6 +34,70 @@ export function Who({ peg }: { peg: string }) {
       </div>
       <p class="note">{t('link.peg.hint')}</p>
     </section>
+  );
+}
+
+/** First stock shape nobody in `players` is using yet. */
+export const nextFreeShape = (players: readonly Player[]): Shape => SHAPES.find((s) => !players.some((p) => p.shape === s)) ?? SHAPES[0];
+
+/**
+ * Add another player sharing this same device in an online lobby.
+ */
+export function AddHereForm(p: {
+  code: string;
+  name: string;
+  shape: Shape;
+  art: string | null;
+  problem: string | null;
+  online: boolean;
+  onName: (name: string) => void;
+  onAdd: () => void;
+  pegHref: string;
+  back: string;
+}) {
+  const named = checkName(p.name) !== null;
+  return (
+    <main class="screen">
+      <form
+        class="page"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (named && p.online) p.onAdd();
+        }}
+      >
+        <ScreenHeader title="ADD PLAYER" sub={t('add.sub')} back={p.back} />
+        <RoomCard code={p.code} />
+        <section class="card who">
+          <div class="who__row">
+            <NameField label={t('add.name')} value={clipName(p.name)} onChange={p.onName} />
+            <a class="who__peg" href={to(p.pegHref)} aria-label={t('add.peg') + (p.art ? t('setup.peg.own') : '')}>
+              <span class="peg-tile peg-tile--lg">
+                <PegSprite shape={p.shape} art={p.art} u={2.5} />
+              </span>
+            </a>
+          </div>
+          <p class="note">{t('link.peg.hint')}</p>
+        </section>
+
+        <div class="page__end page__end--fill">
+          {p.problem !== null ? (
+            <p class="note note--alert" role="status">
+              {p.problem}
+            </p>
+          ) : (
+            !named && (
+              <p class="note note--alert" role="status">
+                {t('add.need.name')}
+              </p>
+            )
+          )}
+          <button type="submit" class="btn btn--solid btn--big btn--raised" disabled={!named || !p.online}>
+            ADD PLAYER
+            <span class="btn__note">{t('add.go')}</span>
+          </button>
+        </div>
+      </form>
+    </main>
   );
 }
 

@@ -50,7 +50,7 @@ export function Paused(p: { view: View; onEnd?: () => void; onLeave: () => void;
         ) : (
           <Twice sure={t('gmenu.leave.sure')} disabled={p.offline} onDo={p.onLeave}>
             LEAVE
-            <span class="btn__note">{t('gmenu.leave')}</span>
+            <span class="btn__note">{t(view.yours.length > 1 ? 'gmenu.leave.shared' : 'gmenu.leave')}</span>
           </Twice>
         )}
       </div>

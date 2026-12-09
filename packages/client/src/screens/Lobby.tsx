@@ -81,7 +81,7 @@ function Invite({ code }: { code: string }) {
 }
 
 /** What a seat says under the name. */
-const tagsOf = (p: Player, view: View): string => [p.id === view.hostId && 'HOST', p.id === view.you && 'YOU', !p.connected && 'OFFLINE'].filter(Boolean).join(' · ');
+const tagsOf = (p: Player, view: View): string => [p.id === view.hostId && 'HOST', view.yours.includes(p.id) && 'YOU', !p.connected && 'OFFLINE'].filter(Boolean).join(' · ');
 
 /**
  * The room before the game: who is in, how to bring more in, the rules, and the way to start.
@@ -89,10 +89,12 @@ const tagsOf = (p: Player, view: View): string => [p.id === view.hostId && 'HOST
  */
 export function Lobby({ code, view, online }: { code: string; view: View; online: boolean }) {
   const you = view.players.find((p) => p.id === view.you) ?? null;
-  const isHost = you !== null && you.id === view.hostId;
+  const shared = view.yours.length > 1;
+  const isHost = view.hostId !== null && view.yours.includes(view.hostId);
   const host = view.players.find((p) => p.id === view.hostId) ?? null;
   const here = view.players.filter((p) => p.connected).length;
   const canStart = here >= MIN_PLAYERS;
+  const canAdd = you !== null && view.players.length < MAX_PLAYERS;
   const s = view.settings;
   const refusal = link.value.refusal;
 
@@ -125,11 +127,12 @@ export function Lobby({ code, view, online }: { code: string; view: View; online
         </span>
       </>
     );
-    if (p.id === view.you) {
+    if (view.yours.includes(p.id)) {
+      const pegPath = p.id === view.you ? `/r/${code}/peg` : `/r/${code}/peg/${p.id}`;
       return (
-        <a class="lseat lseat--me" href={to(`/r/${code}/peg`)}>
+        <a class="lseat lseat--me" href={to(pegPath)}>
           {body}
-          <span class="sr-only">{t('lobby.me')}</span>
+          <span class="sr-only">{shared ? t('lobby.me.of', { name: p.name }) : t('lobby.me')}</span>
         </a>
       );
     }
@@ -191,6 +194,12 @@ export function Lobby({ code, view, online }: { code: string; view: View; online
                 })}
               </ul>
               <p class="note">{t(you === null ? 'lobby.hint.watch' : isHost ? 'lobby.hint.host' : 'lobby.hint.me')}</p>
+              {canAdd && (
+                <Btn href={to(`/r/${code}/add`)}>
+                  ADD HERE
+                  <span class="btn__note">{t('lobby.add')}</span>
+                </Btn>
+              )}
             </section>
           </div>
         </div>
@@ -215,7 +224,7 @@ export function Lobby({ code, view, online }: { code: string; view: View; online
           {you !== null ? (
             <Btn disabled={!online} onClick={() => act({ type: 'leave' })}>
               LEAVE
-              <span class="btn__note">{t('lobby.leave')}</span>
+              <span class="btn__note">{t(shared ? 'lobby.leave.shared' : 'lobby.leave')}</span>
             </Btn>
           ) : (
             <Btn kind="solid" big raised thai href={to(`/r/${code}/seat`)}>

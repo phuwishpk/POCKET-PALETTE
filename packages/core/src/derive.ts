@@ -2,6 +2,8 @@ import type { GameState, Phase } from './types.ts';
 
 /** Seconds the caller gets to choose a target when the timer is on. */
 export const PICK_SECONDS = 30;
+/** Extra seconds given to a caller who shares a device in a room, for passing the device over. */
+export const HANDOFF_SECONDS = 15;
 
 export const NAME_MAX = 8;
 export const CLUE_MAX = 24;
@@ -102,6 +104,30 @@ export function nextCaller(s: GameState): string {
 export const isPaused = (s: GameState): boolean =>
   s.mode === 'online' && inGame(s.phase) && s.players.filter((p) => p.connected).length < MIN_PLAYERS;
 
+/** Whether `playerId` shares a device with another player at the table. */
+export function sharesDevice(s: GameState, playerId: string): boolean {
+  if (s.mode === 'local') return s.players.length > 1;
+  const me = s.players.find((p) => p.id === playerId);
+  return me !== undefined && me.device !== null && s.players.some((p) => p.id !== playerId && p.device === me.device);
+}
+
+/** Whether any two players in `players` sit on the same device. */
+export function anySharedDevice(players: readonly { device: string | null }[]): boolean {
+  const seen = new Set<string>();
+  for (const p of players) {
+    if (p.device !== null) {
+      if (seen.has(p.device)) return true;
+      seen.add(p.device);
+    }
+  }
+  return false;
+}
+
+/** Whether any two players at the table sit on the same device. */
+export function hasSharedDevice(s: GameState): boolean {
+  return s.mode === 'local' || anySharedDevice(s.players);
+}
+
 /**
  * Null when nothing is awaited: lobby, reveal, game over, paused, or (on one shared device)
  * a placing phase everyone has finished. On one device the caller is holding it, so
@@ -111,7 +137,8 @@ export function waiting(s: GameState): Waiting | null {
   const round = s.round;
   if (!round || isPaused(s)) return null;
   const timer = s.settings.timer;
-  const callerSeconds = (seconds: number): number | null => (s.mode === 'local' || timer === 0 ? null : seconds);
+  const handoff = sharesDevice(s, round.callerId) ? HANDOFF_SECONDS : 0;
+  const callerSeconds = (seconds: number): number | null => (s.mode === 'local' || timer === 0 ? null : seconds + handoff);
   switch (s.phase) {
     case 'pick':
       return { key: `${round.n}:pick:*`, kind: 'pick', ids: [round.callerId], seconds: callerSeconds(PICK_SECONDS) };

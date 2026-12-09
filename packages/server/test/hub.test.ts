@@ -1,7 +1,7 @@
 import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ROOM_ALPHABET } from '@pocket-palette/core';
+import { PROTOCOL, ROOM_ALPHABET } from '@pocket-palette/core';
 import { afterEach, describe, expect, test } from 'vitest';
 import { fileStore } from '../src/snapshots.ts';
 import { connect, hubRoom, joined, lastView, memoryStore, newHub, open, peer, play, player, timeLeft } from './helpers.ts';
@@ -40,34 +40,34 @@ describe('saying hello', () => {
     const old = open(hub, { t: 'create', v: 0, name: 'A' });
     expect(old.sent).toEqual([{ t: 'error', code: 'outdated' }]);
     expect(old.closed).toBe('outdated');
-    old.say({ t: 'create', v: 1, name: 'A' }); // too late: it has been let go, and is not heard any more
+    old.say({ t: 'create', v: PROTOCOL, name: 'A' }); // too late: it has been let go, and is not heard any more
     expect(old.late).toBe(0);
     expect(hub.rooms).toBe(0);
-    const newer = open(hub, { t: 'watch', v: 2, room: 'ABCD' });
+    const newer = open(hub, { t: 'watch', v: PROTOCOL + 1, room: 'ABCD' });
     expect(newer.closed).toBe('outdated');
     expect(hub.rooms).toBe(0);
   });
 
   test('creating, joining by code in any letter case, and an unknown code', () => {
     const { hub } = newHub();
-    const a = open(hub, { t: 'create', v: 1, name: 'MALI' });
+    const a = open(hub, { t: 'create', v: PROTOCOL, name: 'MALI' });
     const code = joined(a).room;
     expect(code).toMatch(/^[A-HJ-NP-Z2-9]{4}$/);
     expect(joined(a).you).toBe('s1');
     expect(hub.rooms).toBe(1);
 
-    const b = open(hub, { t: 'join', v: 1, room: code.toLowerCase(), name: 'TON', shape: 'gem' });
+    const b = open(hub, { t: 'join', v: PROTOCOL, room: code.toLowerCase(), name: 'TON', shape: 'gem' });
     expect(joined(b)).toMatchObject({ room: code, you: 's2' });
     expect(player(a, 's2')).toMatchObject({ name: 'TON', shape: 'gem' });
 
-    const c = open(hub, { t: 'join', v: 1, room: other(code), name: 'FAH' });
+    const c = open(hub, { t: 'join', v: PROTOCOL, room: other(code), name: 'FAH' });
     expect(c.sent).toEqual([{ t: 'error', code: 'no-room' }]);
     expect(c.closed).toBeNull();
     // The same connection may try again with the right code.
-    c.say({ t: 'join', v: 1, room: ` ${code[0]}${code[1]}-${code[2]}${code[3]} `, name: 'FAH' });
+    c.say({ t: 'join', v: PROTOCOL, room: ` ${code[0]}${code[1]}-${code[2]}${code[3]} `, name: 'FAH' });
     expect(joined(c).you).toBe('s3');
 
-    const w = open(hub, { t: 'watch', v: 1, room: code });
+    const w = open(hub, { t: 'watch', v: PROTOCOL, room: code });
     expect(w.sent[0]).toEqual({ t: 'watching', room: code });
     expect(lastView(w).players.map((p) => p.name)).toEqual(['MALI', 'TON', 'FAH']);
     expect(hub.rooms).toBe(1);
@@ -75,10 +75,10 @@ describe('saying hello', () => {
 
   test('a room that could not seat its first player is not opened', () => {
     const { hub } = newHub();
-    const a = open(hub, { t: 'create', v: 1, name: '   ' });
+    const a = open(hub, { t: 'create', v: PROTOCOL, name: '   ' });
     expect(a.sent).toEqual([{ t: 'error', code: 'name-invalid' }]);
     expect(hub.rooms).toBe(0);
-    a.say({ t: 'create', v: 1, name: 'MALI' });
+    a.say({ t: 'create', v: PROTOCOL, name: 'MALI' });
     expect(joined(a).you).toBe('s1');
     expect(hub.rooms).toBe(1);
   });
@@ -86,15 +86,15 @@ describe('saying hello', () => {
   test('a new room never takes the code of one that is open', () => {
     // Each room draws four bytes for its code and four for its dice.
     const { hub } = newHub({ bytes: scripted([0, 0, 0, 0], [7, 7, 7, 7], [0, 0, 0, 0], [1, 1, 1, 1], [7, 7, 7, 7]) });
-    expect(joined(open(hub, { t: 'create', v: 1, name: 'MALI' })).room).toBe('AAAA');
-    expect(joined(open(hub, { t: 'create', v: 1, name: 'TON' })).room).toBe('BBBB');
+    expect(joined(open(hub, { t: 'create', v: PROTOCOL, name: 'MALI' })).room).toBe('AAAA');
+    expect(joined(open(hub, { t: 'create', v: PROTOCOL, name: 'TON' })).room).toBe('BBBB');
     expect(hub.rooms).toBe(2);
   });
 
   test('when no free code can be drawn, no room is opened', () => {
     const { hub } = newHub({ bytes: (n) => new Uint8Array(n) });
-    expect(joined(open(hub, { t: 'create', v: 1, name: 'MALI' })).room).toBe('AAAA');
-    const b = open(hub, { t: 'create', v: 1, name: 'TON' });
+    expect(joined(open(hub, { t: 'create', v: PROTOCOL, name: 'MALI' })).room).toBe('AAAA');
+    const b = open(hub, { t: 'create', v: PROTOCOL, name: 'TON' });
     expect(b.sent).toEqual([{ t: 'error', code: 'busy' }]);
     expect(b.closed).toBeNull();
     expect(hub.rooms).toBe(1);
@@ -103,20 +103,20 @@ describe('saying hello', () => {
   test('once in a room, a connection stays in it: only a watcher may still ask, for a seat there', () => {
     const { hub } = newHub();
     const { code, wires } = hubRoom(hub, 2);
-    const elsewhere = joined(open(hub, { t: 'create', v: 1, name: 'ELSE' })).room;
+    const elsewhere = joined(open(hub, { t: 'create', v: PROTOCOL, name: 'ELSE' })).room;
 
-    wires[1].say({ t: 'watch', v: 1, room: elsewhere });
+    wires[1].say({ t: 'watch', v: PROTOCOL, room: elsewhere });
     expect(wires[1].sent.at(-1)).toEqual({ t: 'error', code: 'bad-message' });
-    wires[1].say({ t: 'create', v: 1, name: 'AGAIN' });
+    wires[1].say({ t: 'create', v: PROTOCOL, name: 'AGAIN' });
     expect(wires[1].sent.at(-1)).toEqual({ t: 'error', code: 'bad-message' });
     expect(hub.rooms).toBe(2);
-    wires[0].say({ t: 'join', v: 1, room: code, name: 'TWICE' }); // whoever has a seat does not ask for another
+    wires[0].say({ t: 'join', v: PROTOCOL, room: code, name: 'TWICE' }); // whoever has a seat does not ask for another
     expect(wires[0].sent.at(-1)).toEqual({ t: 'error', code: 'bad-message' });
 
-    const w = open(hub, { t: 'watch', v: 1, room: code });
-    w.say({ t: 'join', v: 1, room: elsewhere, name: 'SLY' });
+    const w = open(hub, { t: 'watch', v: PROTOCOL, room: code });
+    w.say({ t: 'join', v: PROTOCOL, room: elsewhere, name: 'SLY' });
     expect(w.sent.at(-1)).toEqual({ t: 'error', code: 'bad-message' });
-    w.say({ t: 'join', v: 1, room: code, name: 'FAH' });
+    w.say({ t: 'join', v: PROTOCOL, room: code, name: 'FAH' });
     expect(joined(w)).toMatchObject({ room: code, you: 's3' });
     expect(lastView(wires[0]).players.map((p) => p.name)).toEqual(['MALI', 'TON', 'FAH']);
   });
@@ -154,12 +154,12 @@ describe('playing through the hub', () => {
     expect(player(wires[0], 's3')).toMatchObject({ connected: false, away: false });
     expect(lastView(wires[0]).paused).toBe(true);
     clock.advance(5_000);
-    const back = open(hub, { t: 'resume', v: 1, room: code, token: tokens[2] });
+    const back = open(hub, { t: 'resume', v: PROTOCOL, room: code, token: tokens[2] });
     expect(joined(back).you).toBe('s3');
     expect(lastView(wires[0]).paused).toBe(false);
     expect(timeLeft(wires[0])).toBe(30_000);
 
-    const thief = open(hub, { t: 'resume', v: 1, room: code, token: 'x'.repeat(43) });
+    const thief = open(hub, { t: 'resume', v: PROTOCOL, room: code, token: 'x'.repeat(43) });
     expect(thief.sent).toEqual([{ t: 'error', code: 'bad-token' }]);
   });
 
@@ -216,14 +216,14 @@ describe('limits', () => {
     const { hub, clock } = newHub();
     const mine = '10.0.0.1';
     const codes: string[] = [];
-    for (let i = 0; i < 6; i++) codes.push(joined(open(hub, { t: 'create', v: 1, name: 'MALI' }, mine)).room);
-    const seventh = open(hub, { t: 'create', v: 1, name: 'MALI' }, mine);
+    for (let i = 0; i < 6; i++) codes.push(joined(open(hub, { t: 'create', v: PROTOCOL, name: 'MALI' }, mine)).room);
+    const seventh = open(hub, { t: 'create', v: PROTOCOL, name: 'MALI' }, mine);
     expect(seventh.sent).toEqual([{ t: 'error', code: 'busy' }]);
     expect(seventh.closed).toBeNull();
     expect(hub.rooms).toBe(6);
-    codes.push(joined(open(hub, { t: 'create', v: 1, name: 'TON' }, '10.0.0.2')).room); // another address is not held back
+    codes.push(joined(open(hub, { t: 'create', v: PROTOCOL, name: 'TON' }, '10.0.0.2')).room); // another address is not held back
     clock.advance(600_000);
-    codes.push(joined(open(hub, { t: 'create', v: 1, name: 'MALI' }, mine)).room);
+    codes.push(joined(open(hub, { t: 'create', v: PROTOCOL, name: 'MALI' }, mine)).room);
     expect(hub.rooms).toBe(8);
 
     // One connection trying one code after another, the way a scanner would.
@@ -235,45 +235,45 @@ describe('limits', () => {
         const guess = `${a}${b}22`;
         if (tried === 30 || codes.includes(guess)) continue;
         tried += 1;
-        scanner.say({ t: 'watch', v: 1, room: guess });
+        scanner.say({ t: 'watch', v: PROTOCOL, room: guess });
         expect(scanner.sent.at(-1)).toEqual({ t: 'error', code: 'no-room' });
       }
     }
     expect(scanner.sent).toHaveLength(30);
     expect(scanner.closed).toBeNull();
     // Thirty wrong codes: now even a right one is turned away, on any connection from there, until the ten minutes are over.
-    scanner.say({ t: 'watch', v: 1, room: codes[0] });
+    scanner.say({ t: 'watch', v: PROTOCOL, room: codes[0] });
     expect(scanner.sent.at(-1)).toEqual({ t: 'error', code: 'busy' });
-    expect(open(hub, { t: 'watch', v: 1, room: codes[0] }, mine).sent).toEqual([{ t: 'error', code: 'busy' }]);
-    expect(open(hub, { t: 'resume', v: 1, room: codes[0], token: 'x'.repeat(43) }, mine).sent).toEqual([{ t: 'error', code: 'busy' }]);
-    expect(open(hub, { t: 'watch', v: 1, room: codes[0] }, '10.0.0.2').sent[0]).toEqual({ t: 'watching', room: codes[0] });
+    expect(open(hub, { t: 'watch', v: PROTOCOL, room: codes[0] }, mine).sent).toEqual([{ t: 'error', code: 'busy' }]);
+    expect(open(hub, { t: 'resume', v: PROTOCOL, room: codes[0], token: 'x'.repeat(43) }, mine).sent).toEqual([{ t: 'error', code: 'busy' }]);
+    expect(open(hub, { t: 'watch', v: PROTOCOL, room: codes[0] }, '10.0.0.2').sent[0]).toEqual({ t: 'watching', room: codes[0] });
     clock.advance(600_000);
-    expect(open(hub, { t: 'watch', v: 1, room: codes[0] }, mine).sent[0]).toEqual({ t: 'watching', room: codes[0] });
+    expect(open(hub, { t: 'watch', v: PROTOCOL, room: codes[0] }, mine).sent[0]).toEqual({ t: 'watching', room: codes[0] });
   });
 
   test('an address shut out for wrong codes still lets a seat holder back in, and tells a guesser nothing', () => {
     // Players behind one address (a school, a phone network, a proxy of someone else's) share its count of wrong codes.
     const { hub } = newHub();
     const mine = '10.0.0.1';
-    const host = open(hub, { t: 'create', v: 1, name: 'MALI' }, mine);
+    const host = open(hub, { t: 'create', v: PROTOCOL, name: 'MALI' }, mine);
     const { room, token } = joined(host);
     const scanner = connect(hub, mine);
-    for (let i = 0; i < 30; i++) scanner.say({ t: 'watch', v: 1, room: other(room) });
+    for (let i = 0; i < 30; i++) scanner.say({ t: 'watch', v: PROTOCOL, room: other(room) });
     expect(scanner.sent.at(-1)).toEqual({ t: 'error', code: 'no-room' });
-    scanner.say({ t: 'watch', v: 1, room });
+    scanner.say({ t: 'watch', v: PROTOCOL, room });
     expect(scanner.sent.at(-1)).toEqual({ t: 'error', code: 'busy' });
 
     // The seat's own token is no guess: its holder comes back, here after a dropped line.
     host.session.end();
-    const back = open(hub, { t: 'resume', v: 1, room, token }, mine);
+    const back = open(hub, { t: 'resume', v: PROTOCOL, room, token }, mine);
     expect(joined(back)).toMatchObject({ room, you: 's1' });
 
     // Everything else from there is still turned away, and the answer does not say whether the code was right.
     const busy = [{ t: 'error', code: 'busy' }];
-    expect(open(hub, { t: 'resume', v: 1, room, token: 'x'.repeat(43) }, mine).sent).toEqual(busy);
-    expect(open(hub, { t: 'resume', v: 1, room: other(room), token }, mine).sent).toEqual(busy);
-    expect(open(hub, { t: 'join', v: 1, room, name: 'TON' }, mine).sent).toEqual(busy);
-    expect(open(hub, { t: 'watch', v: 1, room }, mine).sent).toEqual(busy);
+    expect(open(hub, { t: 'resume', v: PROTOCOL, room, token: 'x'.repeat(43) }, mine).sent).toEqual(busy);
+    expect(open(hub, { t: 'resume', v: PROTOCOL, room: other(room), token }, mine).sent).toEqual(busy);
+    expect(open(hub, { t: 'join', v: PROTOCOL, room, name: 'TON' }, mine).sent).toEqual(busy);
+    expect(open(hub, { t: 'watch', v: PROTOCOL, room }, mine).sent).toEqual(busy);
   });
 
   test('an address gets so many connections and no more; one that ends makes room', () => {
@@ -307,13 +307,13 @@ describe('limits', () => {
 
   test('the server takes so many rooms and no more', () => {
     const { hub, clock } = newHub({ limits: { rooms: 2 } });
-    const a = open(hub, { t: 'create', v: 1, name: 'MALI' }, '10.0.0.1');
-    open(hub, { t: 'create', v: 1, name: 'TON' }, '10.0.0.2');
-    const c = open(hub, { t: 'create', v: 1, name: 'FAH' }, '10.0.0.3');
+    const a = open(hub, { t: 'create', v: PROTOCOL, name: 'MALI' }, '10.0.0.1');
+    open(hub, { t: 'create', v: PROTOCOL, name: 'TON' }, '10.0.0.2');
+    const c = open(hub, { t: 'create', v: PROTOCOL, name: 'FAH' }, '10.0.0.3');
     expect(c.sent).toEqual([{ t: 'error', code: 'busy' }]);
     play(a, { type: 'leave' });
     clock.advance(0);
-    c.say({ t: 'create', v: 1, name: 'FAH' });
+    c.say({ t: 'create', v: PROTOCOL, name: 'FAH' });
     expect(joined(c).you).toBe('s1');
     expect(hub.rooms).toBe(2);
   });
@@ -321,8 +321,8 @@ describe('limits', () => {
   test('a room takes so many watchers, as the limits say', () => {
     const { hub } = newHub({ limits: { watchers: 1 } });
     const { code } = hubRoom(hub, 1);
-    expect(open(hub, { t: 'watch', v: 1, room: code }).sent[0]).toEqual({ t: 'watching', room: code });
-    expect(open(hub, { t: 'watch', v: 1, room: code }).sent).toEqual([{ t: 'error', code: 'full' }]);
+    expect(open(hub, { t: 'watch', v: PROTOCOL, room: code }).sent[0]).toEqual({ t: 'watching', room: code });
+    expect(open(hub, { t: 'watch', v: PROTOCOL, room: code }).sent).toEqual([{ t: 'error', code: 'full' }]);
   });
 });
 
@@ -337,7 +337,7 @@ describe('rooms that end', () => {
     clock.advance(29 * 60_000 + 59_000);
     expect(hub.rooms).toBe(1);
     // Somebody looks in: the half hour starts again from when they leave.
-    const back = open(hub, { t: 'resume', v: 1, room: code, token: tokens[0] });
+    const back = open(hub, { t: 'resume', v: PROTOCOL, room: code, token: tokens[0] });
     expect(joined(back).you).toBe('s1');
     clock.advance(10 * 60_000);
     back.session.end();
@@ -348,13 +348,13 @@ describe('rooms that end', () => {
     await hub.flush();
     expect(store.removed).toEqual([code]);
     expect(store.files.size).toBe(0);
-    expect(open(hub, { t: 'resume', v: 1, room: code, token: tokens[0] }).sent).toEqual([{ t: 'error', code: 'no-room' }]);
+    expect(open(hub, { t: 'resume', v: PROTOCOL, room: code, token: tokens[0] }).sent).toEqual([{ t: 'error', code: 'no-room' }]);
   });
 
   test('the half hour counts from when the last connection went, also when that was someone looking on', () => {
     const { hub, clock } = newHub();
     const { code, wires } = hubRoom(hub, 1);
-    const watcher = open(hub, { t: 'watch', v: 1, room: code });
+    const watcher = open(hub, { t: 'watch', v: PROTOCOL, room: code });
     wires[0].session.end();
     clock.advance(45 * 60_000); // somebody is still looking on
     expect(hub.rooms).toBe(1);
@@ -377,7 +377,7 @@ describe('rooms that end', () => {
     const store = memoryStore();
     const { hub, clock } = newHub({ store });
     const { code, wires } = hubRoom(hub, 2);
-    const watcher = open(hub, { t: 'watch', v: 1, room: code });
+    const watcher = open(hub, { t: 'watch', v: PROTOCOL, room: code });
     play(wires[1], { type: 'leave' });
     expect(hub.rooms).toBe(1);
     play(wires[0], { type: 'leave' });
@@ -457,18 +457,18 @@ describe('writing rooms down', () => {
     const two = newHub({ store: fileStore(dir) });
     expect(await two.hub.restore()).toBe(1);
     expect(two.hub.rooms).toBe(1);
-    const caller = open(two.hub, { t: 'resume', v: 1, room: code, token: tokens[0] });
+    const caller = open(two.hub, { t: 'resume', v: PROTOCOL, room: code, token: tokens[0] });
     expect(joined(caller).you).toBe('s1');
     expect(lastView(caller)).toMatchObject({ phase: 'clue1', paused: true, hostId: 's1' });
     expect(lastView(caller).round!.target).toBe(target);
-    const others = [1, 2].map((i) => open(two.hub, { t: 'resume', v: 1, room: code, token: tokens[i] }));
+    const others = [1, 2].map((i) => open(two.hub, { t: 'resume', v: PROTOCOL, room: code, token: tokens[i] }));
     expect(lastView(others[1])).toMatchObject({ you: 's3', paused: false });
     expect(lastView(others[1]).round!.target).toBeNull();
     // The game simply goes on, and a newcomer gets the next seat number, not a used one.
     play(caller, { type: 'submitClue', text: 'sea' });
     play(caller, { type: 'endGame' });
     play(caller, { type: 'again' });
-    expect(joined(open(two.hub, { t: 'join', v: 1, room: code, name: 'NEW' })).you).toBe('s4');
+    expect(joined(open(two.hub, { t: 'join', v: PROTOCOL, room: code, name: 'NEW' })).you).toBe('s4');
   });
 
   test('a room that came back and that nobody returns to expires like any other', async () => {
@@ -500,11 +500,11 @@ describe('writing rooms down', () => {
     expect([...store.files.keys()]).toEqual(['AAAA']);
 
     const two = newHub({ store, bytes: zeros });
-    const fresh = open(two.hub, { t: 'create', v: 1, name: 'NEW' });
+    const fresh = open(two.hub, { t: 'create', v: PROTOCOL, name: 'NEW' });
     expect(joined(fresh).room).toBe('AAAA');
     expect(await two.hub.restore()).toBe(0);
     expect(two.hub.rooms).toBe(1);
-    expect(lastView(open(two.hub, { t: 'watch', v: 1, room: 'AAAA' })).players.map((p) => p.name)).toEqual(['NEW']);
+    expect(lastView(open(two.hub, { t: 'watch', v: PROTOCOL, room: 'AAAA' })).players.map((p) => p.name)).toEqual(['NEW']);
   });
 
   test('a damaged snapshot file is skipped and the others still load', async () => {
@@ -518,7 +518,7 @@ describe('writing rooms down', () => {
     const two = newHub({ store: fileStore(dir) });
     expect(await two.hub.restore()).toBe(1);
     expect(two.log.sort()).toEqual(['skipped a damaged room file: AAAA.json', 'skipped a damaged room file: BBBB.json']);
-    expect(open(two.hub, { t: 'watch', v: 1, room: code }).sent[0]).toEqual({ t: 'watching', room: code });
+    expect(open(two.hub, { t: 'watch', v: PROTOCOL, room: code }).sent[0]).toEqual({ t: 'watching', room: code });
   });
 
   test('rooms that would not fit under the limit are left on disk, and said so', async () => {
@@ -577,14 +577,14 @@ describe('when something breaks', () => {
         return new Uint8Array(n).fill(3);
       },
     });
-    const a = open(hub, { t: 'create', v: 1, name: 'MALI' });
+    const a = open(hub, { t: 'create', v: PROTOCOL, name: 'MALI' });
     expect(a.sent).toEqual([{ t: 'error', code: 'bad-message' }]);
     expect(a.closed).toBeNull();
     expect(hub.rooms).toBe(0);
     expect(log).toHaveLength(1);
     expect(log[0]).toMatch(/^a message could not be handled \(RangeError at [\w$.<> -]+:\d+\)$/);
     broken = false;
-    a.say({ t: 'create', v: 1, name: 'MALI' });
+    a.say({ t: 'create', v: PROTOCOL, name: 'MALI' });
     expect(joined(a).room).toBe('DDDD');
   });
 

@@ -53,7 +53,7 @@ test('the process starts from its environment, saves its rooms on SIGTERM and ex
   const said: { t: string; room?: string; why?: string }[] = [];
   ws.on('message', (data) => said.push(JSON.parse(String(data))));
   await new Promise((resolve) => ws.on('open', resolve));
-  ws.send(JSON.stringify({ t: 'create', v: 1, name: 'MALI' }));
+  ws.send(JSON.stringify({ t: 'create', v: 2, name: 'MALI' }));
   const closed = new Promise<number>((resolve) => ws.on('close', (code) => resolve(code)));
   while (!said.some((m) => m.t === 'view')) await new Promise((resolve) => setTimeout(resolve, 10));
   const room = said.find((m) => m.t === 'joined')!.room!;
@@ -95,7 +95,7 @@ test('a limit set in the environment is the one the server keeps', async () => {
     const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
     const first = new Promise<{ t: string; code?: string }>((resolve) => ws.once('message', (data) => resolve(JSON.parse(String(data)))));
     await new Promise((resolve) => ws.on('open', resolve));
-    ws.send(JSON.stringify({ t: 'create', v: 1, name }));
+    ws.send(JSON.stringify({ t: 'create', v: 2, name }));
     const m = await first;
     answers.push(m.t === 'error' ? `error ${m.code}` : m.t);
   }

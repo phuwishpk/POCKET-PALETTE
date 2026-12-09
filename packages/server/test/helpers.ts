@@ -1,3 +1,4 @@
+import { PROTOCOL } from '@pocket-palette/core';
 import type { Closed, Player, ServerMessage, Settings, View, WireAction } from '@pocket-palette/core';
 import { Hub } from '../src/hub.ts';
 import type { HubConfig, Session } from '../src/hub.ts';
@@ -254,9 +255,9 @@ export function play(p: Wire, a: WireAction): void {
 
 /** A room of `n` players made through the hub: wires[0] is the host. */
 export function hubRoom(hub: Hub, n: number, ip?: string): { code: string; wires: Wire[]; tokens: string[] } {
-  const host = open(hub, { t: 'create', v: 1, name: NAMES[0] }, ip);
+  const host = open(hub, { t: 'create', v: PROTOCOL, name: NAMES[0] }, ip);
   const code = joined(host).room;
   const wires = [host];
-  for (let i = 1; i < n; i++) wires.push(open(hub, { t: 'join', v: 1, room: code, name: NAMES[i] }, ip));
+  for (let i = 1; i < n; i++) wires.push(open(hub, { t: 'join', v: PROTOCOL, room: code, name: NAMES[i] }, ip));
   return { code, wires, tokens: wires.map((w) => joined(w).token) };
 }

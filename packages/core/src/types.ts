@@ -33,6 +33,8 @@ export interface Player {
   shape: Shape;
   /** A head the player drew themselves (see art.ts); null = the stock head of `shape`. */
   art: string | null;
+  /** Online: shared by players sitting at the same device; null on one shared device (`local`). */
+  device: string | null;
   score: number;
   connected: boolean;
   /** Disconnected for longer than the grace period: skipped until they return. */
@@ -67,7 +69,7 @@ export interface Round {
  * The room server fills both in from the connection, so a client can never act for someone else.
  */
 export type Action =
-  | { type: 'join'; playerId: string; name: string; shape?: Shape; art?: string | null }
+  | { type: 'join'; playerId: string; name: string; shape?: Shape; art?: string | null; device?: string }
   | { type: 'leave'; playerId: string }
   | { type: 'kick'; by: string; playerId: string }
   | { type: 'pickShape'; playerId: string; shape: Shape }

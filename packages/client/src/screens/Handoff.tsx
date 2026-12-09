@@ -1,6 +1,6 @@
 import { cellColor, cellLabel, checkClue, gridOf } from '@pocket-palette/core';
-import type { ErrorCode, View } from '@pocket-palette/core';
-import { useEffect, useState } from 'preact/hooks';
+import type { ErrorCode, ServerFault, View } from '@pocket-palette/core';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { Board } from '../board/Board';
 import type { BoardPeg } from '../board/Board';
 import { lastOrient } from '../board/orient';
@@ -9,6 +9,12 @@ import { prefs } from '../prefs';
 import { Btn, Chip } from '../ui/controls';
 import { useMedia } from '../ui/hooks';
 import { PegSprite } from '../ui/Peg';
+import { GameMenu, MenuButton } from './GameMenu';
+import type { HostActs } from './GameMenu';
+import { Countdown } from './Play';
+
+/** A press in a room that got no answer may be made again after this long. */
+const ANSWER_MS = 3_000;
 
 /**
  * One shared device: hand it to the caller, who alone may look.
@@ -26,12 +32,36 @@ export function Handoff(p: {
   step: 'pick' | 'clue1' | 'clue2';
   onPick: (index: number) => ErrorCode | null;
   onClue: (text: string) => ErrorCode | null;
+  /** In an online room: room code, server clock deadline, refusal, connection state, and menu actions. */
+  room?: string;
+  deadline?: number | null;
+  refusal?: ErrorCode | ServerFault | null;
+  offline?: boolean;
+  host?: HostActs;
+  onLeave?: () => void;
 }) {
   const [peek, setPeek] = useState(false);
   const [pick, setPick] = useState<number | null>(null);
   const [text, setText] = useState('');
+  const [sent, setSent] = useState(false);
+  const [menu, setMenu] = useState(false);
   /** On a phone the whole board is small: it lies flat, so that its far cells are not smaller still. */
   const narrow = useMedia('(max-width: 599px)');
+  const inRoom = p.room !== undefined;
+
+  const old = useRef(true);
+  const [refused, setRefused] = useState(false);
+  useEffect(() => {
+    const wasThere = old.current;
+    old.current = false;
+    setRefused(p.refusal != null && !wasThere);
+    if (p.refusal != null) setSent(false);
+  }, [p.refusal]);
+  useEffect(() => {
+    if (!sent) return;
+    const timer = setTimeout(() => setSent(false), ANSWER_MS);
+    return () => clearTimeout(timer);
+  }, [sent]);
 
   // Switching to another app with a finger still down must not leave the colours showing.
   useEffect(() => {
@@ -51,9 +81,14 @@ export function Handoff(p: {
   const grid = gridOf(p.view.settings.cart);
   const picking = p.step === 'pick';
   const n = p.step === 'clue2' ? 2 : 1;
-  const clueOk = checkClue(text, n, false) !== null;
-  const tooManyWords = text.trim().split(/\s+/).filter(Boolean).length > n;
+  /** In an online room picking confirms the target first; the typed clue is required on the clue step. */
+  const askClue = !inRoom || !picking;
+  const clueOk = !askClue || checkClue(text, n, inRoom) !== null;
+  const words = text.trim().split(/\s+/).filter(Boolean).length;
+  const tooManyWords = words > n;
+  const showClueError = askClue && !clueOk && (!inRoom || words > 0);
   const ready = clueOk && (!picking || pick !== null);
+  const seconds = p.view.waiting?.seconds ?? null;
 
   const target = p.secret.round?.target ?? null;
   const hidden: number[] = picking ? (p.secret.round?.options ?? []) : target === null ? [] : [target];
@@ -72,22 +107,36 @@ export function Handoff(p: {
 
   const cover = (): void => setPeek(false);
   const go = (): void => {
-    if (!ready) return;
+    if (!ready || (inRoom && (sent || p.offline))) return;
+    if (inRoom) {
+      setSent(true);
+      if (picking) p.onPick(pick!);
+      else p.onClue(text);
+      return;
+    }
     if (picking && p.onPick(pick!) !== null) return;
     p.onClue(text);
   };
 
   return (
     <main class="screen">
-      <div class={`page hand${map ? ' hand--map' : ''}`}>
+      <form
+        class={`page hand${map ? ' hand--map' : ''}`}
+        onSubmit={(e) => {
+          e.preventDefault();
+          go();
+        }}
+      >
         <header class="chips">
           {p.view.mode === 'local' && <Chip kind="solid">PASS &amp; PLAY</Chip>}
+          {p.room !== undefined && <Chip kind="solid">ROOM {p.room}</Chip>}
           <Chip>ROUND {round.n}</Chip>
           <span class="hand__rule">
             <Chip kind="moss" thai>
               {t(`stack.${p.view.settings.stack}`)}
             </Chip>
           </span>
+          {p.onLeave && <MenuButton onOpen={() => setMenu(true)} />}
         </header>
 
         <div class="hand__who">
@@ -98,6 +147,7 @@ export function Handoff(p: {
           </h1>
           <p class="hand__lead">{picking ? t('hand.pick.lead') : t('hand.clue.lead', { n })}</p>
           {p.step === 'clue2' && round.clues[0] ? <p class="note">{t('hand.clue1.was', { clue: round.clues[0] })}</p> : null}
+          {inRoom && seconds !== null && p.deadline != null && <Countdown key={p.view.waiting?.key} deadline={p.deadline} total={seconds} />}
         </div>
 
         <div class="hand__do">
@@ -166,38 +216,61 @@ export function Handoff(p: {
             </div>
           )}
 
-          <label class="field">
-            <span class="field__label">{t(`hand.clue.${n}`)}</span>
-            <input
-              class="field__input"
-              type="text"
-              value={text}
-              aria-invalid={clueOk ? undefined : 'true'}
-              autocomplete="off"
-              autocapitalize="off"
-              autocorrect="off"
-              spellcheck={false}
-              enterkeyhint="done"
-              onInput={(e) => setText(e.currentTarget.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') e.currentTarget.blur();
-              }}
-            />
-          </label>
-          {!clueOk && (
-            <p class="note note--alert" role="status">
-              {tooManyWords ? t(`hand.clue.bad.${n}`) : t('hand.clue.long')}
-            </p>
+          {askClue && (
+            <>
+              <label class="field">
+                <span class="field__label">{t(inRoom ? `desk.clue.${n}` : `hand.clue.${n}`)}</span>
+                <input
+                  class="field__input"
+                  type="text"
+                  value={text}
+                  aria-invalid={showClueError ? 'true' : undefined}
+                  autocomplete="off"
+                  autocapitalize="off"
+                  autocorrect="off"
+                  spellcheck={false}
+                  enterkeyhint={inRoom ? 'send' : 'done'}
+                  onInput={(e) => setText(e.currentTarget.value)}
+                  onKeyDown={(e) => {
+                    if (!inRoom && e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
+                      e.preventDefault();
+                      e.currentTarget.blur();
+                    }
+                  }}
+                />
+              </label>
+              {showClueError ? (
+                <p class="note note--alert" role="status">
+                  {tooManyWords ? t(`hand.clue.bad.${n}`) : t('hand.clue.long')}
+                </p>
+              ) : (
+                inRoom && <p class="note">{t('desk.rule')}</p>
+              )}
+            </>
           )}
 
           <div class="page__end page__end--fill">
-            <Btn kind="solid" big raised thai disabled={!ready} onClick={go}>
-              {picking ? (pick === null ? t('hand.ready.pick') : t('hand.ready')) : t('hand.go', { n })}
-            </Btn>
-            <p class="note hand__say">{t(`hand.say.${n}`)}</p>
+            {refused && (
+              <p class="note note--alert" role="alert">
+                {t('desk.refused')}
+              </p>
+            )}
+            {inRoom ? (
+              <button type="submit" class="btn btn--solid btn--big btn--raised btn--thai" disabled={!ready || sent || p.offline}>
+                {picking ? (pick === null ? t('hand.ready.pick') : t('desk.pick.go')) : t('desk.send')}
+              </button>
+            ) : (
+              <>
+                <Btn kind="solid" big raised thai disabled={!ready} onClick={go}>
+                  {picking ? (pick === null ? t('hand.ready.pick') : t('hand.ready')) : t('hand.go', { n })}
+                </Btn>
+                <p class="note hand__say">{t(`hand.say.${n}`)}</p>
+              </>
+            )}
           </div>
         </div>
-      </div>
+      </form>
+      {menu && p.onLeave && <GameMenu view={p.view} seat={round.callerId} host={p.host} watching={false} offline={p.offline === true} onQuit={p.onLeave} onClose={() => setMenu(false)} />}
     </main>
   );
 }

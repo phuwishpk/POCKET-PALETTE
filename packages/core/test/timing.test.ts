@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { turnOf, waiting } from '../src/index.ts';
+import { HANDOFF_SECONDS, PICK_SECONDS, createGame, turnOf, waiting } from '../src/index.ts';
 import { err, localGame, onlineGame, onlineToPlace1, place, run, toPlace1 } from './helpers.ts';
 
 test('waits and durations', () => {
@@ -91,4 +91,40 @@ test('STACK forbid blocks any occupied cell, in both placing phases', () => {
   expect(err(s, place('b', 9))).toBe('cell-taken'); // d's first peg still holds the cell
   expect(err(s, place('b', 7))).toBe('own-cell');
   expect(err(s, place('b', 10))).toBeNull();
+});
+
+test('a shared device in an online room locks placing to turns and gives its caller +15s for handoff', () => {
+  let s = createGame({ mode: 'online', seed: 7 });
+  s = run(
+    s,
+    { type: 'join', playerId: 's1', device: 's1', name: 'MALI' },
+    { type: 'join', playerId: 's4', device: 's4', name: 'BOSS' },
+    { type: 'setSettings', by: 's1', settings: { place: 'together', timer: 30, clues: 1 } },
+  );
+  expect(s.settings.place).toBe('together');
+
+  // Adding players on s1's device flips placing to turns and allows stack forbid.
+  s = run(
+    s,
+    { type: 'join', playerId: 's2', device: 's1', name: 'TON' },
+    { type: 'join', playerId: 's3', device: 's1', name: 'FAH' },
+  );
+  expect(s.settings.place).toBe('turns');
+  s = run(s, { type: 'setSettings', by: 's1', settings: { place: 'together', stack: 'forbid' } });
+  expect(s.settings).toMatchObject({ place: 'turns', stack: 'forbid' });
+
+  // s1 shares a device: pick gets 30 + 15 = 45s, clue gets 60 + 15 = 75s, placing stays 30s.
+  s = run(s, { type: 'start', by: 's1' });
+  expect(waiting(s)).toMatchObject({ kind: 'pick', ids: ['s1'], seconds: PICK_SECONDS + HANDOFF_SECONDS });
+  s = run(s, { type: 'pickTarget', playerId: 's1', index: 0 });
+  expect(waiting(s)).toMatchObject({ kind: 'clue', ids: ['s1'], seconds: 60 + HANDOFF_SECONDS });
+  s = run(s, { type: 'submitClue', playerId: 's1', text: 'ทะเล' });
+  expect(waiting(s)).toMatchObject({ kind: 'place', ids: ['s4'], seconds: 30 });
+
+  // Next round s4 (alone on their own device) calls: pick is 30s and clue is 60s.
+  s = run(s, place('s4', 1), place('s2', 2), place('s3', 3), { type: 'next', by: 's1' });
+  expect(s.round!.callerId).toBe('s4');
+  expect(waiting(s)).toMatchObject({ kind: 'pick', ids: ['s4'], seconds: PICK_SECONDS });
+  s = run(s, { type: 'pickTarget', playerId: 's4', index: 0 });
+  expect(waiting(s)).toMatchObject({ kind: 'clue', ids: ['s4'], seconds: 60 });
 });

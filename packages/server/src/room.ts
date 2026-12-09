@@ -1,4 +1,4 @@
-import { apply, createGame, toAction, viewFor, waiting } from '@pocket-palette/core';
+import { apply, createGame, toAction, turnOf, viewFor, waiting } from '@pocket-palette/core';
 import type { Action, Closed, ErrorCode, GameState, Me, ServerFault, ServerMessage, WireAction } from '@pocket-palette/core';
 import { newToken, tokenHash } from './ids.ts';
 
@@ -44,12 +44,12 @@ export class Room {
   private readonly onChange: () => void;
   private state: GameState;
   private nextSeat = 1;
-  /** Everyone connected: their seat, or null while they only watch. */
-  private readonly seatOf = new Map<Peer, string | null>();
+  /** Everyone connected: the seats their device holds, or an empty list while they only watch. */
+  private readonly seatOf = new Map<Peer, string[]>();
   /** The one connection holding each seat. A seat is "connected" in the game exactly while it is in here. */
   private readonly sockets = new Map<string, Peer>();
-  /** Seat by the hash of its token. */
-  private readonly byHash = new Map<string, string>();
+  /** The seats belonging to each device token, by the hash of that token. */
+  private readonly byHash = new Map<string, string[]>();
   /** Seats whose connection is lost and whose grace has not run out yet. */
   private readonly grace = new Map<string, unknown>();
   /** The countdown for what the game is waiting for. */
@@ -67,7 +67,11 @@ export class Room {
     }
     this.state = o.saved.state;
     this.nextSeat = o.saved.nextSeat;
-    for (const [seat, hash] of Object.entries(o.saved.seats)) this.byHash.set(hash, seat);
+    for (const [seat, hash] of Object.entries(o.saved.seats)) {
+      const list = this.byHash.get(hash);
+      if (list) list.push(seat);
+      else this.byHash.set(hash, [seat]);
+    }
     // Nobody is connected to a room that has just been read back: every seat waits for its player.
     for (const p of o.saved.state.players) {
       if (p.connected) this.quietly({ type: 'disconnect', playerId: p.id });
@@ -95,12 +99,12 @@ export class Room {
   join(peer: Peer, me: Me): boolean {
     if (this.seated(peer)) return this.refuse(peer, 'already-joined');
     const seat = `s${this.nextSeat}`;
-    const r = apply(this.state, { type: 'join', playerId: seat, name: me.name, shape: me.shape, art: me.art });
+    const r = apply(this.state, { type: 'join', playerId: seat, device: seat, name: me.name, shape: me.shape, art: me.art });
     if (!r.ok) return this.refuse(peer, r.error);
     this.nextSeat += 1;
     const token = newToken();
-    this.byHash.set(tokenHash(token), seat);
-    this.hold(seat, peer);
+    this.byHash.set(tokenHash(token), [seat]);
+    this.hold([seat], peer);
     peer.send({ t: 'joined', room: this.code, you: seat, token });
     this.commit(r.state);
     return true;
@@ -108,25 +112,40 @@ export class Room {
 
   /** Whether `token` is the token of a seat at this table. */
   holds(token: string): boolean {
-    return this.byHash.has(tokenHash(token));
+    const seats = this.byHash.get(tokenHash(token));
+    return seats !== undefined && seats.length > 0;
   }
 
-  /** Come back to a seat with its token. A connection still holding that seat is replaced by this one. */
+  /** Come back to a device's seat (or seats) with its token. Any connection still holding them is replaced. */
   resume(peer: Peer, token: string): boolean {
     if (this.seated(peer)) return this.refuse(peer, 'already-joined');
-    const seat = this.byHash.get(tokenHash(token));
-    if (seat === undefined) return this.refuse(peer, 'bad-token');
-    const old = this.sockets.get(seat);
-    if (old) {
+    const list = this.byHash.get(tokenHash(token));
+    if (list === undefined || list.length === 0) return this.refuse(peer, 'bad-token');
+    const seats = [...list];
+    const oldPeers = new Set<Peer>();
+    for (const seat of seats) {
+      const old = this.sockets.get(seat);
+      if (old) oldPeers.add(old);
+    }
+    for (const old of oldPeers) {
       this.seatOf.delete(old);
+      for (const seat of seats) if (this.sockets.get(seat) === old) this.sockets.delete(seat);
       old.close('replaced');
     }
-    this.stopGrace(seat);
-    this.hold(seat, peer);
-    peer.send({ t: 'joined', room: this.code, you: seat, token });
-    const r = apply(this.state, { type: 'connect', playerId: seat });
-    // A seat that never went away has nothing new to tell the others.
-    if (!old && r.ok) this.commit(r.state);
+    for (const seat of seats) this.stopGrace(seat);
+    this.hold(seats, peer);
+    peer.send({ t: 'joined', room: this.code, you: seats[0]!, token });
+    let next = this.state;
+    let changed = false;
+    for (const seat of seats) {
+      const r = apply(next, { type: 'connect', playerId: seat });
+      if (r.ok) {
+        next = r.state;
+        changed = true;
+      }
+    }
+    // Seats that never went away have nothing new to tell the others.
+    if (oldPeers.size === 0 && changed) this.commit(next);
     else this.show(peer);
     return true;
   }
@@ -136,7 +155,7 @@ export class Room {
     if (this.seated(peer)) return this.refuse(peer, 'already-joined');
     if (!this.seatOf.has(peer)) {
       if (this.watchers >= this.config.maxWatchers) return this.refuse(peer, 'full');
-      this.seatOf.set(peer, null);
+      this.seatOf.set(peer, []);
     }
     peer.send({ t: 'watching', room: this.code });
     this.show(peer);
@@ -145,35 +164,92 @@ export class Room {
 
   /** Something a device asks for. `id` goes back with a refusal, so the device knows which press it was. */
   act(peer: Peer, id: number, a: WireAction): void {
-    const seat = this.seatOf.get(peer);
-    if (seat === undefined || seat === null) {
+    const seats = this.seatOf.get(peer);
+    if (seats === undefined || seats.length === 0) {
       peer.send({ t: 'error', code: 'unknown-player', id });
       return;
     }
-    const r = apply(this.state, toAction(a, seat));
+
+    if (a.type === 'addPlayer') {
+      const device = this.state.players.find((p) => p.id === seats[0])?.device ?? seats[0]!;
+      const seat = `s${this.nextSeat}`;
+      const r = apply(this.state, toAction(a, seat, device));
+      if (!r.ok) {
+        peer.send({ t: 'error', code: r.error, id });
+        return;
+      }
+      this.nextSeat += 1;
+      for (const [hash, list] of this.byHash) {
+        if (list.includes(seats[0]!)) this.byHash.set(hash, [...list, seat]);
+      }
+      this.seatOf.set(peer, [...seats, seat]);
+      this.sockets.set(seat, peer);
+      this.commit(r.state);
+      return;
+    }
+
+    if (a.type === 'leave') {
+      if (a.playerId !== undefined) {
+        if (!seats.includes(a.playerId)) {
+          peer.send({ t: 'error', code: 'unknown-player', id });
+          return;
+        }
+        const r = apply(this.state, { type: 'leave', playerId: a.playerId });
+        if (!r.ok) {
+          peer.send({ t: 'error', code: r.error, id });
+          return;
+        }
+        this.unseat(a.playerId, 'left');
+        this.commit(r.state);
+        return;
+      }
+      let next = this.state;
+      for (const seat of [...seats]) {
+        const r = apply(next, { type: 'leave', playerId: seat });
+        if (r.ok) next = r.state;
+        this.unseat(seat, 'left');
+      }
+      this.commit(next);
+      return;
+    }
+
+    const actor = this.actorFor(seats, a);
+    if (actor === null) {
+      peer.send({ t: 'error', code: 'unknown-player', id });
+      return;
+    }
+    const r = apply(this.state, toAction(a, actor));
     if (!r.ok) {
       peer.send({ t: 'error', code: r.error, id });
       return;
     }
-    if (a.type === 'leave') this.unseat(seat, 'left');
     if (a.type === 'kick') this.unseat(a.playerId, 'kicked');
     this.commit(r.state);
   }
 
-  /** A connection has ended. A seat keeps waiting for its player for a while; a watcher is simply gone. */
+  /** A connection has ended. Its seats keep waiting for their device for a while; a watcher is simply gone. */
   drop(peer: Peer): void {
-    const seat = this.seatOf.get(peer);
-    if (seat === undefined) return;
+    const seats = this.seatOf.get(peer);
+    if (seats === undefined) return;
     this.seatOf.delete(peer);
-    if (seat === null) return;
-    this.sockets.delete(seat);
-    this.startGrace(seat);
-    this.change({ type: 'disconnect', playerId: seat });
+    if (seats.length === 0) return;
+    let next = this.state;
+    let changed = false;
+    for (const seat of seats) {
+      this.sockets.delete(seat);
+      this.startGrace(seat);
+      const r = apply(next, { type: 'disconnect', playerId: seat });
+      if (r.ok) {
+        next = r.state;
+        changed = true;
+      }
+    }
+    if (changed) this.commit(next);
   }
 
   toJSON(): SavedRoom {
     const seats: Record<string, string> = {};
-    for (const [hash, seat] of this.byHash) seats[seat] = hash;
+    for (const [hash, list] of this.byHash) for (const seat of list) seats[seat] = hash;
     return { v: 1, code: this.code, state: this.state, seats, nextSeat: this.nextSeat };
   }
 
@@ -193,13 +269,13 @@ export class Room {
 
   private get watchers(): number {
     let n = 0;
-    for (const seat of this.seatOf.values()) if (seat === null) n += 1;
+    for (const seats of this.seatOf.values()) if (seats.length === 0) n += 1;
     return n;
   }
 
   private seated(peer: Peer): boolean {
-    const seat = this.seatOf.get(peer);
-    return seat !== undefined && seat !== null;
+    const seats = this.seatOf.get(peer);
+    return seats !== undefined && seats.length > 0;
   }
 
   private refuse(peer: Peer, code: ErrorCode | ServerFault): false {
@@ -207,18 +283,63 @@ export class Room {
     return false;
   }
 
-  private hold(seat: string, peer: Peer): void {
-    this.seatOf.set(peer, seat);
-    this.sockets.set(seat, peer);
+  private hold(seats: string[], peer: Peer): void {
+    this.seatOf.set(peer, seats);
+    for (const seat of seats) this.sockets.set(seat, peer);
   }
 
-  /** A seat is given up for good: its token dies with it, and its device is told and let go. */
+  /** Which seat of `seats` is performing `a`, or null when `a.as` names a seat this connection does not hold. */
+  private actorFor(seats: readonly string[], a: Exclude<WireAction, { type: 'addPlayer' } | { type: 'leave' }>): string | null {
+    switch (a.type) {
+      case 'setSettings':
+      case 'start':
+      case 'next':
+      case 'skip':
+      case 'endGame':
+      case 'again':
+      case 'kick':
+        return this.state.hostId !== null && seats.includes(this.state.hostId) ? this.state.hostId : seats[0]!;
+      case 'pickShape':
+      case 'setArt':
+        if (a.as !== undefined) return seats.includes(a.as) ? a.as : null;
+        return seats[0]!;
+      case 'pickTarget':
+      case 'submitClue':
+        if (a.as !== undefined) return seats.includes(a.as) ? a.as : null;
+        return this.state.round !== null && seats.includes(this.state.round.callerId) ? this.state.round.callerId : seats[0]!;
+      case 'placePeg': {
+        if (a.as !== undefined) return seats.includes(a.as) ? a.as : null;
+        const turn = turnOf(this.state);
+        if (turn !== null && seats.includes(turn)) return turn;
+        const round = this.state.round;
+        const owed = round ? seats.find((id) => id !== round.callerId && !round.done.includes(id)) : undefined;
+        return owed ?? seats[0]!;
+      }
+      case 'unplace': {
+        if (a.as !== undefined) return seats.includes(a.as) ? a.as : null;
+        const round = this.state.round;
+        return (round ? seats.find((id) => round.done.includes(id)) : undefined) ?? seats[0]!;
+      }
+    }
+  }
+
+  /** A seat is given up for good. Its connection closes only when that device has no seats left at the table. */
   private unseat(seat: string, why: Closed): void {
     this.stopGrace(seat);
-    for (const [hash, owner] of this.byHash) if (owner === seat) this.byHash.delete(hash);
+    for (const [hash, list] of this.byHash) {
+      const rest = list.filter((id) => id !== seat);
+      if (rest.length === list.length) continue;
+      if (rest.length === 0) this.byHash.delete(hash);
+      else this.byHash.set(hash, rest);
+    }
     const peer = this.sockets.get(seat);
     if (!peer) return;
     this.sockets.delete(seat);
+    const rest = (this.seatOf.get(peer) ?? []).filter((id) => id !== seat);
+    if (rest.length > 0) {
+      this.seatOf.set(peer, rest);
+      return;
+    }
     this.seatOf.delete(peer);
     peer.close(why);
   }

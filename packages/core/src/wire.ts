@@ -8,7 +8,7 @@ import type { View } from './view.ts';
  */
 
 /** Both ends say which protocol they speak. A page from an older build is told to fetch the new one. */
-export const PROTOCOL = 1;
+export const PROTOCOL = 2;
 
 /** Room codes are read aloud and typed by hand: no I, O, 0 or 1. */
 export const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -32,24 +32,25 @@ export type Hello =
   | { t: 'watch'; v: number; room: string };
 
 /**
- * The actions a device may ask for. None of them says who is acting: the server knows that from
- * the connection. (`kick` names its target, which is someone else.)
+ * The actions a device may ask for. When a device holds several seats, `as` names which of its own
+ * seats is acting (the server refuses any seat that does not belong to that connection).
  */
 export type WireAction =
-  | { type: 'pickShape'; shape: Shape }
-  | { type: 'setArt'; art: string | null }
+  | ({ type: 'addPlayer' } & Me)
+  | { type: 'pickShape'; shape: Shape; as?: string }
+  | { type: 'setArt'; art: string | null; as?: string }
   | { type: 'setSettings'; settings: Partial<Settings> }
   | { type: 'start' }
-  | { type: 'pickTarget'; index: number }
-  | { type: 'submitClue'; text: string }
-  | { type: 'placePeg'; cell: number }
-  | { type: 'unplace' }
+  | { type: 'pickTarget'; index: number; as?: string }
+  | { type: 'submitClue'; text: string; as?: string }
+  | { type: 'placePeg'; cell: number; as?: string }
+  | { type: 'unplace'; as?: string }
   | { type: 'next' }
   | { type: 'skip' }
   | { type: 'endGame' }
   | { type: 'again' }
   | { type: 'kick'; playerId: string }
-  | { type: 'leave' };
+  | { type: 'leave'; playerId?: string };
 
 /** `id` comes back with the refusal, so the device knows which of its presses was turned down. */
 export type ClientMessage = Hello | { t: 'act'; id: number; a: WireAction } | { t: 'ping' };
@@ -108,31 +109,43 @@ function readMe(m: Record<string, unknown>): Me | null {
   return me;
 }
 
+function withAs<T extends object>(base: T, raw: unknown): (T & { as?: string }) | null {
+  if (raw === undefined) return base;
+  return isId(raw) ? { ...base, as: raw } : null;
+}
+
 function readWireAction(a: unknown): WireAction | null {
   if (!isRecord(a)) return null;
   switch (a.type) {
+    case 'addPlayer': {
+      const me = readMe(a);
+      return me === null ? null : { type: 'addPlayer', ...me };
+    }
     case 'pickShape':
-      return isShape(a.shape) ? { type: 'pickShape', shape: a.shape } : null;
+      return isShape(a.shape) ? withAs({ type: 'pickShape', shape: a.shape }, a.as) : null;
     case 'setArt':
-      return a.art === null || isText(a.art, ART_CHARS) ? { type: 'setArt', art: a.art } : null;
+      return a.art === null || isText(a.art, ART_CHARS) ? withAs({ type: 'setArt', art: a.art }, a.as) : null;
     case 'setSettings':
       // The values inside are sorted out by `normalizeSettings`, which trusts none of them.
       return isRecord(a.settings) ? { type: 'setSettings', settings: a.settings as Partial<Settings> } : null;
     case 'pickTarget':
-      return isInt(a.index) ? { type: 'pickTarget', index: a.index } : null;
+      return isInt(a.index) ? withAs({ type: 'pickTarget', index: a.index }, a.as) : null;
     case 'submitClue':
-      return isText(a.text, CLUE_CHARS) ? { type: 'submitClue', text: a.text } : null;
+      return isText(a.text, CLUE_CHARS) ? withAs({ type: 'submitClue', text: a.text }, a.as) : null;
     case 'placePeg':
-      return isInt(a.cell) ? { type: 'placePeg', cell: a.cell } : null;
+      return isInt(a.cell) ? withAs({ type: 'placePeg', cell: a.cell }, a.as) : null;
+    case 'unplace':
+      return withAs({ type: 'unplace' }, a.as);
     case 'kick':
       return isId(a.playerId) ? { type: 'kick', playerId: a.playerId } : null;
+    case 'leave':
+      if (a.playerId === undefined) return { type: 'leave' };
+      return isId(a.playerId) ? { type: 'leave', playerId: a.playerId } : null;
     case 'start':
-    case 'unplace':
     case 'next':
     case 'skip':
     case 'endGame':
     case 'again':
-    case 'leave':
       return { type: a.type };
     default:
       // Joining, coming and going, and running out of time are the server's to say, never a device's.
@@ -184,7 +197,7 @@ export function readServerMessage(raw: unknown): ServerMessage | null {
   switch (raw.t) {
     case 'view': {
       const view = raw.view;
-      if (!isRecord(view) || typeof view.phase !== 'string' || !Array.isArray(view.players)) return null;
+      if (!isRecord(view) || typeof view.phase !== 'string' || !Array.isArray(view.players) || !Array.isArray(view.yours)) return null;
       if (raw.left !== null && !(typeof raw.left === 'number' && Number.isFinite(raw.left))) return null;
       return { t: 'view', view: view as unknown as View, left: raw.left };
     }
@@ -210,9 +223,11 @@ export function readServerMessage(raw: unknown): ServerMessage | null {
   }
 }
 
-/** The action the rules understand, with the person the connection belongs to filled in. */
-export function toAction(a: WireAction, playerId: string): Action {
+/** The action the rules understand, with the person the connection is acting for filled in. */
+export function toAction(a: WireAction, playerId: string, device?: string): Action {
   switch (a.type) {
+    case 'addPlayer':
+      return { type: 'join', playerId, name: a.name, shape: a.shape, art: a.art, ...(device === undefined ? {} : { device }) };
     case 'pickShape':
       return { type: 'pickShape', playerId, shape: a.shape };
     case 'setArt':

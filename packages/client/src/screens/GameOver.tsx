@@ -91,7 +91,7 @@ export function GameOver(p: {
               {p.onLeave && (
                 <Btn disabled={p.offline && !p.watching} onClick={p.onLeave}>
                   LEAVE
-                  <span class="btn__note">{t(p.watching ? 'gmenu.leave.watch' : 'lobby.leave')}</span>
+                  <span class="btn__note">{t(p.watching ? 'gmenu.leave.watch' : view.yours.length > 1 ? 'lobby.leave.shared' : 'lobby.leave')}</span>
                 </Btn>
               )}
             </div>

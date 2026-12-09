@@ -5,6 +5,7 @@ import { createServer } from 'node:net';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { PROTOCOL } from '@pocket-palette/core';
 import { afterEach, expect, test, vi } from 'vitest';
 import { act, closeRoom, configureLink, link, openRoom } from '../src/net/link';
 import type { SocketLike } from '../src/net/link';
@@ -109,7 +110,7 @@ test('the link and the server itself: getting in, a refusal, a cut line, a resta
   expect(seatFor(room)).toMatchObject({ you: 's1' });
 
   // Someone else sits down with the code, and shows up here.
-  const ton = await device(port, { t: 'join', v: 1, room, name: 'TON' });
+  const ton = await device(port, { t: 'join', v: PROTOCOL, room, name: 'TON' });
   await until(() => expect(names()).toEqual(['MALI', 'TON']));
 
   // A refusal names the press it answers: two players cannot start a game.
@@ -161,4 +162,69 @@ test('a code nobody has a room for, and a server that is not there', async () =>
   await server.stopped;
   openRoom({ create: { name: 'TON' } });
   await until(() => expect(link.value).toMatchObject({ phase: 'ended', room: null, ended: 'unreachable' }));
+}, 40_000);
+
+test('hybrid game over real sockets: three players on one link and one online player play rounds across reconnect and restart', async () => {
+  const dataDir = await mkdtemp(join(tmpdir(), 'pp-hybrid-'));
+  dirs.push(dataDir);
+  const port = await freePort();
+  const first = await serve(port, dataDir);
+  const lines = onRealGround(port);
+
+  // Shared device opens the room as MALI and adds TON and FAH on the same connection.
+  openRoom({ create: { name: 'MALI', shape: 'orb', art: null } });
+  await until(() => expect(names()).toEqual(['MALI']));
+  const room = link.value.room!;
+  act({ type: 'addPlayer', name: 'TON', shape: 'cube', art: null });
+  act({ type: 'addPlayer', name: 'FAH', shape: 'pyra', art: null });
+  await until(() => expect(link.value.view?.yours).toEqual(['s1', 's2', 's3']));
+
+  // Remote device joins as BOSS and records every frame from the server.
+  const remoteFrames: { t: string; view?: { phase: string; yours: string[]; round: { callerId: string; target: number | null; options: number[] | null; turnId: string | null } | null } }[] = [];
+  const boss = await device(port, { t: 'join', v: PROTOCOL, room, name: 'BOSS', shape: 'gem', art: null });
+  boss.onmessage = (e) => remoteFrames.push(JSON.parse(String(e.data)));
+  await until(() => expect(names()).toEqual(['MALI', 'TON', 'FAH', 'BOSS']));
+
+  // Configure 1 clue per round and start.
+  act({ type: 'setSettings', settings: { clues: 1, timer: 0, goal: 20 } });
+  act({ type: 'start' });
+  await until(() => expect(link.value.view?.phase).toBe('pick'));
+
+  // Round 1: MALI (s1, on shared device) calls. BOSS never sees options or target before reveal.
+  expect(link.value.view?.round?.options).toHaveLength(3);
+  const r1Target = link.value.view!.round!.options![0]!;
+  act({ type: 'pickTarget', index: 0, as: 's1' });
+  await until(() => expect(link.value.view?.phase).toBe('clue1'));
+  act({ type: 'submitClue', text: 'ทะเล', as: 's1' });
+  await until(() => expect(link.value.view?.phase).toBe('place1'));
+
+  const secretToBoss = remoteFrames.filter(
+    (m) => m.t === 'view' && m.view && m.view.phase !== 'reveal' && m.view.round !== null && (m.view.round.target !== null || m.view.round.options !== null),
+  );
+  expect(secretToBoss).toEqual([]);
+
+  // TON (s2) and FAH (s3) place from the shared device; BOSS (s4) places from the remote socket.
+  act({ type: 'placePeg', cell: r1Target, as: 's2' });
+  await until(() => expect(link.value.view?.round?.turnId).toBe('s3'));
+  act({ type: 'placePeg', cell: (r1Target + 1) % 288, as: 's3' });
+  await until(() => expect(link.value.view?.round?.turnId).toBe('s4'));
+  boss.send(JSON.stringify({ t: 'act', id: 1, a: { type: 'placePeg', cell: (r1Target + 2) % 288 } }));
+  await until(() => expect(link.value.view?.phase).toBe('reveal'));
+
+  // Cut the shared device's socket and verify all three seats reconnect under the one stored token.
+  lines.at(-1)!.close();
+  await until(() => expect(link.value.phase).toBe('retrying'));
+  await until(() => expect(link.value.phase).toBe('on'));
+  await until(() => expect(connected()).toEqual([true, true, true, true]));
+  expect(link.value.view?.yours).toEqual(['s1', 's2', 's3']);
+
+  // Restart the server process and verify snapshot restoration brings back all three shared seats.
+  first.child.kill('SIGTERM');
+  await until(() => expect(link.value.phase).toBe('retrying'));
+  await first.stopped;
+  await serve(port, dataDir);
+  await until(() => expect(link.value.phase).toBe('on'));
+  await until(() => expect(link.value.view?.yours).toEqual(['s1', 's2', 's3']));
+  expect(connected().slice(0, 3)).toEqual([true, true, true]);
+  boss.close();
 }, 40_000);

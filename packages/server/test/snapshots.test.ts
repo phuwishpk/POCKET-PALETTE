@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, expect, test } from 'vitest';
 import type { SavedRoom } from '../src/room.ts';
 import { fileStore, readSavedRoom } from '../src/snapshots.ts';
-import { act, atPlace1, lobby, onDisk } from './helpers.ts';
+import { act, atPlace1, lobby, onDisk, peer } from './helpers.ts';
 
 const dirs: string[] = [];
 async function tmpDir(): Promise<string> {
@@ -154,4 +154,22 @@ test('the caller who walked out is still named by a seat this server handed out'
   expect(readSavedRoom(good)).toEqual(good);
   const called = (id: string): unknown => ({ ...good, state: { ...good.state, round: { ...good.state.round, callerId: id } } });
   for (const id of ['p1', 's0', 's9', 'constructor', '__proto__']) expect(readSavedRoom(called(id)), id).toBeNull();
+});
+
+test('a saved room accepts seats sharing a token only when they share a device', () => {
+  const table = lobby(1);
+  act(table.room, table.peers[0], { type: 'addPlayer', name: 'TON' });
+  act(table.room, table.peers[0], { type: 'addPlayer', name: 'FAH' });
+  const remote = peer();
+  table.room.join(remote, { name: 'BOSS' });
+  const good = onDisk(table.room);
+  expect(good.seats.s1).toBe(good.seats.s2);
+  expect(good.seats.s1).toBe(good.seats.s3);
+  expect(good.seats.s4).not.toBe(good.seats.s1);
+  expect(readSavedRoom(good)).toEqual(good);
+
+  // Forging s4 to use s1's token hash without sharing s1's device (or vice versa) is rejected.
+  expect(readSavedRoom({ ...good, seats: { ...good.seats, s4: good.seats.s1 } })).toBeNull();
+  const splitToken = { ...good, seats: { ...good.seats, s2: good.seats.s4 } };
+  expect(readSavedRoom(splitToken)).toBeNull();
 });

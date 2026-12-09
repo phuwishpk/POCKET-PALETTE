@@ -29,8 +29,10 @@ function dice(seed: number): Dice {
 }
 
 interface Device extends Peer {
-  /** The seat this device was told it has; null while it only watches. */
+  /** The primary seat this device was told it has; null while it only watches. */
   you: string | null;
+  /** Every seat this device currently holds, in seating order. */
+  seats: string[];
   token: string | null;
   inRoom: boolean;
   closed: Closed | null;
@@ -39,8 +41,8 @@ interface Device extends Peer {
   late: number;
 }
 
-/** Called for every message a room sends: who it went to, and the state of the game at that moment. */
-type Seen = (to: string | null, message: ServerMessage, state: GameState) => void;
+/** Called for every message a room sends: which seats that connection holds, and the state of the game at that moment. */
+type Seen = (to: readonly string[], message: ServerMessage, state: GameState) => void;
 
 interface Played {
   reveals: number;
@@ -79,6 +81,9 @@ const ODD_ACTIONS: readonly WireAction[] = [
   { type: 'endGame' },
   { type: 'kick', playerId: 's2' },
   { type: 'kick', playerId: 's9' },
+  { type: 'addPlayer', name: 'EXTRA', shape: 'crown' },
+  { type: 'placePeg', cell: 12, as: 's2' },
+  { type: 'leave', playerId: 's2' },
   { type: 'leave' },
 ];
 
@@ -98,6 +103,7 @@ function randomGame(seed: number, seen: Seen, steps = 400): Played {
   const device = (): Device => {
     const me: Device = {
       you: null,
+      seats: [],
       token: null,
       inRoom: false,
       closed: null,
@@ -110,10 +116,16 @@ function randomGame(seed: number, seen: Seen, steps = 400): Played {
         }
         if (m.t === 'joined') {
           me.you = m.you;
+          me.seats = [m.you];
           me.token = m.token;
           tokens.set(m.you, m.token);
         }
-        seen(me.you, m, state());
+        if (m.t === 'view') {
+          me.seats = [...m.view.yours];
+          me.you = me.seats[0] ?? null;
+          if (me.token !== null) for (const s of me.seats) tokens.set(s, me.token);
+        }
+        seen(me.seats, m, state());
       },
       close(why) {
         me.closed ??= why;
@@ -123,18 +135,26 @@ function randomGame(seed: number, seen: Seen, steps = 400): Played {
     return me;
   };
   const live = (): Device[] => devices.filter((x) => x.inRoom && x.closed === null && !x.gone);
-  const deviceOf = (seat: string): Device | undefined => live().find((x) => x.you === seat);
+  const deviceOf = (seat: string): Device | undefined => live().find((x) => x.seats.includes(seat));
   const send = (from: Device, a: WireAction): void => room.act(from, (acts += 1), a);
 
   const sitDown = (): void => {
-    const me = device();
     names += 1;
     const look = { name: names <= NAMES.length ? NAMES[names - 1] : `N${names}`, shape: d.pick(SHAPES) };
+    const seatedDevices = live().filter((x) => x.seats.length > 0);
+    // In roughly a quarter of rooms, some players share an existing device instead of opening a new one.
+    if (state().phase === 'lobby' && seatedDevices.length > 0 && seed % 4 === 0 && d.chance(0.5)) {
+      send(d.pick(seatedDevices), { type: 'addPlayer', ...look });
+      return;
+    }
+    const me = device();
     me.inRoom = state().players.length === 0 && names === 1 ? room.create(me, look) : room.join(me, look);
   };
   const comeBack = (seat: string): void => {
+    const token = tokens.get(seat);
+    if (!token) return;
     const me = device();
-    me.inRoom = room.resume(me, tokens.get(seat)!);
+    me.inRoom = room.resume(me, token);
     if (me.inRoom !== state().players.some((p) => p.id === seat)) throw new Error(`a token for ${seat} opened the wrong door`);
   };
   /** Have the player at `seat` do something; when their device is gone they return first, or time passes. */
@@ -267,7 +287,7 @@ function randomGame(seed: number, seen: Seen, steps = 400): Played {
     }
     // A seat is "connected" exactly while one device is holding it.
     for (const p of now.players) {
-      const holding = live().filter((x) => x.you === p.id).length;
+      const holding = live().filter((x) => x.seats.includes(p.id)).length;
       if (holding !== (p.connected ? 1 : 0)) throw new Error(`seed ${seed}, step ${step}: ${p.id} connected=${p.connected} with ${holding} device(s)`);
     }
   }
@@ -291,20 +311,21 @@ test('no message ever tells a guesser or a watcher the target before the reveal'
       if (message.t !== 'view' || !message.view.round) return;
       const round = message.view.round;
       const open = state.phase === 'reveal' || state.phase === 'gameover';
-      if (!open && to !== state.round?.callerId) {
-        if (round.target !== null) leaks.push(`seed ${seed}: ${to ?? 'a watcher'} was sent the target in ${state.phase}`);
-        if (round.options !== null) leaks.push(`seed ${seed}: ${to ?? 'a watcher'} was sent the options in ${state.phase}`);
+      const holdsCaller = state.round !== null && to.includes(state.round.callerId);
+      if (!open && !holdsCaller) {
+        if (round.target !== null) leaks.push(`seed ${seed}: [${to.join(',') || 'watcher'}] was sent the target in ${state.phase}`);
+        if (round.options !== null) leaks.push(`seed ${seed}: [${to.join(',') || 'watcher'}] was sent the options in ${state.phase}`);
         if (state.round?.target != null) {
           hiddenIn.set(state.phase, (hiddenIn.get(state.phase) ?? 0) + 1);
           modes.add(state.settings.place);
-          if (to === null) watched += 1;
+          if (to.length === 0) watched += 1;
         }
       }
       // Placing together: nobody is shown where the others have placed until everyone has.
       const placing = state.phase === 'place1' ? 1 : state.phase === 'place2' ? 2 : null;
       if (state.settings.place === 'together' && placing !== null) {
         for (const peg of round.pegs) {
-          if (peg.n === placing && peg.playerId !== to) leaks.push(`seed ${seed}: ${to ?? 'a watcher'} was shown a peg still being placed`);
+          if (peg.n === placing && !to.includes(peg.playerId)) leaks.push(`seed ${seed}: [${to.join(',') || 'watcher'}] was shown a peg still being placed`);
         }
       }
     });
@@ -351,6 +372,9 @@ const EVERY_ACTION: readonly WireAction[] = [
   { type: 'endGame' },
   { type: 'again' },
   ...['s1', 's2', 's3', 's4', 's9', '__proto__', 'constructor', 'toString'].map((playerId): WireAction => ({ type: 'kick', playerId })),
+  { type: 'addPlayer', name: 'EXTRA', shape: 'heart', art: null },
+  { type: 'placePeg', cell: 5, as: 's2' },
+  { type: 'leave', playerId: 's2' },
   { type: 'leave' },
 ];
 

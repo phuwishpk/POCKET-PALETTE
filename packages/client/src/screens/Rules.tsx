@@ -9,12 +9,13 @@ import { GoalCard } from '../ui/GoalCard';
  * correct them (one shared device always places in turn; placing together always allows sharing a cell).
  * `readOnly`: the rules are someone else's to set, and are only shown.
  */
-export function Rules(p: { settings: Settings; mode: Mode; onChange: (patch: Partial<Settings>) => void; back: string; readOnly?: boolean }) {
+export function Rules(p: { settings: Settings; mode: Mode; onChange: (patch: Partial<Settings>) => void; back: string; readOnly?: boolean; shared?: boolean }) {
   const { settings, mode, onChange, back } = p;
   const locked = p.readOnly === true;
   const { bull, near, far, caller, clues, place, stack, timer, cart } = settings;
   const local = mode === 'local';
-  const note = local ? t('rules.local') : place === 'together' ? t('rules.together') : null;
+  const shared = p.shared === true;
+  const note = local ? t('rules.local') : shared ? t('rules.shared') : place === 'together' ? t('rules.together') : null;
 
   return (
     <main class="screen">
@@ -83,7 +84,7 @@ export function Rules(p: { settings: Settings; mode: Mode; onChange: (patch: Par
                 <Segmented
                   label={t('rules.place')}
                   value={place}
-                  disabled={locked || local}
+                  disabled={locked || local || shared}
                   options={[
                     { value: 'turns', text: t('rules.place.turns'), thai: true },
                     { value: 'together', text: t('rules.place.together'), thai: true },

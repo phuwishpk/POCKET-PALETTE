@@ -5,7 +5,7 @@ import { EMPTY_ART, lineTo, paint, randomArt, toneAt } from '../art/edit';
 import type { Tone } from '../art/edit';
 import { sfx } from '../audio';
 import { t } from '../i18n';
-import { Btn, ScreenHeader, Segmented } from '../ui/controls';
+import { Btn, ScreenHeader, Segmented, Twice } from '../ui/controls';
 import { PEG_H, PEG_W, PegSprite, STAND_INK, STAND_LEAF } from '../ui/Peg';
 
 export interface Look {
@@ -38,6 +38,8 @@ export function Character(p: {
   /** Why a drawing may not be used, or null when it may. */
   problem: (art: string) => 'art-invalid' | 'art-taken' | null;
   onSave: (look: Look) => void;
+  /** Optional way to remove an extra local seat sharing this device. */
+  onRemove?: () => void;
   back: string;
   /** False while an online room is reconnecting: keep the drawing and hold off saving until the line returns. */
   online?: boolean;
@@ -242,6 +244,12 @@ export function Character(p: {
                 SAVE
                 <span class="btn__note">{t('char.save')}</span>
               </Btn>
+              {p.onRemove && (
+                <Twice sure={t('lobby.remove.sure')} disabled={!online} onDo={p.onRemove}>
+                  REMOVE
+                  <span class="btn__note">{t('lobby.remove')}</span>
+                </Twice>
+              )}
             </div>
           </div>
         </div>

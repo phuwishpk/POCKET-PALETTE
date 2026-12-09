@@ -60,7 +60,7 @@ export function GameMenu(p: { view: View; seat: string | null; onSkip?: () => vo
             const score = <span class="roster__score">{player.score}</span>;
             return (
               <li class="roster__slot" key={player.id}>
-                {host && player.id !== p.seat ? (
+                {host && player.id !== view.hostId ? (
                   // As on the lobby's table: the host presses a player's line to remove them, and is asked once.
                   <Twice
                     plain
@@ -122,7 +122,7 @@ export function GameMenu(p: { view: View; seat: string | null; onSkip?: () => vo
         ) : (
           <Twice sure={t('gmenu.leave.sure')} disabled={p.offline} onDo={p.onQuit}>
             LEAVE
-            <span class="btn__note">{t('gmenu.leave')}</span>
+            <span class="btn__note">{t(view.yours.length > 1 ? 'gmenu.leave.shared' : 'gmenu.leave')}</span>
           </Twice>
         )}
         <button type="button" class="btn btn--solid" autofocus onClick={close}>

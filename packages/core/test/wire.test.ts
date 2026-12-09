@@ -3,7 +3,7 @@ import { MAX_MESSAGE_BYTES, PROTOCOL, ROOM_ALPHABET, ROOM_CODE_LENGTH, readClien
 import { onlineGame } from './helpers.ts';
 
 test('what both ends agree on', () => {
-  expect(PROTOCOL).toBe(1);
+  expect(PROTOCOL).toBe(2);
   expect(ROOM_CODE_LENGTH).toBe(4);
   expect(MAX_MESSAGE_BYTES).toBe(4096);
   // Nothing that reads as something else when said aloud or copied by hand.
@@ -32,6 +32,13 @@ test('only well-formed messages get through, and only with the fields that belon
   expect(readClientMessage({ t: 'act', id: 1, a: { type: 'setSettings', settings: { goal: 40, nonsense: 1 } } })).toEqual({ t: 'act', id: 1, a: { type: 'setSettings', settings: { goal: 40, nonsense: 1 } } });
   expect(readClientMessage({ t: 'act', id: 1, a: { type: 'setArt', art: null } })).toEqual({ t: 'act', id: 1, a: { type: 'setArt', art: null } });
   expect(readClientMessage({ t: 'act', id: 1, a: { type: 'submitClue', text: 'ทะเล' } })).toEqual({ t: 'act', id: 1, a: { type: 'submitClue', text: 'ทะเล' } });
+  expect(readClientMessage({ t: 'act', id: 2, a: { type: 'addPlayer', name: 'FAH', shape: 'pyra', art: null, extra: 1 } })).toEqual({
+    t: 'act',
+    id: 2,
+    a: { type: 'addPlayer', name: 'FAH', shape: 'pyra', art: null },
+  });
+  expect(readClientMessage({ t: 'act', id: 3, a: { type: 'placePeg', cell: 12, as: 's2' } })).toEqual({ t: 'act', id: 3, a: { type: 'placePeg', cell: 12, as: 's2' } });
+  expect(readClientMessage({ t: 'act', id: 4, a: { type: 'leave', playerId: 's3' } })).toEqual({ t: 'act', id: 4, a: { type: 'leave', playerId: 's3' } });
   for (const type of ['unplace', 'next', 'skip', 'endGame', 'again', 'leave']) expect(readClientMessage({ t: 'act', id: 9, a: { type } })).toEqual({ t: 'act', id: 9, a: { type } });
 });
 
@@ -64,6 +71,11 @@ test('junk is refused whole', () => {
     { t: 'act', id: 1, a: { type: 'kick' } },
     { t: 'act', id: 1, a: { type: 'kick', playerId: '' } },
     { t: 'act', id: 1, a: { type: 'kick', playerId: 'x'.repeat(33) } },
+    { t: 'act', id: 1, a: { type: 'addPlayer' } },
+    { t: 'act', id: 1, a: { type: 'addPlayer', name: 'A', shape: 'blob' } },
+    { t: 'act', id: 1, a: { type: 'placePeg', cell: 5, as: '' } },
+    { t: 'act', id: 1, a: { type: 'placePeg', cell: 5, as: 2 } },
+    { t: 'act', id: 1, a: { type: 'leave', playerId: '' } },
     { t: 'create', v: 1 },
     { t: 'create', name: 'A' },
     { t: 'create', v: '1', name: 'A' },
@@ -103,6 +115,14 @@ test('the connection decides who is acting', () => {
   expect(toAction({ type: 'again' }, 's1')).toEqual({ type: 'again', by: 's1' });
   expect(toAction({ type: 'kick', playerId: 's3' }, 's1')).toEqual({ type: 'kick', by: 's1', playerId: 's3' });
   expect(toAction({ type: 'leave' }, 's2')).toEqual({ type: 'leave', playerId: 's2' });
+  expect(toAction({ type: 'addPlayer', name: 'FAH', shape: 'pyra', art: null }, 's3', 's1')).toEqual({
+    type: 'join',
+    playerId: 's3',
+    device: 's1',
+    name: 'FAH',
+    shape: 'pyra',
+    art: null,
+  });
 });
 
 test('what the server says is checked before a screen is drawn from it', () => {

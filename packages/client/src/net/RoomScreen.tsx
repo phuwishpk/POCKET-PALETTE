@@ -1,11 +1,11 @@
-import { artProblem } from '@pocket-palette/core';
-import type { Closed } from '@pocket-palette/core';
-import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
+import { MAX_PLAYERS, anySharedDevice, artProblem, checkName } from '@pocket-palette/core';
+import type { Closed, Shape } from '@pocket-palette/core';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { t } from '../i18n';
 import { go, to } from '../router';
 import { Character } from '../screens/Character';
 import type { Look } from '../screens/Character';
-import { JoinForm, MyCharacter, RoomCard, doorText } from '../screens/JoinForm';
+import { AddHereForm, JoinForm, MyCharacter, RoomCard, doorText, nextFreeShape } from '../screens/JoinForm';
 import { Lobby } from '../screens/Lobby';
 import { Rules } from '../screens/Rules';
 import { Btn, ScreenHeader } from '../ui/controls';
@@ -15,7 +15,7 @@ import { RoomGame } from './RoomGame';
 import { me, seatFor, setMe } from './seat';
 
 /** The parts of a room's address: its lobby, and the screens that hang off it. */
-export type RoomSub = 'peg' | 'rules' | 'seat' | null;
+export type RoomSub = 'peg' | 'rules' | 'seat' | 'add' | 'add/peg' | `peg/${string}` | null;
 
 /** What a room's screen is to do on arriving, said by the screen that sends the player there. */
 let errand: { room: string; how: 'join' | 'watch' } | null = null;
@@ -103,6 +103,15 @@ export function RoomScreen({ code, sub }: { code: string; sub: RoomSub }) {
   const [tried, setTried] = useState<string | null>(null);
   /** This device had a seat here during this visit, or came for one it held. */
   const [hadSeat, setHadSeat] = useState(false);
+  /** Draft for adding another player sharing this device. */
+  const [adding, setAdding] = useState<{ name: string; shape: Shape | null; art: string | null; reqId: number | null; tried: string | null }>({
+    name: '',
+    shape: null,
+    art: null,
+    reqId: null,
+    tried: null,
+  });
+  const yoursCount = useRef(0);
 
   // Before the first paint: nothing of an older visit is ever shown.
   useLayoutEffect(() => {
@@ -117,6 +126,15 @@ export function RoomScreen({ code, sub }: { code: string; sub: RoomSub }) {
   useEffect(() => {
     if (l.you !== null) setHadSeat(true);
   }, [l.you]);
+
+  const currentYours = l.view?.yours.length ?? 0;
+  useEffect(() => {
+    if (adding.reqId !== null && currentYours > yoursCount.current) {
+      setAdding({ name: '', shape: null, art: null, reqId: null, tried: null });
+      go(`/r/${code}`);
+    }
+    yoursCount.current = currentYours;
+  }, [adding.reqId, code, currentYours]);
 
   if (!arrived) return null;
   const home = `/r/${code}`;
@@ -176,44 +194,117 @@ export function RoomScreen({ code, sub }: { code: string; sub: RoomSub }) {
 
   let screen;
   const you = view.players.find((p) => p.id === view.you) ?? null;
+  const isHost = view.hostId !== null && view.yours.includes(view.hostId);
   if (view.phase !== 'lobby') {
     // A game is under way, or just over: its screens are all at the room's own address.
     screen =
       sub === null ? <RoomGame code={code} view={view} deadline={l.deadline} online={l.phase === 'on'} refusal={l.refusal?.code ?? null} /> : <Redirect to={home} />;
   } else if (sub === 'rules') {
-    const isHost = you !== null && you.id === view.hostId;
-    screen = <Rules settings={view.settings} mode="online" readOnly={!isHost} onChange={(settings) => act({ type: 'setSettings', settings })} back={home} />;
+    screen = (
+      <Rules
+        settings={view.settings}
+        mode="online"
+        shared={anySharedDevice(view.players)}
+        readOnly={!isHost}
+        onChange={(settings) => act({ type: 'setSettings', settings })}
+        back={home}
+      />
+    );
   } else if (you === null) {
     // Looking on. A seat is asked for with the same form as at the door.
     if (sub === 'peg') screen = <MyCharacter back={`${home}/seat`} others={view.players} />;
     else if (sub === 'seat') screen = <JoinForm code={code} problem={problem()} watchFirst={false} onJoin={() => sitDown(() => sit(me.value))} onWatch={null} back={home} />;
+    else if (sub !== null) screen = <Redirect to={home} />;
     else screen = <Lobby code={code} view={view} online={l.phase === 'on'} />;
   } else if (sub === 'seat') {
     screen = <Redirect to={home} />;
-  } else if (sub === 'peg') {
-    const others = view.players.filter((p) => p.id !== you.id);
-    const save = (look: Look): void => {
-      if (link.value.phase !== 'on') return;
-      // One request says it all: a ready-made head is chosen by its shape, anything else is a drawing.
-      if (look.art !== null) {
-        if (look.art !== you.art) act({ type: 'setArt', art: look.art });
-      } else if (look.shape !== you.shape) act({ type: 'pickShape', shape: look.shape });
-      else if (you.art !== null) act({ type: 'setArt', art: null });
-      setMe(look);
-      go(home);
-    };
-    screen = (
-      <Character
-        name={you.name}
-        shape={you.shape}
-        art={you.art}
-        lockedShapes={others.map((p) => p.shape)}
-        problem={(art) => artProblem(art, you.shape, others)}
-        onSave={save}
-        back={home}
-        online={l.phase === 'on'}
-      />
-    );
+  } else if (sub === 'add' || sub === 'add/peg') {
+    if (view.players.length >= MAX_PLAYERS && adding.reqId === null) {
+      screen = <Redirect to={home} />;
+    } else {
+      const free = nextFreeShape(view.players);
+      const draftShape = adding.shape !== null && !view.players.some((p) => p.shape === adding.shape) ? adding.shape : free;
+      const draftArt = artProblem(adding.art, draftShape, view.players) === null ? adding.art : null;
+      if (sub === 'add/peg') {
+        screen = (
+          <Character
+            name={checkName(adding.name) ?? t('add.sub')}
+            shape={draftShape}
+            art={draftArt}
+            lockedShapes={view.players.map((p) => p.shape)}
+            problem={(art) => artProblem(art, draftShape, view.players)}
+            onSave={(look) => {
+              setAdding((old) => ({ ...old, shape: look.shape, art: look.art }));
+              go(`${home}/add`);
+            }}
+            back={`${home}/add`}
+            online={l.phase === 'on'}
+          />
+        );
+      } else {
+        const refused = adding.reqId !== null && l.refusal?.id === adding.reqId ? l.refusal.code : null;
+        const aboutName = refused === 'name-taken' || refused === 'name-invalid';
+        const addProblem = refused === null || (aboutName && adding.name !== adding.tried) ? null : doorText(refused);
+        screen = (
+          <AddHereForm
+            code={code}
+            name={adding.name}
+            shape={draftShape}
+            art={draftArt}
+            problem={addProblem}
+            online={l.phase === 'on'}
+            onName={(name) => setAdding((old) => ({ ...old, name }))}
+            onAdd={() => {
+              yoursCount.current = view.yours.length;
+              const reqId = act({ type: 'addPlayer', name: adding.name, shape: draftShape, art: draftArt });
+              setAdding((old) => ({ ...old, reqId, tried: old.name }));
+            }}
+            pegHref={`${home}/add/peg`}
+            back={home}
+          />
+        );
+      }
+    }
+  } else if (sub === 'peg' || sub?.startsWith('peg/')) {
+    const seatId = sub === 'peg' ? you.id : sub.slice('peg/'.length);
+    const target = view.yours.includes(seatId) ? (view.players.find((p) => p.id === seatId) ?? null) : null;
+    if (target === null) {
+      screen = <Redirect to={home} />;
+    } else {
+      const others = view.players.filter((p) => p.id !== target.id);
+      const isPrimary = target.id === you.id;
+      const save = (look: Look): void => {
+        if (link.value.phase !== 'on') return;
+        // One request says it all: a ready-made head is chosen by its shape, anything else is a drawing.
+        if (look.art !== null) {
+          if (look.art !== target.art) act({ type: 'setArt', art: look.art, as: target.id });
+        } else if (look.shape !== target.shape) act({ type: 'pickShape', shape: look.shape, as: target.id });
+        else if (target.art !== null) act({ type: 'setArt', art: null, as: target.id });
+        if (isPrimary) setMe(look);
+        go(home);
+      };
+      screen = (
+        <Character
+          name={target.name}
+          shape={target.shape}
+          art={target.art}
+          lockedShapes={others.map((p) => p.shape)}
+          problem={(art) => artProblem(art, target.shape, others)}
+          onSave={save}
+          onRemove={
+            isPrimary
+              ? undefined
+              : () => {
+                  if (link.value.phase !== 'on') return;
+                  act({ type: 'leave', playerId: target.id });
+                  go(home);
+                }
+          }
+          back={home}
+          online={l.phase === 'on'}
+        />
+      );
+    }
   } else {
     screen = <Lobby code={code} view={view} online={l.phase === 'on'} />;
   }

@@ -43,12 +43,17 @@ export function readSavedRoom(raw: unknown): SavedRoom | null {
   const handedOut = (id: string): boolean => SEAT.test(id) && Number(id.slice(1)) < nextSeat;
 
   const seats: Record<string, string> = {};
-  const hashes = new Set<string>();
-  for (const { id } of state.players) {
+  const deviceOfHash = new Map<string, string>();
+  const hashOfDevice = new Map<string, string>();
+  for (const { id, device } of state.players) {
     const hash = Object.hasOwn(raw.seats, id) ? raw.seats[id] : undefined;
-    // Without the hash of their token a player could never come back; with someone else's, two could take one seat.
-    if (!handedOut(id) || typeof hash !== 'string' || !HASH.test(hash) || hashes.has(hash)) return null;
-    hashes.add(hash);
+    // Without the hash of their token a player could never come back; seats share a token iff they share a device.
+    if (!handedOut(id) || device === null || !handedOut(device) || typeof hash !== 'string' || !HASH.test(hash)) return null;
+    const knownDevice = deviceOfHash.get(hash);
+    const knownHash = hashOfDevice.get(device);
+    if ((knownDevice !== undefined && knownDevice !== device) || (knownHash !== undefined && knownHash !== hash)) return null;
+    deviceOfHash.set(hash, device);
+    hashOfDevice.set(device, hash);
     seats[id] = hash;
   }
   if (Object.keys(raw.seats).length !== state.players.length) return null;

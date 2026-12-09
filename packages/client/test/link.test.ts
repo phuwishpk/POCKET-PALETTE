@@ -1,4 +1,4 @@
-import { apply, createGame, viewFor } from '@pocket-palette/core';
+import { PROTOCOL, apply, createGame, viewFor } from '@pocket-palette/core';
 import type { Me, View } from '@pocket-palette/core';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { act, closeRoom, configureLink, link, openRoom, sit, wake } from '../src/net/link';
@@ -70,7 +70,7 @@ function aView(): View {
 }
 
 const JOINED = { t: 'joined', room: ROOM, you: 's2', token: TOKEN };
-const RESUME = { t: 'resume', v: 1, room: ROOM, token: TOKEN };
+const RESUME = { t: 'resume', v: PROTOCOL, room: ROOM, token: TOKEN };
 const pings = (s: FakeSocket): number => s.sent.filter((m) => (m as { t?: unknown }).t === 'ping').length;
 
 /** TON sits in the room: the link is on and the table is on screen. */
@@ -112,7 +112,7 @@ test('joining keeps the seat token for this room', () => {
   expect(line().sent).toEqual([]);
 
   line().open();
-  expect(line().sent).toEqual([{ t: 'join', v: 1, room: ROOM, name: 'TON', shape: 'cube', art: null }]);
+  expect(line().sent).toEqual([{ t: 'join', v: PROTOCOL, room: ROOM, name: 'TON', shape: 'cube', art: null }]);
 
   line().say(JOINED);
   expect(seatFor(ROOM)).toEqual({ token: TOKEN, you: 's2' });
@@ -130,7 +130,7 @@ test('a new room is known by the code the server gives it', () => {
   openRoom({ create: mali });
   expect(link.value).toEqual({ ...OFF, phase: 'connecting' });
   line().open();
-  expect(line().sent).toEqual([{ t: 'create', v: 1, name: 'MALI' }]);
+  expect(line().sent).toEqual([{ t: 'create', v: PROTOCOL, name: 'MALI' }]);
   line().say({ t: 'joined', room: 'ABCD', you: 's1', token: TOKEN });
   expect(link.value).toEqual({ ...OFF, phase: 'on', room: 'ABCD', you: 's1' });
   expect(seatFor('ABCD')).toEqual({ token: TOKEN, you: 's1' });
@@ -160,7 +160,7 @@ test('a refusal at the door ends the try and says why', () => {
 test('a create that never got an answer is not sent twice', () => {
   openRoom({ create: TON });
   line().open();
-  expect(line().sent).toEqual([{ t: 'create', v: 1, name: 'TON', shape: 'cube', art: null }]);
+  expect(line().sent).toEqual([{ t: 'create', v: PROTOCOL, name: 'TON', shape: 'cube', art: null }]);
   line().drop();
   expect(link.value).toEqual({ ...OFF, phase: 'ended', ended: 'unreachable' });
   clock.advance(2 * MINUTE);
@@ -373,7 +373,7 @@ test('a line that never answers is given up after ten seconds', () => {
 test('someone looking on comes back as an onlooker, and may ask for a seat', () => {
   openRoom({ watch: ROOM });
   line().open();
-  expect(line().sent).toEqual([{ t: 'watch', v: 1, room: ROOM }]);
+  expect(line().sent).toEqual([{ t: 'watch', v: PROTOCOL, room: ROOM }]);
   line().say({ t: 'watching', room: ROOM });
   expect(link.value).toEqual({ ...OFF, phase: 'on', room: ROOM, watching: true });
   expect(seatFor(ROOM)).toBeNull();
@@ -382,12 +382,12 @@ test('someone looking on comes back as an onlooker, and may ask for a seat', () 
   expect(link.value.phase).toBe('retrying');
   clock.advance(500);
   line().open();
-  expect(line().sent).toEqual([{ t: 'watch', v: 1, room: ROOM }]);
+  expect(line().sent).toEqual([{ t: 'watch', v: PROTOCOL, room: ROOM }]);
   line().say({ t: 'watching', room: ROOM });
   expect(link.value.phase).toBe('on');
 
   sit(TON);
-  expect(line().sent.at(-1)).toEqual({ t: 'join', v: 1, room: ROOM, name: 'TON', shape: 'cube', art: null });
+  expect(line().sent.at(-1)).toEqual({ t: 'join', v: PROTOCOL, room: ROOM, name: 'TON', shape: 'cube', art: null });
   line().say({ t: 'error', code: 'name-taken' });
   // Still looking on, on the same line.
   expect(link.value).toEqual({ ...OFF, phase: 'on', room: ROOM, watching: true, fault: 'name-taken' });
@@ -395,7 +395,7 @@ test('someone looking on comes back as an onlooker, and may ask for a seat', () 
 
   sit({ name: 'TON2', room: 'ZZZZ', t: 'watch' } as Me);
   expect(link.value.fault).toBeNull();
-  expect(line().sent.at(-1)).toEqual({ t: 'join', v: 1, room: ROOM, name: 'TON2' });
+  expect(line().sent.at(-1)).toEqual({ t: 'join', v: PROTOCOL, room: ROOM, name: 'TON2' });
   line().say({ t: 'joined', room: ROOM, you: 's4', token: TOKEN });
   expect(link.value).toEqual({ ...OFF, phase: 'on', room: ROOM, you: 's4' });
   expect(seatFor(ROOM)).toEqual({ token: TOKEN, you: 's4' });
@@ -423,7 +423,7 @@ test('only someone looking on can ask for a seat', () => {
   clock.advance(500);
   line().open();
   sit(TON);
-  expect(line().sent).toEqual([{ t: 'watch', v: 1, room: ROOM }]);
+  expect(line().sent).toEqual([{ t: 'watch', v: PROTOCOL, room: ROOM }]);
 });
 
 // ── what the server says ──────────────────────────────────────────────────────
@@ -657,7 +657,7 @@ test('opening another room lets go of the first', () => {
   line().drop();
   clock.advance(500);
   line().open();
-  expect(line().sent).toEqual([{ t: 'watch', v: 1, room: 'ABCD' }]);
+  expect(line().sent).toEqual([{ t: 'watch', v: PROTOCOL, room: 'ABCD' }]);
 });
 
 test('coming back to the page checks the line at once', () => {
@@ -804,7 +804,7 @@ test('coming back to a page with no room on it does nothing', () => {
   wake();
   line().open();
   wake();
-  expect(line().sent).toEqual([{ t: 'join', v: 1, room: ROOM, name: 'TON', shape: 'cube', art: null }]);
+  expect(line().sent).toEqual([{ t: 'join', v: PROTOCOL, room: ROOM, name: 'TON', shape: 'cube', art: null }]);
   expect(sockets).toHaveLength(1);
 
   line().say(JOINED);

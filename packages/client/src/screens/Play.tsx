@@ -231,6 +231,7 @@ export function Play(p: {
   const allDone = round.placing !== null && guessers.every((player) => round.done.includes(player.id));
 
   const online = view.mode === 'online';
+  const shared = view.yours.length > 1;
   /** The caller is at work, and nobody places. (On one shared device another screen is up meanwhile.) */
   const calling = view.phase === 'pick' || view.phase === 'clue1' || view.phase === 'clue2';
   const iCall = me !== null && me.id === round.callerId;
@@ -239,7 +240,8 @@ export function Play(p: {
   const idle = online && !canPlace && !allDone;
   const canMove = p.onMove !== undefined && placed && view.waiting?.kind === 'place';
   const owedNames = owed.flatMap((id) => players.get(id)?.name ?? []);
-  const target = iCall && !calling ? round.target : null;
+  /** Never leave the target on a shared screen where guessers sit beside the caller. */
+  const target = !shared && iCall && !calling ? round.target : null;
 
   /** Whose peg stands beside the banner: the one at work, or the caller once everybody has placed. */
   const face = allDone || calling ? caller : (turn ?? me ?? caller);
@@ -276,20 +278,27 @@ export function Play(p: {
   const stateOf = (player: Player): string => seats.find((seat) => seat.player.id === player.id)?.state ?? 'next';
 
   /** In a room: what this device's own part is right now. */
-  const part =
-    p.watching || me === null
-      ? 'play.sub.watch'
-      : iCall
-        ? 'play.sub.caller'
-        : calling
-          ? 'play.sub.soon'
-          : canPlace
-            ? 'play.sub.you'
-            : placed
-              ? canMove
-                ? 'play.sub.move'
-                : 'play.sub.placed'
-              : 'play.sub.later';
+  const part = p.watching
+    ? 'play.sub.watch'
+    : shared
+      ? calling
+        ? 'play.sub.soon'
+        : canPlace
+          ? 'play.sub'
+          : 'play.sub.later'
+      : me === null
+        ? 'play.sub.watch'
+        : iCall
+          ? 'play.sub.caller'
+          : calling
+            ? 'play.sub.soon'
+            : canPlace
+              ? 'play.sub.you'
+              : placed
+                ? canMove
+                  ? 'play.sub.move'
+                  : 'play.sub.placed'
+                : 'play.sub.later';
   const heard = error === null && late !== null && late.key === waitKey ? late.code : null;
 
   return (

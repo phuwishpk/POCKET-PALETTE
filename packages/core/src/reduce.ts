@@ -1,6 +1,6 @@
 import { STOCK_ART, artProblem } from './art.ts';
 import { cellCount, gridOf, isCell } from './board.ts';
-import { checkClue, checkName, inGame, isPaused, MAX_PLAYERS, MIN_PLAYERS, nextCaller, pending, placingN, sameName, turnOf, waiting } from './derive.ts';
+import { checkClue, checkName, hasSharedDevice, inGame, isPaused, MAX_PLAYERS, MIN_PLAYERS, nextCaller, pending, placingN, sameName, turnOf, waiting } from './derive.ts';
 import { nextRandom, pickDistinct } from './rng.ts';
 import { isFinal, leaders, scoreRound } from './scoring.ts';
 import { DEFAULT_SETTINGS, normalizeSettings } from './settings.ts';
@@ -38,7 +38,17 @@ export function createGame(o: {
     if (name === null) throw new Error(`player ${i + 1} has no name`);
     if (players.some((p) => sameName(p.name, name))) throw new Error(`the name "${name}" is used twice`);
     const shape = isShape(wanted.shape) && !players.some((p) => p.shape === wanted.shape) ? wanted.shape : freeShape(players);
-    players.push({ id: `p${i + 1}`, name, shape, art: artToKeep(wanted.art, shape, players), score: 0, connected: true, away: false });
+    const id = `p${i + 1}`;
+    players.push({
+      id,
+      name,
+      shape,
+      art: artToKeep(wanted.art, shape, players),
+      device: o.mode === 'local' ? null : id,
+      score: 0,
+      connected: true,
+      away: false,
+    });
   }
   return {
     v: 1,
@@ -152,7 +162,7 @@ function handOver(players: Player[], from: number, keep: string | null): string 
   return heir?.id ?? keep ?? seats[0].id;
 }
 
-function join(s: GameState, playerId: string, name: unknown, shape: unknown, art: unknown): Result {
+function join(s: GameState, playerId: string, name: unknown, shape: unknown, art: unknown, device?: string): Result {
   if (has(s, playerId)) return fail('already-joined');
   if (s.phase !== 'lobby') return fail('in-game');
   if (s.players.length >= MAX_PLAYERS) return fail('room-full');
@@ -160,9 +170,12 @@ function join(s: GameState, playerId: string, name: unknown, shape: unknown, art
   if (clean === null) return fail('name-invalid');
   if (s.players.some((p) => sameName(p.name, clean))) return fail('name-taken');
   const mine = isShape(shape) && !s.players.some((p) => p.shape === shape) ? shape : freeShape(s.players);
-  const seat = { id: playerId, name: clean, shape: mine, art: artToKeep(art, mine, s.players), score: 0, connected: true, away: false };
+  const group = s.mode === 'local' ? null : typeof device === 'string' && device !== '' ? device : playerId;
+  const seat: Player = { id: playerId, name: clean, shape: mine, art: artToKeep(art, mine, s.players), device: group, score: 0, connected: true, away: false };
   const players = [...s.players, seat];
-  return ok({ ...s, players, hostId: s.hostId ?? playerId });
+  const next: GameState = { ...s, players, hostId: s.hostId ?? playerId };
+  const shared = hasSharedDevice(next);
+  return ok(shared ? { ...next, settings: normalizeSettings({}, next.settings, next.mode, true) } : next);
 }
 
 function pickShape(s: GameState, playerId: string, shape: unknown): Result {
@@ -194,7 +207,7 @@ function setArt(s: GameState, playerId: string, art: unknown): Result {
 function setSettings(s: GameState, by: string, patch: Partial<Settings>): Result {
   if (s.phase !== 'lobby') return fail('bad-phase');
   if (!isHost(s, by)) return fail('not-host');
-  return ok({ ...s, settings: normalizeSettings(patch, s.settings, s.mode) });
+  return ok({ ...s, settings: normalizeSettings(patch, s.settings, s.mode, hasSharedDevice(s)) });
 }
 
 function setConnected(s: GameState, playerId: string, connected: boolean): Result {
@@ -383,7 +396,7 @@ export function apply(s: GameState, a: Action): Result {
   if (isPaused(s) && !WHILE_PAUSED.has(a.type)) return fail('paused');
   switch (a.type) {
     case 'join':
-      return join(s, a.playerId, a.name, a.shape, a.art);
+      return join(s, a.playerId, a.name, a.shape, a.art, a.device);
     case 'leave':
       return leave(s, a.playerId);
     case 'kick':

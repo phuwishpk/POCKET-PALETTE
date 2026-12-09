@@ -31,8 +31,10 @@ export interface View {
   final: boolean;
   settings: Settings;
   hostId: string | null;
-  /** The viewer's own player id; null for spectators. */
+  /** The viewer's primary player id; null for spectators. */
   you: string | null;
+  /** Every player id controlled by this viewer's device, in seating order; empty for spectators. */
+  yours: string[];
   players: Player[];
   round: RoundView | null;
   winners: string[];
@@ -40,17 +42,19 @@ export interface View {
 }
 
 /**
- * The game as `viewerId` may see it (null or an unknown id = spectator).
+ * The game as `viewerId` may see it (one seat id, all seat ids of a shared device, or null/empty for a spectator).
  * A fresh copy every time: nothing in it points back into the state, and it carries
- * neither the PRNG seed nor, before reveal, the target for anyone but the caller.
+ * neither the PRNG seed nor, before reveal, the target for any device that does not hold the caller.
  */
-export function viewFor(s: GameState, viewerId: string | null): View {
-  const you = viewerId !== null && s.players.some((p) => p.id === viewerId) ? viewerId : null;
+export function viewFor(s: GameState, viewerId: string | readonly string[] | null): View {
+  const asked = viewerId === null ? [] : typeof viewerId === 'string' ? [viewerId] : viewerId;
+  const yours = s.players.filter((p) => asked.includes(p.id)).map((p) => p.id);
+  const you = yours[0] ?? null;
   const round = s.round;
   let roundView: RoundView | null = null;
 
   if (round) {
-    const isCaller = you !== null && you === round.callerId;
+    const isCaller = yours.includes(round.callerId);
     const open = s.phase === 'reveal' || s.phase === 'gameover';
     const placing = placingN(s);
     const secretPegs = s.settings.place === 'together' && placing !== null;
@@ -60,7 +64,7 @@ export function viewFor(s: GameState, viewerId: string | null): View {
       options: isCaller && s.phase === 'pick' ? [...round.options] : null,
       target: isCaller || open ? round.target : null,
       clues: [...round.clues],
-      pegs: round.pegs.filter((p) => !(secretPegs && p.n === placing && p.playerId !== you)).map((p) => ({ ...p })),
+      pegs: round.pegs.filter((p) => !(secretPegs && p.n === placing && !yours.includes(p.playerId))).map((p) => ({ ...p })),
       done: [...round.done],
       turnId: turnOf(s),
       placing,
@@ -79,6 +83,7 @@ export function viewFor(s: GameState, viewerId: string | null): View {
     settings: { ...s.settings },
     hostId: s.hostId,
     you,
+    yours,
     players: s.players.map((p) => ({ ...p })),
     round: roundView,
     winners: [...s.winners],

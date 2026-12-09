@@ -42,13 +42,13 @@ export function revealRows(v: View): RevealRow[] {
 }
 
 /**
- * Why the viewer's peg cannot go on `cell`, as far as the table shows it: the answer the rules would give,
+ * Why `seat`'s peg cannot go on `cell`, as far as the table shows it: the answer the rules would give,
  * without asking the room. Null when nothing shown is in the way.
  */
-export function placeProblem(v: View, cell: number): 'own-cell' | 'cell-taken' | null {
+export function placeProblem(v: View, cell: number, seat: string | null = v.you): 'own-cell' | 'cell-taken' | null {
   const round = v.round;
-  if (!round || v.you === null) return null;
-  if (round.pegs.some((peg) => peg.playerId === v.you && peg.cell === cell)) return 'own-cell';
+  if (!round || seat === null) return null;
+  if (round.pegs.some((peg) => peg.playerId === seat && peg.cell === cell)) return 'own-cell';
   if (v.settings.stack === 'forbid' && round.pegs.some((peg) => peg.cell === cell)) return 'cell-taken';
   return null;
 }

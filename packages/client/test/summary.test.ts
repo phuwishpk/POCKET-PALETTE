@@ -120,6 +120,12 @@ test('a peg the table already shows to be in the way is refused before it is sen
   check(s, 'b', 10, 'cell-taken');
   // Someone looking on places nothing, and is told nothing.
   expect(placeProblem(viewFor(s, null), 9)).toBeNull();
+
+  // Shared device: placeProblem checks the active seat on that device, not always view.you (yours[0]).
+  const sharedView = viewFor(s, ['b', 'c']);
+  expect(sharedView.you).toBe('b');
+  expect(placeProblem(sharedView, 9, 'b')).toBe('own-cell');
+  expect(placeProblem(sharedView, 10, 'c')).toBe('own-cell');
 });
 
 test('what each player is doing: calling, placing now, done, or waiting', () => {

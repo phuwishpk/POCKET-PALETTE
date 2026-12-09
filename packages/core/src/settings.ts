@@ -30,12 +30,12 @@ const clamp = (value: number, lo: number, hi: number): number => Math.min(hi, Ma
  * Merge `patch` into `base` and enforce every rule the settings must obey.
  * `patch` may come straight off the wire: wrong types fall back to `base`.
  */
-export function normalizeSettings(patch: Partial<Settings>, base: Settings, mode: Mode): Settings {
+export function normalizeSettings(patch: Partial<Settings>, base: Settings, mode: Mode, shared = false): Settings {
   const p: Record<string, unknown> = patch !== null && typeof patch === 'object' ? (patch as Record<string, unknown>) : {};
 
-  // One shared device: always turn by turn. Placing together is a hidden race,
-  // so "forbid" could not be enforced without revealing where pegs are.
-  const place = mode === 'local' ? 'turns' : oneOf(p.place, ['turns', 'together'] as const, base.place);
+  // One shared device (or a room where a device holds more than one seat): always turn by turn.
+  // Placing together is a hidden race, so neither shared screens nor "forbid" could keep pegs secret.
+  const place = mode === 'local' || shared ? 'turns' : oneOf(p.place, ['turns', 'together'] as const, base.place);
   const stack = mode === 'local' || place === 'together' ? 'allow' : oneOf(p.stack, ['allow', 'forbid'] as const, base.stack);
 
   const bull = clamp(int(p.bull, base.bull), 1, 9);

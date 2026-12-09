@@ -136,3 +136,43 @@ test('after a caller has left mid-round the seat after theirs calls next, not th
   expect(s.players).toEqual([]);
   expect(viewFor(s, null).round!.nextCallerId).toBeNull();
 });
+
+test('a shared device sees all its own seats in yours, and gets the target only while one of them calls', () => {
+  let s = run(
+    onlineLobbyWithShared(),
+    { type: 'start', by: 's1' },
+  );
+  // Round 1: s1 (on the shared device s1..s3) calls; s4 is online on another device.
+  const sharedPick = viewFor(s, ['s3', 's1', 's2']);
+  expect(sharedPick.you).toBe('s1');
+  expect(sharedPick.yours).toEqual(['s1', 's2', 's3']);
+  expect(sharedPick.round!.options).toHaveLength(3);
+  expect(viewFor(s, ['s4']).round!.options).toBeNull();
+
+  s = run(s, { type: 'pickTarget', playerId: 's1', index: 1 }, { type: 'submitClue', playerId: 's1', text: 'ทะเล' });
+  expect(viewFor(s, ['s1', 's2', 's3']).round!.target).toBe(s.round!.target);
+  expect(viewFor(s, ['s4']).round!.target).toBeNull();
+
+  // Advance to a round where s4 (the remote solo player) calls: the shared device gets neither options nor target.
+  s = run(s, place('s2', 1), place('s3', 2), place('s4', 3), { type: 'next', by: 's1' });
+  s = run(s, { type: 'pickTarget', playerId: 's2', index: 0 }, { type: 'submitClue', playerId: 's2', text: 'ป่า' }, place('s3', 1), place('s4', 2), place('s1', 3), { type: 'next', by: 's1' });
+  s = run(s, { type: 'pickTarget', playerId: 's3', index: 0 }, { type: 'submitClue', playerId: 's3', text: 'ฟ้า' }, place('s4', 1), place('s1', 2), place('s2', 3), { type: 'next', by: 's1' });
+  expect(s.round!.callerId).toBe('s4');
+  expect(viewFor(s, ['s1', 's2', 's3']).round!.options).toBeNull();
+  expect(viewFor(s, ['s4']).round!.options).toHaveLength(3);
+  s = run(s, { type: 'pickTarget', playerId: 's4', index: 2 }, { type: 'submitClue', playerId: 's4', text: 'ไฟ' });
+  expect(viewFor(s, ['s1', 's2', 's3']).round!.target).toBeNull();
+  expect(viewFor(s, ['s4']).round!.target).toBe(s.round!.target);
+});
+
+function onlineLobbyWithShared() {
+  let s = onlineGame(3); // rebuild from lobby with explicit shared device
+  s = { ...s, phase: 'lobby', round: null, players: [], hostId: null, settings: { ...s.settings, clues: 1, goal: 60 } };
+  return run(
+    s,
+    { type: 'join', playerId: 's1', device: 's1', name: 'MALI' },
+    { type: 'join', playerId: 's2', device: 's1', name: 'TON' },
+    { type: 'join', playerId: 's3', device: 's1', name: 'FAH' },
+    { type: 'join', playerId: 's4', device: 's4', name: 'BOSS' },
+  );
+}

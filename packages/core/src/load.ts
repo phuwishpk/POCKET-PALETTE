@@ -4,7 +4,7 @@ import type { Grid } from './board.ts';
 import { MAX_PLAYERS, checkClue, checkName, inGame } from './derive.ts';
 import { DEFAULT_SETTINGS, normalizeSettings } from './settings.ts';
 import { SHAPES } from './types.ts';
-import type { GameState, Mode, Peg, Phase, Player, Round } from './types.ts';
+import type { GameState, HistoryEntry, Mode, Peg, Phase, Player, Round } from './types.ts';
 import { viewFor } from './view.ts';
 
 const PHASES: readonly Phase[] = ['lobby', 'pick', 'clue1', 'place1', 'clue2', 'place2', 'reveal', 'gameover'];
@@ -135,6 +135,36 @@ function readState(raw: unknown, mode: Mode): GameState | null {
 
   if (!Array.isArray(raw.winners) || !raw.winners.every(known)) return null;
 
+  const history: HistoryEntry[] = [];
+  if (raw.history !== undefined) {
+    if (!Array.isArray(raw.history) || raw.history.length > 60) return null;
+    const grid = gridOf(settings.cart);
+    for (const h of raw.history as unknown[]) {
+      if (!isRecord(h) || !isCount(h.n) || h.n < 1 || !isPlainId(h.callerId) || typeof h.void !== 'boolean') return null;
+      if (h.target !== null && !isCell(grid, h.target)) return null;
+      if (!Array.isArray(h.clues) || h.clues.length > 2) return null;
+      const clues: string[] = [];
+      for (const [i, text] of (h.clues as unknown[]).entries()) {
+        const clue = checkClue(text, i === 0 ? 1 : 2, mode === 'online');
+        if (clue === null) return null;
+        clues.push(clue);
+      }
+      if (!Array.isArray(h.pegs)) return null;
+      const pegs: Peg[] = [];
+      for (const peg of h.pegs as unknown[]) {
+        if (!isRecord(peg) || !isPlainId(peg.playerId) || (peg.n !== 1 && peg.n !== 2) || !isCell(grid, peg.cell)) return null;
+        pegs.push({ playerId: peg.playerId, n: peg.n, cell: peg.cell });
+      }
+      if (!isRecord(h.gains)) return null;
+      const gains: Record<string, number> = {};
+      for (const [id, points] of Object.entries(h.gains)) {
+        if (!isPlainId(id) || !isCount(points)) return null;
+        gains[id] = points;
+      }
+      history.push({ n: h.n, callerId: h.callerId, target: h.target, clues, pegs, gains, void: h.void });
+    }
+  }
+
   return {
     v: 1,
     mode,
@@ -143,6 +173,7 @@ function readState(raw: unknown, mode: Mode): GameState | null {
     hostId: known(raw.hostId) ? raw.hostId : (ids[0] ?? null),
     phase,
     round,
+    history,
     winners: raw.winners as string[],
     seed: raw.seed,
   };

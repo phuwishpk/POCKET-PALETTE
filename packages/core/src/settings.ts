@@ -1,7 +1,9 @@
+import { PALETTES } from './types.ts';
 import type { Mode, Settings } from './types.ts';
 
 export const DEFAULT_SETTINGS: Settings = Object.freeze({
   cart: 'M',
+  palette: 'classic',
   clues: 2,
   place: 'turns',
   stack: 'allow',
@@ -47,6 +49,7 @@ export function normalizeSettings(patch: Partial<Settings>, base: Settings, mode
 
   return {
     cart: oneOf(p.cart, ['S', 'M'] as const, base.cart),
+    palette: oneOf(p.palette, PALETTES, base.palette),
     clues: oneOf(p.clues, [1, 2] as const, base.clues),
     place,
     stack,

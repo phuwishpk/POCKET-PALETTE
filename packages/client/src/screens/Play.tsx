@@ -156,6 +156,7 @@ export function Play(p: {
   }, [refusal]);
 
   const grid = gridOf(view.settings.cart);
+  const palette = view.settings.palette;
   const players = new Map(view.players.map((player) => [player.id, player]));
   const me = p.seat === null ? null : (players.get(p.seat) ?? null);
   const owed = view.waiting?.kind === 'place' ? view.waiting.ids : [];
@@ -267,7 +268,14 @@ export function Play(p: {
     if (placed && owedNames.length > 0) hint = t('play.placed.wait', { names: listOf(owedNames) });
     else if (turn) hint = turn.id !== p.seat ? t('play.wait', { name: turn.name }) : '';
     else if (owedNames.length > 0) hint = t('play.wait', { name: listOf(owedNames) });
-  } else hint = t(aimedCopy.hint);
+  } else {
+    const onAim = aim === null ? [] : round.pegs.filter((peg) => peg.cell === aim).flatMap((peg) => players.get(peg.playerId)?.name ?? []);
+    const uniqueOnAim = [...new Set(onAim)];
+    hint =
+      aim !== null && uniqueOnAim.length > 0 && aimedCopy.hint !== 'err.own-cell' && aimedCopy.hint !== 'play.aim.taken'
+        ? t('play.aim.who', { cell: cellLabel(grid, aim), names: listOf(uniqueOnAim) })
+        : t(aimedCopy.hint);
+  }
 
   /** A typed clue is shown; a clue that was only spoken is mentioned once, for the newest one. */
   const clues = round.clues.map((text, i) => ({ n: i + 1, text })).filter((clue) => clue.text !== '' || clue.n === round.clues.length);
@@ -338,18 +346,24 @@ export function Play(p: {
           </span>
         )}
         <div class="play__who">
-          <div class="play__lead" aria-live="polite" data-testid="turn">
+          <div class={`play__lead${turn && !calling && !allDone ? ' play__lead--turn' : ''}`} aria-live="polite" data-testid="turn">
             {allDone ? (
               t('play.done')
             ) : calling ? (
               caller && (
                 <>
-                  <b class="play__name">{caller.name}</b> {view.phase === 'pick' ? t('play.picking') : t('play.clueing', { n: view.phase === 'clue2' ? 2 : 1 })}
+                  <b class="play__name" style={`--len:${Math.max(4, lettersWide(caller.name))}`}>
+                    {caller.name}
+                  </b>{' '}
+                  {view.phase === 'pick' ? t('play.picking') : t('play.clueing', { n: view.phase === 'clue2' ? 2 : 1 })}
                 </>
               )
             ) : turn ? (
               <>
-                {t('play.turn')} <b class="play__name">{turn.name}</b>
+                {t('play.turn')}{' '}
+                <b class="play__name" style={`--len:${Math.max(4, lettersWide(turn.name))}`}>
+                  {turn.name}
+                </b>
               </>
             ) : (
               t('play.together', { n: round.placing ?? 1 })
@@ -406,6 +420,7 @@ export function Play(p: {
 
       <Board
         grid={grid}
+        palette={palette}
         pegs={pegs}
         aim={aim}
         canAim={canPlace}
@@ -442,7 +457,7 @@ export function Play(p: {
         ) : idle ? (
           target !== null && (
             <>
-              <span class="play__swatch" style={`background:${cellColor(grid, target)}`} />
+              <span class="play__swatch" style={`background:${cellColor(grid, target, palette)}`} />
               <span class="play__cell play__cell--target">
                 <span class="play__tag">TARGET</span>
                 <span data-testid="target">{cellLabel(grid, target)}</span>
@@ -450,10 +465,10 @@ export function Play(p: {
             </>
           )
         ) : assist ? (
-          <Assist grid={grid} orient={orient} aim={aim} onMove={move} />
+          <Assist grid={grid} palette={palette} orient={orient} aim={aim} onMove={move} />
         ) : (
           <>
-            <span class={`play__swatch${aim === null ? ' play__swatch--none' : ''}`} style={aim === null ? undefined : `background:${cellColor(grid, aim)}`} />
+            <span class={`play__swatch${aim === null ? ' play__swatch--none' : ''}`} style={aim === null ? undefined : `background:${cellColor(grid, aim, palette)}`} />
             <output class="play__cell">{aim === null ? '--' : cellLabel(grid, aim)}</output>
           </>
         )}
@@ -541,7 +556,9 @@ export function Play(p: {
                   <PegSprite shape={player.shape} art={player.art} u={2} />
                 </span>
                 <span class="tseat__text">
-                  <span class="tseat__name">{player.name}</span>
+                  <span class="tseat__name" style={`--len:${Math.max(4, lettersWide(player.name))}`}>
+                    {player.name}
+                  </span>
                   <span class="tseat__state">
                     <span class="thai">{t(state === 'caller' ? 'reveal.caller' : `play.order.${state}`)}</span>
                     {!player.connected && ' · OFFLINE'}

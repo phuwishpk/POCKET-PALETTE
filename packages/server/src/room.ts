@@ -1,6 +1,9 @@
 import { apply, createGame, toAction, turnOf, viewFor, waiting } from '@pocket-palette/core';
-import type { Action, Closed, ErrorCode, GameState, Me, ServerFault, ServerMessage, WireAction } from '@pocket-palette/core';
+import type { Action, Closed, ErrorCode, GameState, Me, Reaction, ServerFault, ServerMessage, WireAction } from '@pocket-palette/core';
 import { newToken, tokenHash } from './ids.ts';
+
+/** Minimum time between two reveal reactions from the same connection. */
+const REACT_COOLDOWN_MS = 600;
 
 /** Time as the room sees it. The real one is the process clock; tests bring their own. */
 export interface Clock {
@@ -54,6 +57,8 @@ export class Room {
   private readonly grace = new Map<string, unknown>();
   /** The countdown for what the game is waiting for. */
   private wait: { key: string; until: number; handle: unknown } | null = null;
+  /** Last time each connection sent an ephemeral reveal reaction. */
+  private readonly lastReact = new Map<Peer, number>();
 
   /** `saved` must already have been checked (see `readSavedRoom`): the room takes it as it is. */
   constructor(o: { code: string; seed: number; clock: Clock; config: RoomConfig; onChange: () => void; saved?: SavedRoom }) {
@@ -227,8 +232,23 @@ export class Room {
     this.commit(r.state);
   }
 
+  /** Send an ephemeral 8x8 pixel reaction during reveal or game over; never persisted. */
+  react(peer: Peer, kind: Reaction, as?: string): void {
+    if (this.state.phase !== 'reveal' && this.state.phase !== 'gameover') return;
+    const seats = this.seatOf.get(peer);
+    if (seats === undefined || seats.length === 0) return;
+    const playerId = as === undefined ? seats[0]! : seats.includes(as) ? as : null;
+    if (playerId === null) return;
+    const now = this.clock.now();
+    const prev = this.lastReact.get(peer);
+    if (prev !== undefined && now - prev < REACT_COOLDOWN_MS) return;
+    this.lastReact.set(peer, now);
+    for (const p of this.seatOf.keys()) p.send({ t: 'react', playerId, kind });
+  }
+
   /** A connection has ended. Its seats keep waiting for their device for a while; a watcher is simply gone. */
   drop(peer: Peer): void {
+    this.lastReact.delete(peer);
     const seats = this.seatOf.get(peer);
     if (seats === undefined) return;
     this.seatOf.delete(peer);
@@ -262,6 +282,7 @@ export class Room {
     const everyone = [...this.seatOf.keys()];
     this.seatOf.clear();
     this.sockets.clear();
+    this.lastReact.clear();
     for (const peer of everyone) peer.close(why);
   }
 
@@ -298,6 +319,7 @@ export class Room {
       case 'endGame':
       case 'again':
       case 'kick':
+      case 'reorderSeat':
         return this.state.hostId !== null && seats.includes(this.state.hostId) ? this.state.hostId : seats[0]!;
       case 'pickShape':
       case 'setArt':

@@ -1,7 +1,7 @@
 import { isPaused, nextCaller, placingN, turnOf, waiting } from './derive.ts';
 import type { Waiting } from './derive.ts';
 import { isFinal } from './scoring.ts';
-import type { GameState, Mode, Peg, Phase, Player, Settings } from './types.ts';
+import type { GameState, HistoryEntry, Mode, Peg, Phase, Player, Settings } from './types.ts';
 
 export interface RoundView {
   n: number;
@@ -37,6 +37,8 @@ export interface View {
   yours: string[];
   players: Player[];
   round: RoundView | null;
+  /** Completed rounds in this game, in order. */
+  history: HistoryEntry[];
   winners: string[];
   waiting: Waiting | null;
 }
@@ -86,6 +88,7 @@ export function viewFor(s: GameState, viewerId: string | readonly string[] | nul
     yours,
     players: s.players.map((p) => ({ ...p })),
     round: roundView,
+    history: s.phase === 'reveal' || s.phase === 'gameover' ? s.history.map((h) => ({ ...h, clues: [...h.clues], pegs: h.pegs.map((p) => ({ ...p })), gains: { ...h.gains } })) : [],
     winners: [...s.winners],
     waiting: w ? { ...w, ids: [...w.ids] } : null,
   };

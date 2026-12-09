@@ -1,3 +1,4 @@
+import { PALETTES, cellColor, cellOf, gridOf } from '@pocket-palette/core';
 import type { Mode, Settings } from '@pocket-palette/core';
 import { t } from '../i18n';
 import { to } from '../router';
@@ -12,10 +13,12 @@ import { GoalCard } from '../ui/GoalCard';
 export function Rules(p: { settings: Settings; mode: Mode; onChange: (patch: Partial<Settings>) => void; back: string; readOnly?: boolean; shared?: boolean }) {
   const { settings, mode, onChange, back } = p;
   const locked = p.readOnly === true;
-  const { bull, near, far, caller, clues, place, stack, timer, cart } = settings;
+  const { bull, near, far, caller, clues, place, stack, timer, cart, palette } = settings;
   const local = mode === 'local';
   const shared = p.shared === true;
   const note = local ? t('rules.local') : shared ? t('rules.shared') : place === 'together' ? t('rules.together') : null;
+  const previewGrid = gridOf('M');
+  const previewCells = [1, 5, 9, 13, 17, 21].map((col) => cellOf(previewGrid, col, 5));
 
   return (
     <main class="screen">
@@ -129,6 +132,27 @@ export function Rules(p: { settings: Settings; mode: Mode; onChange: (patch: Par
                   onPick={(value) => onChange({ cart: value })}
                 />
               </Row>
+              <div class="palrow">
+                <div class="palrow__head">
+                  <div class="row__text">
+                    <span class="row__label">PALETTE</span>
+                    <span class="row__hint">{t('rules.palette')}</span>
+                  </div>
+                  <span class="palstrip" aria-hidden="true">
+                    {previewCells.map((c) => (
+                      <i key={c} style={`background:${cellColor(previewGrid, c, palette)}`} />
+                    ))}
+                  </span>
+                </div>
+                <Segmented
+                  label={t('rules.palette')}
+                  value={palette}
+                  disabled={locked}
+                  fill
+                  options={PALETTES.map((value) => ({ value, text: t(`rules.palette.${value}`), thai: true }))}
+                  onPick={(value) => onChange({ palette: value })}
+                />
+              </div>
             </section>
 
             {note !== null && <p class="note">{note}</p>}

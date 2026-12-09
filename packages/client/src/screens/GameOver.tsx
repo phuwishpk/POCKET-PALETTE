@@ -1,9 +1,66 @@
+import { cellColor, cellLabel, gridOf } from '@pocket-palette/core';
 import type { View } from '@pocket-palette/core';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { TrackStrip } from '../board/Track';
 import { t } from '../i18n';
-import { standings } from '../play/summary';
+import { awardsOf, standings } from '../play/summary';
 import { Btn } from '../ui/controls';
 import { PegSprite } from '../ui/Peg';
+import { lettersWide } from '../ui/text';
+
+function HistorySheet({ view, onClose }: { view: View; onClose: () => void }) {
+  const sheet = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    if (sheet.current && !sheet.current.open) sheet.current.showModal();
+  }, []);
+  const grid = gridOf(view.settings.cart);
+  const palette = view.settings.palette;
+  const players = new Map(view.players.map((p) => [p.id, p]));
+
+  return (
+    <dialog
+      class="sheet sheet--history"
+      ref={sheet}
+      aria-label={t('over.history.title')}
+      onClose={onClose}
+      onClick={(e) => {
+        if (e.target === sheet.current) sheet.current?.close();
+      }}
+    >
+      <div class="sheet__body">
+        <h2 class="sheet__title">HISTORY</h2>
+        <ol class="hlist" role="list" aria-label={t('over.history.title')}>
+          {view.history.map((h) => {
+            const caller = players.get(h.callerId);
+            const clues = h.clues.filter((c) => c !== '');
+            return (
+              <li class="hrow" key={h.n}>
+                {h.target !== null ? (
+                  <span class="hrow__swatch" style={`background:${cellColor(grid, h.target, palette)}`}>
+                    <span>{cellLabel(grid, h.target)}</span>
+                  </span>
+                ) : (
+                  <span class="hrow__swatch hrow__swatch--void">--</span>
+                )}
+                <div class="hrow__text">
+                  <span class="hrow__top">
+                    <b>{t('over.history.round', { n: h.n })}</b>
+                    {caller && <span> · {t('over.history.by', { name: caller.name })}</span>}
+                  </span>
+                  <span class="hrow__clues">{h.void ? t('reveal.void') : clues.length > 0 ? clues.join(' + ') : t('play.spoken')}</span>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+        <button type="button" class="btn btn--solid" autofocus onClick={() => sheet.current?.close()}>
+          BACK
+          <span class="btn__note">{t('back')}</span>
+        </button>
+      </div>
+    </dialog>
+  );
+}
 
 /**
  * The end of a game: who won, where everybody finished, and what to do next.
@@ -23,8 +80,10 @@ export function GameOver(p: {
   offline?: boolean;
 }) {
   const { view } = p;
+  const [showHistory, setShowHistory] = useState(false);
   const winners = view.players.filter((player) => view.winners.includes(player.id));
   const table = standings(view.players);
+  const awards = awardsOf(view);
   const goal = view.settings.goal;
   // Nobody to name when every winner has left the room.
   const title = winners.length === 0 ? 'GAME OVER' : winners.length === 1 ? 'WINNER' : 'WINNERS';
@@ -60,11 +119,29 @@ export function GameOver(p: {
               <li class={`rank__row${view.winners.includes(player.id) ? ' rank__row--win' : ''}`}>
                 <span class="rank__place">{place}</span>
                 <PegSprite shape={player.shape} art={player.art} u={2} />
-                <span class="rank__name">{player.name}</span>
+                <span class="rank__name" style={`--len:${Math.max(4, lettersWide(player.name))}`}>
+                  {player.name}
+                </span>
                 <span class="rank__score">{player.score}</span>
               </li>
             ))}
           </ol>
+
+          {awards.length > 0 && (
+            <ul class="awards" role="list" aria-label={t('over.awards')}>
+              {awards.map((a) => (
+                <li class="award" key={a.kind}>
+                  <PegSprite shape={a.player.shape} art={a.player.art} u={2} />
+                  <span class="award__text">
+                    <span class="award__title">{t(`award.${a.kind}`)}</span>
+                    <span class="award__who">
+                      <b>{a.player.name}</b> · {t(`award.${a.kind}.sub`, { n: a.count })}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
 
           <TrackStrip track={{ goal, pawns: view.players.map(({ id, shape, art, score }) => ({ id, shape, art, score })) }} label={t('board.track', { goal })} />
 
@@ -81,6 +158,12 @@ export function GameOver(p: {
               </Btn>
             )}
             <div class="over__more">
+              {view.history.length > 0 && (
+                <Btn onClick={() => setShowHistory(true)}>
+                  HISTORY
+                  <span class="btn__note">{t('over.history', { n: view.history.length })}</span>
+                </Btn>
+              )}
               {p.onSetup && (
                 <Btn onClick={p.onSetup}>
                   NEW GAME
@@ -98,6 +181,7 @@ export function GameOver(p: {
           </div>
         </div>
       </div>
+      {showHistory && <HistorySheet view={view} onClose={() => setShowHistory(false)} />}
     </main>
   );
 }

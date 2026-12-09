@@ -8,7 +8,11 @@ import type { View } from './view.ts';
  */
 
 /** Both ends say which protocol they speak. A page from an older build is told to fetch the new one. */
-export const PROTOCOL = 2;
+export const PROTOCOL = 3;
+
+/** Ephemeral 8x8 pixel reactions players may send on the reveal and game-over screens. */
+export const REACTIONS = ['wow', 'heart', 'crown', 'question', 'star', 'sweat'] as const;
+export type Reaction = (typeof REACTIONS)[number];
 
 /** Room codes are read aloud and typed by hand: no I, O, 0 or 1. */
 export const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -50,10 +54,11 @@ export type WireAction =
   | { type: 'endGame' }
   | { type: 'again' }
   | { type: 'kick'; playerId: string }
+  | { type: 'reorderSeat'; playerId: string; to: number }
   | { type: 'leave'; playerId?: string };
 
 /** `id` comes back with the refusal, so the device knows which of its presses was turned down. */
-export type ClientMessage = Hello | { t: 'act'; id: number; a: WireAction } | { t: 'ping' };
+export type ClientMessage = Hello | { t: 'act'; id: number; a: WireAction } | { t: 'react'; kind: Reaction; as?: string } | { t: 'ping' };
 
 /** Refusals that are about the connection or the room, not about the rules of the game. */
 export type ServerFault = 'bad-message' | 'outdated' | 'no-room' | 'bad-token' | 'busy' | 'slow-down' | 'full';
@@ -66,6 +71,7 @@ export type ServerMessage =
   | { t: 'watching'; room: string }
   /** `left`: milliseconds until the current wait runs out, or null when nothing is being timed. */
   | { t: 'view'; view: View; left: number | null }
+  | { t: 'react'; playerId: string; kind: Reaction }
   | { t: 'error'; code: ErrorCode | ServerFault; id?: number }
   | { t: 'closed'; why: Closed }
   | { t: 'pong' };
@@ -85,6 +91,7 @@ const isText = (x: unknown, max: number): x is string => typeof x === 'string' &
 const isId = (x: unknown): x is string => isText(x, ID_CHARS) && x !== '';
 const isToken = (x: unknown): x is string => typeof x === 'string' && x.length >= TOKEN_MIN && x.length <= TOKEN_MAX;
 const isShape = (x: unknown): x is Shape => (SHAPES as readonly unknown[]).includes(x);
+const isReaction = (x: unknown): x is Reaction => (REACTIONS as readonly unknown[]).includes(x);
 
 /** A room code as typed or pasted: spaces and dashes dropped, any letter case. Null when it is not one. */
 export function readRoomCode(raw: unknown): string | null {
@@ -138,6 +145,8 @@ function readWireAction(a: unknown): WireAction | null {
       return withAs({ type: 'unplace' }, a.as);
     case 'kick':
       return isId(a.playerId) ? { type: 'kick', playerId: a.playerId } : null;
+    case 'reorderSeat':
+      return isId(a.playerId) && isCount(a.to) ? { type: 'reorderSeat', playerId: a.playerId, to: a.to } : null;
     case 'leave':
       if (a.playerId === undefined) return { type: 'leave' };
       return isId(a.playerId) ? { type: 'leave', playerId: a.playerId } : null;
@@ -160,6 +169,10 @@ function readWireAction(a: unknown): WireAction | null {
 export function readClientMessage(raw: unknown): ClientMessage | null {
   if (!isRecord(raw)) return null;
   if (raw.t === 'ping') return { t: 'ping' };
+  if (raw.t === 'react') {
+    if (!isReaction(raw.kind)) return null;
+    return withAs({ t: 'react' as const, kind: raw.kind }, raw.as);
+  }
   if (raw.t === 'act') {
     if (!isCount(raw.id)) return null;
     const a = readWireAction(raw.a);
@@ -216,6 +229,8 @@ export function readServerMessage(raw: unknown): ServerMessage | null {
     }
     case 'closed':
       return CLOSED.includes(raw.why as Closed) ? { t: 'closed', why: raw.why as Closed } : null;
+    case 'react':
+      return isId(raw.playerId) && isReaction(raw.kind) ? { t: 'react', playerId: raw.playerId, kind: raw.kind } : null;
     case 'pong':
       return { t: 'pong' };
     default:
@@ -246,6 +261,8 @@ export function toAction(a: WireAction, playerId: string, device?: string): Acti
       return { type: 'leave', playerId };
     case 'kick':
       return { type: 'kick', by: playerId, playerId: a.playerId };
+    case 'reorderSeat':
+      return { type: 'reorderSeat', by: playerId, playerId: a.playerId, to: a.to };
     case 'start':
     case 'next':
     case 'skip':

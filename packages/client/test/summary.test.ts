@@ -1,7 +1,7 @@
 import { apply, cellOf, createGame, gridOf, reduce, viewFor } from '@pocket-palette/core';
 import type { Action, GameState, Settings, View } from '@pocket-palette/core';
 import { expect, test } from 'vitest';
-import { aimCopy, placeProblem, revealRows, ringAt, scoresBefore, seatStates, standings, stepScores } from '../src/play/summary';
+import { aimCopy, awardsOf, placeProblem, revealRows, ringAt, scoresBefore, seatStates, standings, stepScores } from '../src/play/summary';
 
 const M = gridOf('M');
 const TARGET = cellOf(M, 10, 5);
@@ -210,4 +210,16 @@ test('aiming at your own first peg warns with own-cell and does not offer to sta
   expect(aimCopy(forbid, 'p2', TARGET)).toEqual({ button: 'play.place', hint: 'err.own-cell' });
   expect(aimCopy(forbid, 'p2', TARGET + 1)).toEqual({ button: 'play.place', hint: 'play.aim.taken' });
   expect(aimCopy(forbid, 'p2', TARGET + 2)).toEqual({ button: 'play.place', hint: 'play.aim.one' });
+});
+
+test('awardsOf computes sharpshooter, mind reader, and close call from round history', () => {
+  const v = revealed();
+  // In revealed(), p1 called TARGET; p2 hit bull (TARGET) + far; p3 hit near (TARGET + 1) + miss.
+  const awards = awardsOf(v);
+  expect(awards.map((a) => [a.kind, a.player.name, a.count])).toEqual([
+    ['bull', 'TON', 1],
+    ['caller', 'MALI', 2],
+    ['near', 'FAH', 1],
+  ]);
+  expect(awardsOf({ ...v, history: [] })).toEqual([]);
 });

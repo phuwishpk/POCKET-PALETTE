@@ -236,6 +236,10 @@ export class Hub {
     const m = readClientMessage(data);
     if (m === null) return this.fault(c, 'bad-message');
     if (m.t === 'ping') return this.send(c, { t: 'pong' });
+    if (m.t === 'react') {
+      if (c.entry === null) return this.fault(c, 'bad-message');
+      return c.entry.room.react(c.peer, m.kind, m.as);
+    }
     if (m.t === 'act') {
       // Nothing can be done in a game before saying which one.
       if (c.entry === null) return this.fault(c, 'bad-message');

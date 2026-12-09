@@ -7,6 +7,7 @@ import { to } from '../router';
 import { Arrow, Btn, ScreenHeader } from '../ui/controls';
 import { PegSprite } from '../ui/Peg';
 import { Qr } from '../ui/Qr';
+import { lettersWide } from '../ui/text';
 
 /** The address that brings any browser straight to the room. */
 export const roomLink = (code: string): string => `${location.origin}${location.pathname}#/r/${code}`;
@@ -100,6 +101,10 @@ export function Lobby({ code, view, online }: { code: string; view: View; online
 
   /** The seat the host has pressed once: a second press empties it. */
   const [armed, setArmed] = useState<string | null>(null);
+  /** Host is arranging the seating order before the game starts. */
+  const [reordering, setReordering] = useState(false);
+  const canReorder = isHost && view.players.length > 1;
+  const moving = canReorder && reordering;
   const press = (id: string): void => {
     if (armed !== id) return setArmed(id);
     setArmed(null);
@@ -112,7 +117,7 @@ export function Lobby({ code, view, online }: { code: string; view: View; online
     if (seat?.getAttribute('data-seat') !== armed) setArmed(null);
   };
 
-  const seat = (p: Player) => {
+  const seat = (p: Player, index: number) => {
     const sure = armed === p.id;
     const body = (
       <>
@@ -120,13 +125,40 @@ export function Lobby({ code, view, online }: { code: string; view: View; online
           <PegSprite shape={p.shape} art={p.art} u={2} />
         </span>
         <span class="lseat__text">
-          <span class="lseat__name" data-testid="seat-name">
+          <span class="lseat__name" data-testid="seat-name" style={`--len:${Math.max(4, lettersWide(p.name))}`}>
             {p.name}
           </span>
           {sure ? <span class="lseat__tags thai">{t('lobby.kick.sure')}</span> : <span class="lseat__tags">{tagsOf(p, view)}</span>}
         </span>
       </>
     );
+    if (moving) {
+      return (
+        <div class={`lseat lseat--move${view.yours.includes(p.id) ? ' lseat--me' : ''}${p.connected ? '' : ' lseat--off'}`}>
+          {body}
+          <span class="lseat__moves">
+            <button
+              type="button"
+              class="lseat__mv"
+              aria-label={t('lobby.move.up', { name: p.name })}
+              disabled={!online || index === 0}
+              onClick={() => act({ type: 'reorderSeat', playerId: p.id, to: index - 1 })}
+            >
+              ▲
+            </button>
+            <button
+              type="button"
+              class="lseat__mv"
+              aria-label={t('lobby.move.down', { name: p.name })}
+              disabled={!online || index === view.players.length - 1}
+              onClick={() => act({ type: 'reorderSeat', playerId: p.id, to: index + 1 })}
+            >
+              ▼
+            </button>
+          </span>
+        </div>
+      );
+    }
     if (view.yours.includes(p.id)) {
       const pegPath = p.id === view.you ? `/r/${code}/peg` : `/r/${code}/peg/${p.id}`;
       return (
@@ -178,27 +210,45 @@ export function Lobby({ code, view, online }: { code: string; view: View; online
                   {view.players.length} / {MAX_PLAYERS}
                 </span>
               </div>
-              <ul class="lseats" role="list" aria-label={t('lobby.players')}>
+              <ul class={`lseats${moving ? ' lseats--move' : ''}`} role="list" aria-label={t('lobby.players')}>
                 {SHAPES.map((_, i) => {
                   const p = view.players[i];
                   return p ? (
                     <li class="lseats__slot" key={p.id}>
-                      {seat(p)}
+                      {seat(p, i)}
                     </li>
                   ) : (
-                    <li class="lseats__slot lseats__slot--free" key={`free-${i}`}>
-                      EMPTY
-                      <span class="thai">{t('lobby.empty')}</span>
-                    </li>
+                    !moving && (
+                      <li class="lseats__slot lseats__slot--free" key={`free-${i}`}>
+                        EMPTY
+                        <span class="thai">{t('lobby.empty')}</span>
+                      </li>
+                    )
                   );
                 })}
               </ul>
               <p class="note">{t(you === null ? 'lobby.hint.watch' : isHost ? 'lobby.hint.host' : 'lobby.hint.me')}</p>
-              {canAdd && (
-                <Btn href={to(`/r/${code}/add`)}>
-                  ADD HERE
-                  <span class="btn__note">{t('lobby.add')}</span>
-                </Btn>
+              {(canAdd || canReorder) && (
+                <div class="lobby__tools">
+                  {canAdd && !moving && (
+                    <Btn href={to(`/r/${code}/add`)}>
+                      ADD HERE
+                      <span class="btn__note">{t('lobby.add')}</span>
+                    </Btn>
+                  )}
+                  {canReorder && (
+                    <Btn
+                      kind={moving ? 'solid' : 'line'}
+                      onClick={() => {
+                        setArmed(null);
+                        setReordering((old) => !old);
+                      }}
+                    >
+                      {moving ? 'DONE' : 'REORDER'}
+                      <span class="btn__note">{t(moving ? 'lobby.reorder.done' : 'lobby.reorder')}</span>
+                    </Btn>
+                  )}
+                </div>
               )}
             </section>
           </div>

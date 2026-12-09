@@ -30,11 +30,16 @@ test('colours', () => {
   expect(cellColor(M, cellOf(M, 13, 5))).toBe('oklch(0.657 0.199 215)');
 });
 
-test('every cell of a board has its own colour', () => {
-  for (const g of [M, S]) {
-    const seen = new Set(Array.from({ length: cellCount(g) }, (_, cell) => cellColor(g, cell)));
-    expect(seen.size).toBe(cellCount(g));
+test('every cell of a board has its own colour across all cartridge palettes', () => {
+  for (const palette of ['classic', 'pastel', 'earth', 'hard'] as const) {
+    for (const g of [M, S]) {
+      const seen = new Set(Array.from({ length: cellCount(g) }, (_, cell) => cellColor(g, cell, palette)));
+      expect(seen.size, `${palette} ${g.cols}x${g.rows}`).toBe(cellCount(g));
+    }
   }
+  const mid = cellOf(M, 13, 5);
+  const samples = new Set(['classic', 'pastel', 'earth', 'hard'].map((p) => cellColor(M, mid, p as 'classic' | 'pastel' | 'earth' | 'hard')));
+  expect(samples.size).toBe(4);
 });
 
 test('distance is Chebyshev and never wraps', () => {

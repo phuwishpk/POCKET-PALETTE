@@ -1,11 +1,13 @@
-import { MAX_PLAYERS, anySharedDevice, artProblem, checkName } from '@pocket-palette/core';
+import { MAX_PLAYERS, anySharedDevice, artProblem, checkName, sameName } from '@pocket-palette/core';
 import type { Closed, Shape } from '@pocket-palette/core';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { t } from '../i18n';
+import { setup } from '../local/store';
 import { go, to } from '../router';
 import { Character } from '../screens/Character';
 import type { Look } from '../screens/Character';
 import { AddHereForm, JoinForm, MyCharacter, RoomCard, doorText, nextFreeShape } from '../screens/JoinForm';
+import type { LocalPreset } from '../screens/JoinForm';
 import { Lobby } from '../screens/Lobby';
 import { Rules } from '../screens/Rules';
 import { Btn, ScreenHeader } from '../ui/controls';
@@ -245,12 +247,26 @@ export function RoomScreen({ code, sub }: { code: string; sub: RoomSub }) {
         const refused = adding.reqId !== null && l.refusal?.id === adding.reqId ? l.refusal.code : null;
         const aboutName = refused === 'name-taken' || refused === 'name-invalid';
         const addProblem = refused === null || (aboutName && adding.name !== adding.tried) ? null : doorText(refused);
+        const draftSetup = setup.value;
+        const presets: LocalPreset[] = [];
+        for (let i = 0; i < draftSetup.names.length; i++) {
+          const clean = checkName(draftSetup.names[i]);
+          if (clean === null) continue;
+          if (view.players.some((p) => sameName(p.name, clean))) continue;
+          if (presets.some((p) => sameName(p.name, clean))) continue;
+          const wantedShape = draftSetup.shapes[i]!;
+          const shape = view.players.some((p) => p.shape === wantedShape) ? free : wantedShape;
+          const wantedArt = draftSetup.arts[i] ?? null;
+          const art = artProblem(wantedArt, shape, view.players) === null ? wantedArt : null;
+          presets.push({ name: clean, shape, art });
+        }
         screen = (
           <AddHereForm
             code={code}
             name={adding.name}
             shape={draftShape}
             art={draftArt}
+            presets={presets}
             problem={addProblem}
             online={l.phase === 'on'}
             onName={(name) => setAdding((old) => ({ ...old, name }))}
@@ -258,6 +274,11 @@ export function RoomScreen({ code, sub }: { code: string; sub: RoomSub }) {
               yoursCount.current = view.yours.length;
               const reqId = act({ type: 'addPlayer', name: adding.name, shape: draftShape, art: draftArt });
               setAdding((old) => ({ ...old, reqId, tried: old.name }));
+            }}
+            onQuickAdd={(preset) => {
+              yoursCount.current = view.yours.length;
+              const reqId = act({ type: 'addPlayer', name: preset.name, shape: preset.shape, art: preset.art });
+              setAdding((old) => ({ ...old, reqId, tried: preset.name }));
             }}
             pegHref={`${home}/add/peg`}
             back={home}

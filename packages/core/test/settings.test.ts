@@ -4,7 +4,7 @@ import { DEFAULT_SETTINGS, GOAL_MAX, GOAL_MIN, GOAL_PRESETS, GOAL_STEP, normaliz
 const D = DEFAULT_SETTINGS;
 
 test('defaults', () => {
-  expect(D).toEqual({ cart: 'M', clues: 2, place: 'turns', stack: 'allow', timer: 30, bull: 5, near: 3, far: 1, caller: 1, goal: 30 });
+  expect(D).toEqual({ cart: 'M', palette: 'classic', clues: 2, place: 'turns', stack: 'allow', timer: 30, bull: 5, near: 3, far: 1, caller: 1, goal: 30 });
   expect([GOAL_MIN, GOAL_MAX, GOAL_STEP]).toEqual([10, 60, 5]);
   expect(GOAL_PRESETS).toEqual([20, 30, 40, 50]);
 });
@@ -28,7 +28,9 @@ test('stack rules', () => {
 });
 
 test('simple options', () => {
-  expect(normalizeSettings({ cart: 'S', clues: 1, timer: 0, caller: 2 }, D, 'online')).toMatchObject({ cart: 'S', clues: 1, timer: 0, caller: 2 });
+  expect(normalizeSettings({ cart: 'S', palette: 'pastel', clues: 1, timer: 0, caller: 2 }, D, 'online')).toMatchObject({ cart: 'S', palette: 'pastel', clues: 1, timer: 0, caller: 2 });
+  expect(normalizeSettings({ palette: 'hard' }, D, 'local').palette).toBe('hard');
+  expect(normalizeSettings({ palette: 'neon' as never }, D, 'online').palette).toBe('classic');
 });
 
 test('junk from the wire falls back to base', () => {

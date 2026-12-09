@@ -40,6 +40,13 @@ export function Who({ peg }: { peg: string }) {
 /** First stock shape nobody in `players` is using yet. */
 export const nextFreeShape = (players: readonly Player[]): Shape => SHAPES.find((s) => !players.some((p) => p.shape === s)) ?? SHAPES[0];
 
+/** A saved local player from Pass & Play setup, offered as a 1-tap preset when adding a player here. */
+export interface LocalPreset {
+  name: string;
+  shape: Shape;
+  art: string | null;
+}
+
 /**
  * Add another player sharing this same device in an online lobby.
  */
@@ -48,10 +55,12 @@ export function AddHereForm(p: {
   name: string;
   shape: Shape;
   art: string | null;
+  presets: readonly LocalPreset[];
   problem: string | null;
   online: boolean;
   onName: (name: string) => void;
   onAdd: () => void;
+  onQuickAdd: (preset: LocalPreset) => void;
   pegHref: string;
   back: string;
 }) {
@@ -67,6 +76,27 @@ export function AddHereForm(p: {
       >
         <ScreenHeader title="ADD PLAYER" sub={t('add.sub')} back={p.back} />
         <RoomCard code={p.code} />
+        {p.presets.length > 0 && (
+          <section class="card quick">
+            <span class="field__label">{t('add.quick')}</span>
+            <div class="quick__list">
+              {p.presets.map((preset) => (
+                <button
+                  type="button"
+                  key={preset.name}
+                  class="quick__btn"
+                  disabled={!p.online}
+                  onClick={() => p.onQuickAdd(preset)}
+                >
+                  <span class="peg-tile">
+                    <PegSprite shape={preset.shape} art={preset.art} u={2} />
+                  </span>
+                  <span class="quick__name">{preset.name}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
         <section class="card who">
           <div class="who__row">
             <NameField label={t('add.name')} value={clipName(p.name)} onChange={p.onName} />

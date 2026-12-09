@@ -1,5 +1,6 @@
 import type { ErrorCode, Phase, ServerFault, View } from '@pocket-palette/core';
 import { useEffect, useRef } from 'preact/hooks';
+import { t } from '../i18n';
 import { jingleFor, sfx } from '../audio';
 import { placeProblem } from '../play/summary';
 import { go } from '../router';
@@ -9,7 +10,7 @@ import { Handoff } from '../screens/Handoff';
 import { Paused } from '../screens/Paused';
 import { Play } from '../screens/Play';
 import { Reveal } from '../screens/Reveal';
-import { act } from './link';
+import { act, reactions, sendReaction } from './link';
 
 /**
  * A game under way in a room, on one device: the screen for the step the table is at and for this
@@ -38,7 +39,48 @@ export function RoomGame(p: {
   /** A reveal that was already up when this device opened the game has been seen: its pawns do not walk again. */
   const seen = useRef(view.phase === 'reveal' ? (round?.n ?? null) : null);
 
-  // What the table has just come to is heard on every device that saw it come.
+  // Alert the player when a turn transitions onto one of this device's seats (sound + vibrate + browser tab title).
+  const activeTurnId =
+    view.paused || !round
+      ? null
+      : view.phase === 'pick' || view.phase === 'clue1' || view.phase === 'clue2'
+        ? yours.includes(round.callerId)
+          ? round.callerId
+          : null
+        : view.phase === 'place1' || view.phase === 'place2'
+          ? view.settings.place === 'turns'
+            ? round.turnId !== null && yours.includes(round.turnId)
+              ? round.turnId
+              : null
+            : (yours.find((id) => id !== round.callerId && !round.done.includes(id)) ?? null)
+          : null;
+  const turnKey = activeTurnId === null || !round ? null : `${round.n}:${view.phase}:${activeTurnId}`;
+  const prevTurn = useRef<string | null>(turnKey);
+  useEffect(() => {
+    const wasKey = prevTurn.current;
+    prevTurn.current = turnKey;
+    if (turnKey !== null && turnKey !== wasKey) {
+      sfx('turn');
+      try {
+        navigator.vibrate?.([35, 30, 35]);
+      } catch {
+        /* vibration is optional */
+      }
+    }
+  }, [turnKey]);
+  const turnPlayerName = activeTurnId === null ? null : (view.players.find((player) => player.id === activeTurnId)?.name ?? null);
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    if (turnKey !== null) {
+      const prefix = shared && turnPlayerName ? t('title.turn.who', { name: turnPlayerName }) : t('title.turn');
+      document.title = `● ${prefix} — Pocket Palette`;
+    } else {
+      document.title = 'Pocket Palette';
+    }
+    return () => {
+      document.title = 'Pocket Palette';
+    };
+  }, [turnKey, shared, turnPlayerName]);
   const was = useRef<Phase | null>(null);
   useEffect(() => {
     const tune = jingleFor(was.current, view.phase);
@@ -72,6 +114,8 @@ export function RoomGame(p: {
         onLeave={leave}
         watching={watching}
         offline={!online}
+        reactions={reactions.value}
+        onReact={!watching ? (kind) => sendReaction(kind, view.you ?? undefined) : undefined}
       />
     );
   } else if (yours.includes(round.callerId) && (view.phase === 'pick' || view.phase === 'clue1' || view.phase === 'clue2')) {

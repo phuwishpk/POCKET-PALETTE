@@ -5,7 +5,9 @@ import { nextRandom, pickDistinct } from './rng.ts';
 import { isFinal, leaders, scoreRound } from './scoring.ts';
 import { DEFAULT_SETTINGS, normalizeSettings } from './settings.ts';
 import { SHAPES } from './types.ts';
-import type { Action, ErrorCode, GameState, Mode, Player, Result, Settings, Shape } from './types.ts';
+import type { Action, ErrorCode, GameState, HistoryEntry, Mode, Player, Result, Settings, Shape } from './types.ts';
+
+const MAX_HISTORY = 60;
 
 const ok = (state: GameState): Result => ({ ok: true, state });
 const fail = (error: ErrorCode): Result => ({ ok: false, error });
@@ -58,6 +60,7 @@ export function createGame(o: {
     hostId: players[0]?.id ?? null,
     phase: 'lobby',
     round: null,
+    history: [],
     winners: [],
     seed: o.seed >>> 0,
   };
@@ -79,10 +82,21 @@ function beginRound(s: GameState, n: number, callerId: string): GameState {
 function toReveal(s: GameState, voided: boolean): GameState {
   const scored: GameState = { ...s, round: { ...s.round!, void: voided } };
   const gains = scoreRound(scored);
+  const r = scored.round!;
+  const entry: HistoryEntry = {
+    n: r.n,
+    callerId: r.callerId,
+    target: r.target,
+    clues: [...r.clues],
+    pegs: r.pegs.map((p) => ({ ...p })),
+    gains: { ...gains },
+    void: voided,
+  };
   return {
     ...scored,
     phase: 'reveal',
-    round: { ...scored.round!, gains },
+    round: { ...r, gains },
+    history: [...s.history, entry].slice(-MAX_HISTORY),
     players: s.players.map((p) => ({ ...p, score: p.score + (gains[p.id] ?? 0) })),
   };
 }
@@ -276,6 +290,19 @@ function kick(s: GameState, by: string, playerId: string): Result {
   return ok(removePlayer(s, playerId));
 }
 
+function reorderSeat(s: GameState, by: string, playerId: string, to: number): Result {
+  if (s.phase !== 'lobby') return fail('bad-phase');
+  if (!isHost(s, by)) return fail('not-host');
+  const from = s.players.findIndex((p) => p.id === playerId);
+  if (from < 0) return fail('unknown-player');
+  if (!Number.isInteger(to) || to < 0 || to >= s.players.length) return fail('bad-index');
+  if (from === to) return ok(s);
+  const players = [...s.players];
+  const [moved] = players.splice(from, 1);
+  players.splice(to, 0, moved!);
+  return ok({ ...s, players });
+}
+
 // ── playing ─────────────────────────────────────────────────────────────────
 
 function start(s: GameState, by: string): Result {
@@ -285,7 +312,7 @@ function start(s: GameState, by: string): Result {
   if (ready.length < MIN_PLAYERS) return fail('need-players');
   const players = s.players.map((p) => ({ ...p, score: 0 }));
   const first = players.find((p) => !p.away) ?? players[0];
-  return ok(settle(beginRound({ ...s, players, winners: [] }, 1, first.id)));
+  return ok(settle(beginRound({ ...s, players, history: [], winners: [] }, 1, first.id)));
 }
 
 function pickTarget(s: GameState, playerId: string, index: number): Result {
@@ -385,7 +412,7 @@ function endGame(s: GameState, by: string): Result {
 function again(s: GameState, by: string): Result {
   if (s.phase !== 'gameover') return fail('bad-phase');
   if (!isHost(s, by)) return fail('not-host');
-  return ok({ ...s, phase: 'lobby', round: null, winners: [], players: s.players.map((p) => ({ ...p, score: 0 })) });
+  return ok({ ...s, phase: 'lobby', round: null, history: [], winners: [], players: s.players.map((p) => ({ ...p, score: 0 })) });
 }
 
 /** What may still happen while an online game is paused for lack of players. */
@@ -401,6 +428,8 @@ export function apply(s: GameState, a: Action): Result {
       return leave(s, a.playerId);
     case 'kick':
       return kick(s, a.by, a.playerId);
+    case 'reorderSeat':
+      return reorderSeat(s, a.by, a.playerId, a.to);
     case 'pickShape':
       return pickShape(s, a.playerId, a.shape);
     case 'setArt':

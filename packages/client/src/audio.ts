@@ -1,12 +1,13 @@
 import type { Phase } from '@pocket-palette/core';
 import { prefs } from './prefs';
 
-export type Sfx = 'tap' | 'place' | 'reveal' | 'step' | 'win' | 'error';
+export type Sfx = 'tap' | 'place' | 'turn' | 'reveal' | 'step' | 'win' | 'error';
 
 /** Each sound is a short run of square-wave beeps: [frequency in Hz, seconds]. */
 const TUNES: Record<Sfx, [number, number][]> = {
   tap: [[660, 0.04]],
   place: [[440, 0.05], [660, 0.09]],
+  turn: [[587, 0.06], [880, 0.1]],
   reveal: [[523, 0.08], [659, 0.08], [784, 0.14]],
   step: [[880, 0.03]],
   win: [[523, 0.1], [659, 0.1], [784, 0.1], [1047, 0.28]],

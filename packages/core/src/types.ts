@@ -10,8 +10,13 @@ export type Phase = 'lobby' | 'pick' | 'clue1' | 'place1' | 'clue2' | 'place2' |
 /** Board size: S = 16 x 8, M = 24 x 12. */
 export type Cart = 'S' | 'M';
 
+/** Colour cartridge themes computed in OKLCH. */
+export const PALETTES = ['classic', 'pastel', 'earth', 'hard'] as const;
+export type Palette = (typeof PALETTES)[number];
+
 export interface Settings {
   cart: Cart;
+  palette: Palette;
   /** Clues (and pegs per guesser) per round. */
   clues: 1 | 2;
   place: 'turns' | 'together';
@@ -64,6 +69,16 @@ export interface Round {
   gains: Record<string, number> | null;
 }
 
+export interface HistoryEntry {
+  n: number;
+  callerId: string;
+  target: number | null;
+  clues: string[];
+  pegs: Peg[];
+  gains: Record<string, number>;
+  void: boolean;
+}
+
 /**
  * Everything that can happen to a game. `by` is who asked for it; `playerId` is who it is about.
  * The room server fills both in from the connection, so a client can never act for someone else.
@@ -72,6 +87,7 @@ export type Action =
   | { type: 'join'; playerId: string; name: string; shape?: Shape; art?: string | null; device?: string }
   | { type: 'leave'; playerId: string }
   | { type: 'kick'; by: string; playerId: string }
+  | { type: 'reorderSeat'; by: string; playerId: string; to: number }
   | { type: 'pickShape'; playerId: string; shape: Shape }
   | { type: 'setArt'; playerId: string; art: string | null }
   | { type: 'connect'; playerId: string }
@@ -129,6 +145,8 @@ export interface GameState {
   hostId: string | null;
   phase: Phase;
   round: Round | null;
+  /** Completed rounds in this game, in order, for awards and post-game recap. */
+  history: HistoryEntry[];
   winners: string[];
   /** PRNG state. Secret: it predicts future target options. */
   seed: number;

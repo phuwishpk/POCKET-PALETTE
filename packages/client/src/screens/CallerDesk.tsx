@@ -68,6 +68,7 @@ export function CallerDesk(p: {
   if (!round) return null;
 
   const grid = gridOf(view.settings.cart);
+  const palette = view.settings.palette;
   const picking = view.phase === 'pick';
   const n = view.phase === 'clue2' ? 2 : 1;
   const options = round.options ?? [];
@@ -152,7 +153,7 @@ export function CallerDesk(p: {
                       key={cell}
                       aria-label={t('desk.pick.n', { n: i + 1, label })}
                       aria-pressed={pick === i ? 'true' : 'false'}
-                      style={`background:${cellColor(grid, cell)}`}
+                      style={`background:${cellColor(grid, cell, palette)}`}
                       onClick={() => setPick(i)}
                     >
                       <span class="slot__n" aria-hidden="true">
@@ -185,7 +186,7 @@ export function CallerDesk(p: {
               {target !== null && (
                 <>
                   <section class="target">
-                    <span class="target__swatch" style={`background:${cellColor(grid, target)}`} />
+                    <span class="target__swatch" style={`background:${cellColor(grid, target, palette)}`} />
                     <span class="target__label" data-testid="target">
                       {cellLabel(grid, target)}
                     </span>
@@ -200,11 +201,12 @@ export function CallerDesk(p: {
                   </section>
                   {n === 2 ? (
                     <div class="desk__board">
-                      <Board grid={grid} pegs={pegs} aim={null} canAim={false} onAim={() => {}} flat={prefs.value.flat || narrow} rings={target} track={null} prefer={lastOrient()} />
+                      <Board grid={grid} palette={palette} pegs={pegs} aim={null} canAim={false} onAim={() => {}} flat={prefs.value.flat || narrow} rings={target} track={null} prefer={lastOrient()} />
                     </div>
                   ) : (
                     <TargetWindow
                       grid={grid}
+                      palette={palette}
                       orient={lastOrient() ?? (upright ? 'port' : 'land')}
                       target={target}
                       pegs={pegs}

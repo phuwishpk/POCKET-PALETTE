@@ -1,5 +1,5 @@
-import { cellColor } from '@pocket-palette/core';
-import type { Grid } from '@pocket-palette/core';
+import { cellColor, cellLabel } from '@pocket-palette/core';
+import type { Grid, Palette } from '@pocket-palette/core';
 import { useRef } from 'preact/hooks';
 import { useSize } from '../ui/hooks';
 import { PegSprite } from '../ui/Peg';
@@ -14,8 +14,18 @@ import type { Orient } from './geometry';
  * In a column it takes the height that is left over, up to what its width can use,
  * and makes its cells fit the box it ends up with.
  */
-export function TargetWindow(p: { grid: Grid; orient: Orient; target: number; pegs: BoardPeg[]; flat: boolean; label: string }) {
+export function TargetWindow(p: {
+  grid: Grid;
+  palette?: Palette;
+  orient: Orient;
+  target: number;
+  pegs: BoardPeg[];
+  flat: boolean;
+  label: string;
+  onInspect?: (cell: number) => void;
+}) {
   const { grid, orient, target } = p;
+  const palette = p.palette ?? 'classic';
   const box = useRef<HTMLDivElement>(null);
   const size = useSize(box);
 
@@ -65,9 +75,14 @@ export function TargetWindow(p: { grid: Grid; orient: Orient; target: number; pe
           <div class="tray" style={`top:${HEADROOM}px;width:${tray}px;height:${tray}px;transform:rotateX(${tilt}deg)`}>
             <span class="tray__slab" style={`height:${SLAB}px`} />
             <div class="cells" style={`left:${origin}px;top:${origin}px;grid-template-columns:repeat(${SIDE},${cell - 2}px);grid-auto-rows:${cell - 2}px`}>
-              {cells.map((c) => (
-                <span class="cell" style={`background:${cellColor(grid, c)}`} />
-              ))}
+              {cells.map((c) => {
+                const hasPeg = p.onInspect !== undefined && inside.some((peg) => peg.cell === c);
+                return hasPeg ? (
+                  <button type="button" class="cell" style={`background:${cellColor(grid, c, palette)}`} aria-label={cellLabel(grid, c)} onClick={() => p.onInspect?.(c)} />
+                ) : (
+                  <span class="cell" style={`background:${cellColor(grid, c, palette)}`} />
+                );
+              })}
             </div>
 
             <span class="ring ring--far" style={frame(2, 3)} />

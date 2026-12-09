@@ -561,3 +561,60 @@ test('hybrid room: three seats on one shared device plus one online seat, acting
   room.dispose('expired');
   restored.dispose('expired');
 });
+
+test('lobby seat reorder and ephemeral reveal reactions with cooldown', () => {
+  const clock = fakeClock();
+  let changes = 0;
+  const room = new Room({
+    code: CODE,
+    seed: 11,
+    clock,
+    config,
+    onChange() {
+      changes++;
+    },
+  });
+  const a = peer();
+  const b = peer();
+  const c = peer();
+  room.create(a, { name: 'MALI', shape: 'orb' });
+  room.join(b, { name: 'TON', shape: 'cube' });
+  room.join(c, { name: 'FAH', shape: 'pyra' });
+
+  // Host reorders seats in lobby: move s3 to index 0
+  act(room, a, { type: 'reorderSeat', playerId: 's3', to: 0 });
+  expect(lastView(a).players.map((p) => p.id)).toEqual(['s3', 's1', 's2']);
+
+  // Reactions are ignored outside reveal/gameover
+  room.react(a, 'wow');
+  expect(a.sent.some((m) => m.t === 'react')).toBe(false);
+
+  // Play to gameover via start + endGame so reactions are allowed
+  act(room, a, { type: 'start' });
+  act(room, a, { type: 'endGame' });
+  expect(lastView(a).phase).toBe('gameover');
+
+  const changesBefore = changes;
+  room.react(b, 'crown');
+  expect(a.sent.at(-1)).toEqual({ t: 'react', playerId: 's2', kind: 'crown' });
+  expect(b.sent.at(-1)).toEqual({ t: 'react', playerId: 's2', kind: 'crown' });
+  expect(c.sent.at(-1)).toEqual({ t: 'react', playerId: 's2', kind: 'crown' });
+  // Ephemeral: never triggers snapshot save
+  expect(changes).toBe(changesBefore);
+
+  // Cooldown (600ms) drops rapid follow-ups from the same peer
+  const sentCount = a.sent.length;
+  room.react(b, 'heart');
+  expect(a.sent.length).toBe(sentCount);
+  clock.advance(600);
+  room.react(b, 'heart');
+  expect(a.sent.at(-1)).toEqual({ t: 'react', playerId: 's2', kind: 'heart' });
+
+  // Spoofing another device's seat via `as` is dropped
+  const beforeSpoof = a.sent.length;
+  clock.advance(600);
+  room.react(b, 'star', 's1');
+  expect(a.sent.length).toBe(beforeSpoof);
+
+  room.dispose('expired');
+});

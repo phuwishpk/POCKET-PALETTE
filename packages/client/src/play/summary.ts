@@ -87,6 +87,54 @@ export function standings(players: readonly Player[]): { player: Player; place: 
   return sorted.map((player) => ({ player, place: 1 + sorted.findIndex((other) => other.score === player.score) }));
 }
 
+export interface Award {
+  kind: 'bull' | 'caller' | 'near';
+  player: Player;
+  count: number;
+}
+
+/** Fun post-game awards derived from completed rounds in `v.history`. */
+export function awardsOf(v: View): Award[] {
+  if (v.history.length === 0) return [];
+  const grid = gridOf(v.settings.cart);
+  const byId = new Map(v.players.map((p) => [p.id, p]));
+  const bulls = new Map<string, number>();
+  const nears = new Map<string, number>();
+  const callerPts = new Map<string, number>();
+
+  for (const h of v.history) {
+    if (h.void || h.target === null) continue;
+    const cg = h.gains[h.callerId] ?? 0;
+    if (cg > 0) callerPts.set(h.callerId, (callerPts.get(h.callerId) ?? 0) + cg);
+    for (const peg of h.pegs) {
+      if (peg.playerId === h.callerId) continue;
+      const d = distance(grid, peg.cell, h.target);
+      if (d === 0) bulls.set(peg.playerId, (bulls.get(peg.playerId) ?? 0) + 1);
+      else if (d === 1) nears.set(peg.playerId, (nears.get(peg.playerId) ?? 0) + 1);
+    }
+  }
+
+  const topOf = (counts: Map<string, number>): { player: Player; count: number } | null => {
+    let best: { player: Player; count: number } | null = null;
+    for (const p of v.players) {
+      const n = counts.get(p.id) ?? 0;
+      if (n > 0 && (best === null || n > best.count)) best = { player: p, count: n };
+    }
+    return best;
+  };
+
+  const out: Award[] = [];
+  for (const [kind, map] of [
+    ['bull', bulls],
+    ['caller', callerPts],
+    ['near', nears],
+  ] as const) {
+    const win = topOf(map);
+    if (win && byId.has(win.player.id)) out.push({ kind, player: win.player, count: win.count });
+  }
+  return out;
+}
+
 /** Everyone's score as it stood before this round was paid out. */
 export function scoresBefore(v: View): Record<string, number> {
   const gains = v.round?.gains ?? {};

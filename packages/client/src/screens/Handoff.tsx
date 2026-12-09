@@ -79,6 +79,7 @@ export function Handoff(p: {
   if (!round || !caller) return null;
 
   const grid = gridOf(p.view.settings.cart);
+  const palette = p.view.settings.palette;
   const picking = p.step === 'pick';
   const n = p.step === 'clue2' ? 2 : 1;
   /** In an online room picking confirms the target first; the typed clue is required on the clue step. */
@@ -155,7 +156,7 @@ export function Handoff(p: {
             <h2 class="card__title">{picking ? t('hand.options') : map ? t('hand.target.map') : t('hand.target')}</h2>
             {map && (
               <div class="hand__board">
-                <Board grid={grid} pegs={pegs} aim={null} canAim={false} onAim={() => {}} flat={prefs.value.flat || narrow} rings={peek ? target : null} track={null} prefer={lastOrient()} />
+                <Board grid={grid} palette={palette} pegs={pegs} aim={null} canAim={false} onAim={() => {}} flat={prefs.value.flat || narrow} rings={peek ? target : null} track={null} prefer={lastOrient()} />
               </div>
             )}
             <div class="hand__peek">
@@ -163,7 +164,7 @@ export function Handoff(p: {
                 {slots.map((i) => {
                   const cell = peek ? hidden[i] : undefined;
                   return (
-                    <div class={`slot${picking && pick === i ? ' slot--picked' : ''}`} style={cell === undefined ? undefined : `background:${cellColor(grid, cell)}`}>
+                    <div class={`slot${picking && pick === i ? ' slot--picked' : ''}`} style={cell === undefined ? undefined : `background:${cellColor(grid, cell, palette)}`}>
                       {picking && (
                         <span class="slot__n" aria-hidden="true">
                           {i + 1}

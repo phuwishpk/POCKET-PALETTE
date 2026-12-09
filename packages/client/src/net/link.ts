@@ -1,7 +1,7 @@
 import { signal } from '@preact/signals';
 import type { ReadonlySignal } from '@preact/signals';
 import { PROTOCOL, readServerMessage } from '@pocket-palette/core';
-import type { ClientMessage, Closed, ErrorCode, Hello, Me, ServerFault, View, WireAction } from '@pocket-palette/core';
+import type { ClientMessage, Closed, ErrorCode, Hello, Me, Reaction, ServerFault, View, WireAction } from '@pocket-palette/core';
 import { dropSeat, keepSeat, seatFor } from './seat';
 
 /**
@@ -78,10 +78,23 @@ const UPDATE_MS = 5_000;
 /** Set for the session once the page has loaded itself again to catch up. Doing it twice would be a loop. */
 const UPDATED_KEY = 'pp.updated.v1';
 
+/** How long an ephemeral reveal reaction stays visible next to a player's name. */
+const REACT_SHOW_MS = 2_500;
+
+export interface LiveReaction {
+  kind: Reaction;
+  seq: number;
+}
+
 const OFF: LinkState = { phase: 'off', room: null, you: null, watching: false, view: null, deadline: null, fault: null, refusal: null, ended: null };
 
 const state = signal<LinkState>(OFF);
 export const link: ReadonlySignal<LinkState> = state;
+
+const liveReactions = signal<Record<string, LiveReaction>>({});
+export const reactions: ReadonlySignal<Record<string, LiveReaction>> = liveReactions;
+const reactTimers = new Map<string, unknown>();
+let reactSeq = 0;
 
 let deps = browser;
 let socket: SocketLike | null = null;
@@ -143,10 +156,17 @@ function hangUp(): void {
   ws.close();
 }
 
+function clearReactions(): void {
+  for (const handle of reactTimers.values()) deps.clearTimeout(handle);
+  reactTimers.clear();
+  if (Object.keys(liveReactions.peek()).length > 0) liveReactions.value = {};
+}
+
 /** No line, and none to come: the link is at `to`. */
 function reset(to: LinkState = OFF): void {
   hangUp();
   cancel('retry');
+  clearReactions();
   hello = null;
   token = null;
   tries = 0;
@@ -226,6 +246,23 @@ function hear(data: unknown): void {
       return set({ view: m.view, deadline: m.left === null ? null : deps.now() + m.left });
     case 'closed':
       return closed(m.why);
+    case 'react': {
+      reactSeq += 1;
+      const seq = reactSeq;
+      const old = reactTimers.get(m.playerId);
+      if (old !== undefined) deps.clearTimeout(old);
+      liveReactions.value = { ...liveReactions.peek(), [m.playerId]: { kind: m.kind, seq } };
+      const handle = deps.setTimeout(() => {
+        reactTimers.delete(m.playerId);
+        const cur = liveReactions.peek();
+        if (cur[m.playerId]?.seq !== seq) return;
+        const next = { ...cur };
+        delete next[m.playerId];
+        liveReactions.value = next;
+      }, REACT_SHOW_MS);
+      reactTimers.set(m.playerId, handle);
+      return;
+    }
     case 'error':
       return refused(m.code, m.id);
     case 'pong':
@@ -387,6 +424,12 @@ export function act(a: WireAction): number {
   // A line can be dead without having said so: the press would be lost and nobody told. Ask with it.
   ask(WAKE_MS);
   return lastId;
+}
+
+/** Send an ephemeral 8x8 pixel reaction on the reveal or game-over screen. */
+export function sendReaction(kind: Reaction, as?: string): void {
+  if (!bound) return;
+  say(as === undefined ? { t: 'react', kind } : { t: 'react', kind, as });
 }
 
 /** Leave the room's screen: the line is closed, the seat stays this device's. */

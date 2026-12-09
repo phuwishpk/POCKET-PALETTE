@@ -917,3 +917,108 @@ test('three players sharing one device and one online player on another: handoff
     await expectSoundLayout(page);
   }
 });
+
+test('v2 party features: quick-fill, lobby reorder, cartridge palette, turn alert, xN inspector, pixel reactions, awards & history', async ({ browser }) => {
+  // Host creates a Link Play room as MALI (default Pass & Play friends MALI/TON/FAH are already available for 1-tap quick-fill).
+  const hostPage = await host(browser, 'MALI');
+  const code = await codeOf(hostPage);
+  const remote = await guest(browser, code, 'BOSS');
+
+  // 1) 1-Tap Quick-Fill in ADD HERE: add TON and FAH with a single tap each!
+  await hostPage.getByRole('link', { name: /ADD HERE/ }).click();
+  await expect(hostPage.locator('.quick__btn', { hasText: 'TON' })).toBeVisible();
+  await expectSoundLayout(hostPage);
+  await hostPage.locator('.quick__btn', { hasText: 'TON' }).click();
+  await expect(seats(hostPage)).toHaveText(['MALI', 'BOSS', 'TON']);
+  await hostPage.getByRole('link', { name: /ADD HERE/ }).click();
+  await hostPage.locator('.quick__btn', { hasText: 'FAH' }).click();
+  await expect(seats(hostPage)).toHaveText(['MALI', 'BOSS', 'TON', 'FAH']);
+
+  // 2) Lobby seat reorder: move TON up above BOSS.
+  await hostPage.getByRole('button', { name: /REORDER/ }).click();
+  await expectSoundLayout(hostPage);
+  await hostPage.locator('.lseat--move', { hasText: 'TON' }).getByRole('button', { name: /เลื่อน .* ขึ้น/ }).click();
+  await expect(seats(hostPage)).toHaveText(['MALI', 'TON', 'BOSS', 'FAH']);
+  await expect(seats(remote)).toHaveText(['MALI', 'TON', 'BOSS', 'FAH']);
+  await hostPage.getByRole('button', { name: /DONE/ }).click();
+
+  // 3) Cartridge colour palette (PASTEL) + 1 clue + no timer so game finishes fast.
+  await hostPage.getByRole('link', { name: /RULES/ }).click();
+  await hostPage.getByRole('button', { name: /พาสเทล/ }).click();
+  await expect(hostPage.locator('.palstrip i')).toHaveCount(6);
+  await expectSoundLayout(hostPage);
+  await hostPage.getByRole('link', { name: /OK/ }).click();
+  await setRules(hostPage, { ...NO_CLOCK, ...ONE_CLUE });
+
+  await hostPage.getByRole('button', { name: /START GAME/ }).click();
+
+  // Round 1: MALI calls via Handoff; verify Turn Alert title on host!
+  await expect(heading(hostPage, 'MALI')).toBeVisible();
+  await expect(hostPage).toHaveTitle(/ตา MALI/);
+  await expect(remote).toHaveTitle('Pocket Palette');
+
+  const hold = hostPage.getByRole('button', { name: /กดค้างเพื่อดูสี/ });
+  const box = (await hold.boundingBox())!;
+  await hostPage.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await hostPage.mouse.down();
+  const chosen = (await hostPage.getByTestId('option-1').innerText()).trim();
+  await hostPage.mouse.up();
+  await hostPage.getByRole('button', { name: 'เลือกสีหมายเลข 1' }).click();
+  await hostPage.getByRole('button', { name: /ยืนยันสีนี้/ }).click();
+  await hostPage.getByLabel(/คำใบ้ที่ 1/).fill('พาสเทล');
+  await hostPage.getByRole('button', { name: /ส่งคำใบ้/ }).click();
+
+  // TON places on `chosen`
+  await expect(turn(hostPage)).toContainText('TON');
+  await placeAt(hostPage, chosen);
+
+  // 4) Turn Alert on remote (BOSS) + Stacked Peg aim hint in Play!
+  await expect(turn(remote)).toContainText('BOSS');
+  await expect(remote).toHaveTitle(/ตาคุณ/);
+  await cell(remote, chosen).click();
+  if ((await remote.locator('.play__hint').count()) > 0) await expect(remote.locator('.play__hint')).toContainText('TON');
+  await placeButton(remote).click();
+  await expect(cell(hostPage, chosen)).toHaveAttribute('data-pegs', '2');
+
+  // FAH places near `chosen`
+  await expect(turn(hostPage)).toContainText('FAH');
+  await placeAt(hostPage, along(chosen, 1));
+
+  // 5) Reveal: tap stacked cell to open xN inspector + 6) send 8x8 pixel reaction!
+  await expect(heading(hostPage, 'REVEAL')).toBeVisible();
+  await expect(heading(remote, 'REVEAL')).toBeVisible();
+
+  await remote.locator('.react__btn').first().click();
+  await expect(hostPage.locator('.rrow__react')).toHaveCount(1);
+  await expect(remote.locator('.rrow__react')).toHaveCount(1);
+
+  // Tap stacked cell on Reveal (works on both Board in wide mode and TargetWindow in narrow mode)
+  const revealCell = hostPage.locator(`.cell[aria-label="${chosen}"]`).first();
+  await revealCell.click();
+  await expect(hostPage.locator('.inspect')).toBeVisible();
+  await expect(hostPage.locator('.inspect')).toContainText('TON');
+  await expect(hostPage.locator('.inspect')).toContainText('BOSS');
+  await expectSoundLayout(hostPage, { fits: (await hostPage.locator('.reveal--wide').count()) > 0 });
+  await expectSoundLayout(remote, { fits: (await remote.locator('.reveal--wide').count()) > 0 });
+
+  // Advance to Round 2, then end game from host menu -> 7) GameOver Awards & Round History dialog!
+  await hostPage.getByRole('button', { name: /NEXT ROUND/ }).click();
+  await expect(heading(hostPage, 'TON')).toBeVisible();
+  const menu = await openMenu(hostPage);
+  await menu.getByRole('button', { name: /END GAME/ }).click();
+  await menu.getByRole('button', { name: /แตะซ้ำเพื่อจบเกม/ }).click();
+
+  for (const page of [hostPage, remote]) {
+    await expect(over(page)).toBeVisible();
+    await expect(page.locator('.awards .award').first()).toBeVisible();
+    await expectSoundLayout(page);
+  }
+
+  await hostPage.getByRole('button', { name: /HISTORY/ }).click();
+  const historyDialog = hostPage.locator('.sheet--history');
+  await expect(historyDialog).toBeVisible();
+  await expect(historyDialog).toContainText('พาสเทล');
+  await expectSoundLayout(hostPage);
+  await historyDialog.getByRole('button', { name: /BACK/ }).click();
+  await expect(historyDialog).toHaveCount(0);
+});

@@ -339,6 +339,10 @@
   font-family: var(--pixel);
   text-transform: uppercase;
 }
+.field--name .field__input {
+  height: 52px;
+  font-size: 22px;
+}
 .field--code .field__input {
   font-size: 24px;
   letter-spacing: 4px;
@@ -416,10 +420,12 @@
   color: var(--moss);
 }
 .roster__name {
+  --len: 8;
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  font-size: 14px;
+  font-size: 17px;
+  font-size: clamp(14px, calc(100cqw / (var(--len) * 1.03)), 18px);
   font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;

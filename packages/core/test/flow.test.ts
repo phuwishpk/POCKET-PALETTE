@@ -202,3 +202,43 @@ test('apply never mutates its input, and reduce ignores rejected actions', () =>
   expect(reduce(s, place('p9', T))).toBe(s);
   expect(reduce(s, place('p2', T + 1))).not.toBe(s);
 });
+
+test('reorderSeat lets the host reorder seats in the lobby only, preserving hostId', () => {
+  let s = onlineLobby(4);
+  expect(s.players.map((p) => p.id)).toEqual(['a', 'b', 'c', 'd']);
+  // Non-host refused
+  expect(err(s, { type: 'reorderSeat', by: 'b', playerId: 'a', to: 1 })).toBe('not-host');
+  // Out of bounds / unknown player refused
+  expect(err(s, { type: 'reorderSeat', by: 'a', playerId: 'a', to: -1 })).toBe('bad-index');
+  expect(err(s, { type: 'reorderSeat', by: 'a', playerId: 'a', to: 4 })).toBe('bad-index');
+  expect(err(s, { type: 'reorderSeat', by: 'a', playerId: 'nope', to: 1 })).toBe('unknown-player');
+  // Valid reorder moves a from 0 -> 2, hostId remains 'a'
+  s = run(s, { type: 'reorderSeat', by: 'a', playerId: 'a', to: 2 });
+  expect(s.players.map((p) => p.id)).toEqual(['b', 'c', 'a', 'd']);
+  expect(s.hostId).toBe('a');
+  // No-op when already at target index
+  expect(run(s, { type: 'reorderSeat', by: 'a', playerId: 'a', to: 2 }).players.map((p) => p.id)).toEqual(['b', 'c', 'a', 'd']);
+  // Refused after start
+  const started = run(s, { type: 'start', by: 'a' });
+  expect(err(started, { type: 'reorderSeat', by: 'a', playerId: 'a', to: 1 })).toBe('bad-phase');
+});
+
+test('history records each completed round and clears on start or again', () => {
+  let s = toPlace1(localGame(3));
+  s = run(s, place('p2', T));
+  s = run(s, place('p3', T + 1));
+  s = run(s, { type: 'next', by: 'p1' });
+  s = run(s, { type: 'submitClue', playerId: 'p1', text: 'deep' });
+  s = run(s, place('p2', T + 2));
+  s = run(s, place('p3', T + 3));
+  s = run(s, { type: 'next', by: 'p1' });
+  expect(s.phase).toBe('reveal');
+  expect(s.history).toHaveLength(1);
+  expect(s.history[0]).toMatchObject({ n: 1, callerId: 'p1', target: T, void: false });
+  expect(s.history[0]!.pegs).toHaveLength(4);
+
+  const over = run(s, { type: 'endGame', by: 'p1' });
+  expect(over.history).toHaveLength(1);
+  const reset = run(over, { type: 'again', by: 'p1' });
+  expect(reset.history).toEqual([]);
+});

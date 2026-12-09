@@ -1,7 +1,7 @@
 import { PROTOCOL, apply, createGame, viewFor } from '@pocket-palette/core';
 import type { Me, View } from '@pocket-palette/core';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { act, closeRoom, configureLink, link, openRoom, sit, wake } from '../src/net/link';
+import { act, closeRoom, configureLink, link, openRoom, reactions, sendReaction, sit, wake } from '../src/net/link';
 import type { LinkState } from '../src/net/link';
 import { keepSeat, lastRoom, seatFor } from '../src/net/seat';
 import { FakeSocket, fakeClock } from './fakes';
@@ -1013,6 +1013,19 @@ test('with a service worker, the page waits for the new build to take over befor
   }
 });
 
+test('sendReaction sends an ephemeral message and incoming reactions expire automatically', () => {
+  const s = seatedIn();
+  sendReaction('wow', 's2');
+  expect(s.sent.at(-1)).toEqual({ t: 'react', kind: 'wow', as: 's2' });
+
+  s.say({ t: 'react', playerId: 's1', kind: 'crown' });
+  expect(reactions.value.s1?.kind).toBe('crown');
+  clock.advance(2_499);
+  expect(reactions.value.s1?.kind).toBe('crown');
+  clock.advance(1);
+  expect(reactions.value.s1).toBeUndefined();
+});
+
 test('a new build that does not take over is not waited for longer than five seconds', async () => {
   const w = workers('a new build');
   vi.stubGlobal('navigator', { serviceWorker: w });
@@ -1071,4 +1084,17 @@ test('with nothing newer to wait for, the page loads again straight away', async
     clock.advance(2 * MINUTE);
     expect(reloads, found).toBe(1);
   }
+});
+
+test('sendReaction sends an ephemeral message and incoming reactions expire automatically', () => {
+  const s = seatedIn();
+  sendReaction('wow', 's2');
+  expect(s.sent.at(-1)).toEqual({ t: 'react', kind: 'wow', as: 's2' });
+
+  s.say({ t: 'react', playerId: 's1', kind: 'crown' });
+  expect(reactions.value.s1?.kind).toBe('crown');
+  clock.advance(2_499);
+  expect(reactions.value.s1?.kind).toBe('crown');
+  clock.advance(1);
+  expect(reactions.value.s1).toBeUndefined();
 });

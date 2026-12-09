@@ -1,5 +1,5 @@
 import { cellColor, cellCount, cellLabel } from '@pocket-palette/core';
-import type { Grid, Shape } from '@pocket-palette/core';
+import type { Grid, Palette, Shape } from '@pocket-palette/core';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { PegSprite } from '../ui/Peg';
 import { BOARD_SLAB, FRAME, GUTTER, HEADROOM, TRACK_GAP, cellAtXY, cellXY, fanPegs, fitBoard, leanOf, pegUnit, ringBox, trackRows } from './geometry';
@@ -34,10 +34,13 @@ const THIN_LABELS_BELOW = 20;
  */
 export function Board(p: {
   grid: Grid;
+  palette?: Palette;
   pegs: BoardPeg[];
   aim: number | null;
   canAim: boolean;
   onAim: (cell: number) => void;
+  /** Optional tap handler on occupied cells when `canAim` is false (e.g. Reveal xN inspector). */
+  onInspect?: (cell: number) => void;
   flat: boolean;
   /** Show the scoring rings around this target cell. */
   rings: number | null;
@@ -82,7 +85,8 @@ export function Board(p: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fit, measured]);
 
-  const colours = useMemo(() => Array.from({ length: cellCount(grid) }, (_, c) => cellColor(grid, c)), [grid]);
+  const palette = p.palette ?? 'classic';
+  const colours = useMemo(() => Array.from({ length: cellCount(grid) }, (_, c) => cellColor(grid, c, palette)), [grid, palette]);
   /** Cells in the order they appear on screen, row by row. */
   const order = useMemo(() => {
     const out: number[] = [];
@@ -130,7 +134,10 @@ export function Board(p: {
 
   const pick = (e: MouseEvent): void => {
     const hit = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-cell]') : null;
-    if (hit && p.canAim) p.onAim(Number(hit.dataset.cell));
+    if (!hit) return;
+    const c = Number(hit.dataset.cell);
+    if (p.canAim) p.onAim(c);
+    else if (p.onInspect && (standingOn.get(c) ?? 0) > 0) p.onInspect(c);
   };
 
   return (
@@ -153,19 +160,23 @@ export function Board(p: {
           </div>
 
           <div class="cells" style={`left:${ORIGIN}px;top:${ORIGIN}px;grid-template-columns:repeat(${nx},${cell - 2}px);grid-auto-rows:${cell - 2}px`} onClick={pick}>
-            {order.map((c) => (
-              <button
-                type="button"
-                class="cell"
-                data-cell={c}
-                data-pegs={standingOn.get(c)}
-                aria-label={cellLabel(grid, c)}
-                aria-pressed={p.aim === c ? 'true' : 'false'}
-                tabIndex={-1}
-                disabled={!p.canAim}
-                style={`background:${colours[c]}`}
-              />
-            ))}
+            {order.map((c) => {
+              const count = standingOn.get(c);
+              const inspectable = !p.canAim && p.onInspect !== undefined && (count ?? 0) > 0;
+              return (
+                <button
+                  type="button"
+                  class="cell"
+                  data-cell={c}
+                  data-pegs={count}
+                  aria-label={cellLabel(grid, c)}
+                  aria-pressed={p.aim === c ? 'true' : 'false'}
+                  tabIndex={-1}
+                  disabled={!p.canAim && !inspectable}
+                  style={`background:${colours[c]}`}
+                />
+              );
+            })}
           </div>
 
           {fit.track && p.track && (

@@ -5,6 +5,7 @@ import { standings } from '../play/summary';
 import { prefs, setPref } from '../prefs';
 import { Btn, Twice } from '../ui/controls';
 import { PegSprite } from '../ui/Peg';
+import { lettersWide } from '../ui/text';
 
 /** What only the host of a room may do, from the game menu. */
 export interface HostActs {
@@ -52,7 +53,9 @@ export function GameMenu(p: { view: View; seat: string | null; onSkip?: () => vo
                   <PegSprite shape={player.shape} art={player.art} u={2} />
                 </span>
                 <span class="roster__text">
-                  <span class="roster__name">{player.name}</span>
+                  <span class="roster__name" style={`--len:${Math.max(4, lettersWide(player.name))}`}>
+                    {player.name}
+                  </span>
                   {!player.connected && <span class="roster__off">OFFLINE</span>}
                 </span>
               </>

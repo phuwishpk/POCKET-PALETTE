@@ -149,20 +149,24 @@ export function Handoff(p: {
         </header>
 
         <div class="hand__who">
-          <PegSprite shape={caller.shape} art={caller.art} u={7} />
-          <span class="hand__to">{t('hand.to')}</span>
-          <h1 class="hand__name" style={`--len:${Math.max(4, [...caller.name].length)}`}>
-            {caller.name}
-          </h1>
+          <div class="hand__id">
+            <PegSprite shape={caller.shape} art={caller.art} u={7} />
+            <div class="hand__id-text">
+              <span class="hand__to">{t('hand.to')}</span>
+              <h1 class="hand__name" style={`--len:${Math.max(4, [...caller.name].length)}`}>
+                {caller.name}
+              </h1>
+            </div>
+          </div>
           <p class="hand__lead">{picking ? t('hand.pick.lead') : t('hand.clue.lead', { n })}</p>
           {p.step === 'clue2' && round.clues[0] ? <p class="note">{t('hand.clue1.was', { clue: round.clues[0] })}</p> : null}
           {inRoom && seconds !== null && p.deadline != null && <Countdown key={p.view.waiting?.key} deadline={p.deadline} total={seconds} />}
         </div>
 
-        <div class="hand__do">
-          <section class="card card--raised">
+        {map && (
+          <section class="card hand__mapcard">
             <div class="hand__cardhead">
-              <h2 class="card__title">{picking ? t('hand.options') : map ? t('hand.target.map') : t('hand.target')}</h2>
+              <h2 class="card__title">{t('hand.target.map')}</h2>
               <Segmented
                 label={t('view.label')}
                 value={flat ? '2d' : '3d'}
@@ -173,11 +177,15 @@ export function Handoff(p: {
                 onPick={setViewMode}
               />
             </div>
-            {map && (
-              <div class="hand__board">
-                <Board grid={grid} palette={palette} pegs={pegs} aim={boardRings} canAim={false} onAim={() => {}} flat={flat} rings={boardRings} track={null} prefer={lastOrient()} />
-              </div>
-            )}
+            <div class="hand__board">
+              <Board grid={grid} palette={palette} pegs={pegs} aim={boardRings} canAim={false} onAim={() => {}} flat={flat} rings={boardRings} track={null} prefer={lastOrient()} />
+            </div>
+          </section>
+        )}
+
+        <div class="hand__do">
+          <section class="card card--raised">
+            <h2 class="card__title">{picking ? t('hand.options') : t('hand.target')}</h2>
             <div class="hand__peek">
               <div class={`slots${picking ? '' : ' slots--one'}`}>
                 {slots.map((i) => {

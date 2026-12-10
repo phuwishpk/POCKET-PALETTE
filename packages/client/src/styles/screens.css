@@ -1013,6 +1013,24 @@
   padding-top: 8px;
   padding-bottom: 8px;
 }
+.hand__id {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+}
+.hand__id-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+.hand__mapcard {
+  width: 100%;
+  padding: 6px 8px;
+  gap: 4px;
+}
 .hand__cardhead {
   display: flex;
   align-items: center;
@@ -1020,13 +1038,13 @@
   gap: 8px;
 }
 .hand--map .hand__board > .board {
-  height: min(calc(50cqw + 20px), 19dvh);
-  min-height: 108px;
-  max-height: 19dvh;
+  height: min(calc(50cqw + 16px), 17dvh);
+  min-height: 98px;
+  max-height: 17dvh;
 }
 @media (min-width: 600px) and (max-width: 899px) and (max-height: 519px) {
   .desk__board > .board,
-  .hand__board > .board {
+  .hand--map .hand__board > .board {
     height: 170px;
     min-height: 120px;
     max-height: 44dvh;
@@ -1041,12 +1059,15 @@
   cursor: default;
 }
 .hand--map .hand__peek {
-  display: grid;
-  grid-template-columns: 96px minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
   gap: 8px;
 }
 .hand--map .slot {
-  height: 60px;
+  height: 64px;
+}
+.hand--map .hold {
+  min-height: 48px;
 }
 .hand--map .slot__label {
   font-size: 28px;
@@ -1056,16 +1077,22 @@
 }
 /* With a board to show, the caller's name steps back. */
 .hand--map .hand__who .peg {
-  width: 32px;
-  height: 56px;
+  width: 28px;
+  height: 48px;
 }
 .hand--map .hand__name {
-  font-size: min(48px, calc(100cqw / (var(--len) * 0.86)));
-  text-shadow: 4px 4px 0 var(--leaf);
+  font-size: min(36px, calc(100cqw / (var(--len) * 0.86)));
+  text-shadow: 3px 3px 0 var(--leaf);
 }
 @media (min-width: 600px) {
   .page.hand--map {
     max-width: 760px;
+  }
+  .hand--map .slot {
+    height: 84px;
+  }
+  .hand--map .hold {
+    min-height: 56px;
   }
 }
 .hand__pick {
@@ -1117,15 +1144,45 @@
   .hand__do .page__end {
     margin-top: 4px;
   }
-  /* With the board, the doing takes the wider half. */
+  /* Caller name centered & big across the top; entire left column dedicated to a full-size board, right column has big colour slots & controls. */
   .page.hand--map {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-    gap: 16px 40px;
-    max-width: 1180px;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    gap: 12px 32px;
+    max-width: 1320px;
+  }
+  .hand--map > .hand__who {
+    grid-column: 1 / -1;
+    gap: 4px;
+    align-self: start;
   }
   .hand--map .hand__who .peg {
-    width: 56px;
-    height: 98px;
+    width: 48px;
+    height: 84px;
+  }
+  .hand--map .hand__name {
+    font-size: min(64px, calc(100cqw / (var(--len) * 0.86)));
+    text-shadow: 5px 5px 0 var(--leaf);
+  }
+  .hand--map .hand__mapcard {
+    display: flex;
+    flex-direction: column;
+    align-self: stretch;
+    height: 100%;
+    padding: 12px 14px;
+    gap: 10px;
+  }
+  .hand--map .hand__board {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .hand--map .hand__board > .board {
+    flex: 1;
+    height: 100%;
+    min-height: 360px;
+    max-height: none;
   }
   .hand--map .hand__name {
     font-size: min(68px, calc(100cqw / (var(--len) * 0.86)));

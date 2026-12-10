@@ -4,6 +4,7 @@ import { patchSettings, setup } from './local/store';
 import { RoomScreen } from './net/RoomScreen';
 import type { RoomSub } from './net/RoomScreen';
 import { route } from './router';
+import { Daily } from './screens/Daily';
 import { DevBoard } from './screens/DevBoard';
 import { Home } from './screens/Home';
 import { HowTo } from './screens/HowTo';
@@ -18,8 +19,8 @@ import { Redirect } from './ui/Redirect';
 /** `/setup/peg/3` = the character of the third seat. */
 const PEG = /^\/setup\/peg\/(.+)$/;
 
-/** `/r/K7Q2` = the room with that code; `/r/K7Q2/rules`, `/r/K7Q2/add`, `/r/K7Q2/peg/s2` and the like hang off it. */
-const ROOM = /^\/r\/([^/]+)(?:\/(rules|seat|add|add\/peg|peg(?:\/[^/]+)?))?$/;
+/** `/r/K7Q2` = the room with that code; `/r/K7Q2/rules`, `/r/K7Q2/add`, `/r/K7Q2/tv`, `/r/K7Q2/peg/s2` and the like hang off it. */
+const ROOM = /^\/r\/([^/]+)(?:\/(rules|seat|add|add\/peg|peg(?:\/[^/]+)?|tv))?$/;
 
 /** The room code in an address, as someone typed or pasted it. Null when it is none. */
 function codeIn(raw: string): string | null {
@@ -58,6 +59,8 @@ function Screen({ path }: { path: string }) {
       return <HowTo />;
     case '/options':
       return <Options />;
+    case '/daily':
+      return <Daily />;
     case '/dev/board':
       return <DevBoard />;
     default:

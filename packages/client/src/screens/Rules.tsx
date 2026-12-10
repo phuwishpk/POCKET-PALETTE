@@ -1,5 +1,5 @@
-import { PALETTES, cellColor, cellOf, gridOf } from '@pocket-palette/core';
-import type { Mode, Settings } from '@pocket-palette/core';
+import { PALETTES, PRESETS, RULE_PRESETS, cellColor, cellOf, gridOf, presetOf } from '@pocket-palette/core';
+import type { Mode, Preset, Settings } from '@pocket-palette/core';
 import { t } from '../i18n';
 import { to } from '../router';
 import { Btn, RingDiagram, Row, ScreenHeader, Segmented, Stepper } from '../ui/controls';
@@ -13,12 +13,13 @@ import { GoalCard } from '../ui/GoalCard';
 export function Rules(p: { settings: Settings; mode: Mode; onChange: (patch: Partial<Settings>) => void; back: string; readOnly?: boolean; shared?: boolean }) {
   const { settings, mode, onChange, back } = p;
   const locked = p.readOnly === true;
-  const { bull, near, far, caller, clues, place, stack, timer, cart, palette } = settings;
+  const { bull, near, far, caller, clues, place, stack, timer, cart, palette, teams } = settings;
   const local = mode === 'local';
   const shared = p.shared === true;
   const note = local ? t('rules.local') : shared ? t('rules.shared') : place === 'together' ? t('rules.together') : null;
   const previewGrid = gridOf('M');
   const previewCells = [1, 5, 9, 13, 17, 21].map((col) => cellOf(previewGrid, col, 5));
+  const currentPreset = presetOf(settings, mode, shared);
 
   return (
     <main class="screen">
@@ -32,6 +33,21 @@ export function Rules(p: { settings: Settings; mode: Mode; onChange: (patch: Par
 
         <div class="split">
           <div class="split__col">
+            <section class="card palrow">
+              <div class="row__text">
+                <h2 class="row__label">PRESET</h2>
+                <span class="row__hint">{t('rules.preset')}</span>
+              </div>
+              <Segmented
+                label={t('rules.preset')}
+                value={(currentPreset ?? '') as Preset}
+                disabled={locked}
+                fill
+                options={PRESETS.map((value) => ({ value, text: t(`rules.preset.${value}`), thai: true }))}
+                onPick={(value) => onChange(RULE_PRESETS[value])}
+              />
+            </section>
+
             <GoalCard goal={settings.goal} hint={t('goal.hint.rules')} locked={locked} onChange={(goal) => onChange({ goal })} />
 
             <section class="card">
@@ -118,6 +134,18 @@ export function Rules(p: { settings: Settings; mode: Mode; onChange: (patch: Par
                     { value: 60, text: '60S' },
                   ]}
                   onPick={(value) => onChange({ timer: value })}
+                />
+              </Row>
+              <Row label="TEAMS" hint={t('rules.teams')}>
+                <Segmented
+                  label={t('rules.teams')}
+                  value={teams}
+                  disabled={locked}
+                  options={[
+                    { value: 'off', text: t('rules.teams.off'), thai: true },
+                    { value: 'two', text: t('rules.teams.two'), thai: true },
+                  ]}
+                  onPick={(value) => onChange({ teams: value })}
                 />
               </Row>
               <Row label="CART" hint={t('rules.cart')}>

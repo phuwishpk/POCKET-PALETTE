@@ -9,3 +9,4 @@ export * from './reduce.ts';
 export * from './view.ts';
 export * from './load.ts';
 export * from './wire.ts';
+export * from './daily.ts';

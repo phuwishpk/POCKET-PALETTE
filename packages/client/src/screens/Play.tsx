@@ -31,7 +31,13 @@ const clock = (seconds: number): string => `${String(Math.floor(seconds / 60)).p
 /** Two ticks further apart than this: the page was not running in between (a locked screen, another app). */
 const ASLEEP_MS = 2000;
 
-function ClockFace({ left, total }: { left: number; total: number }) {
+function ClockFace({ left, total, tick = true }: { left: number; total: number; tick?: boolean }) {
+  const prev = useRef<number>(left);
+  useEffect(() => {
+    const was = prev.current;
+    prev.current = left;
+    if (tick && left > 0 && left <= 5 && left < was) sfx(left <= 3 ? 'tickUrgent' : 'tick');
+  }, [left, tick]);
   return (
     <div class="play__clock">
       <span class={`chip chip--solid${left <= 5 ? ' play__time--low' : ''}`} role="timer" aria-label={t('play.left', { n: left })}>
@@ -48,13 +54,13 @@ function ClockFace({ left, total }: { left: number; total: number }) {
  * Time left until `deadline` (a Date.now() value), for a wait that is timed somewhere else
  * (online, by the room). Give it the wait as `key`, so a new wait starts a new countdown.
  */
-export function Countdown({ deadline, total }: { deadline: number; total: number }) {
+export function Countdown({ deadline, total, tick = true }: { deadline: number; total: number; tick?: boolean }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    const tick = setInterval(() => setNow(Date.now()), 250);
-    return () => clearInterval(tick);
+    const tmr = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(tmr);
   }, []);
-  return <ClockFace left={Math.max(0, Math.ceil((deadline - now) / 1000))} total={total} />;
+  return <ClockFace left={Math.max(0, Math.ceil((deadline - now) / 1000))} total={total} tick={tick} />;
 }
 
 /**

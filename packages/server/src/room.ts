@@ -100,11 +100,11 @@ export class Room {
     return this.join(peer, me);
   }
 
-  /** Take a new seat. A watcher may ask too; it is given only while the room is in its lobby. */
-  join(peer: Peer, me: Me): boolean {
+  /** Take a new seat. A watcher may ask too; mid-game seating requires `nextRound: true` and starts next round. */
+  join(peer: Peer, me: Me, nextRound = false): boolean {
     if (this.seated(peer)) return this.refuse(peer, 'already-joined');
     const seat = `s${this.nextSeat}`;
-    const r = apply(this.state, { type: 'join', playerId: seat, device: seat, name: me.name, shape: me.shape, art: me.art });
+    const r = apply(this.state, { type: 'join', playerId: seat, device: seat, name: me.name, shape: me.shape, art: me.art, nextRound });
     if (!r.ok) return this.refuse(peer, r.error);
     this.nextSeat += 1;
     const token = newToken();
@@ -320,6 +320,7 @@ export class Room {
       case 'again':
       case 'kick':
       case 'reorderSeat':
+      case 'setTeam':
         return this.state.hostId !== null && seats.includes(this.state.hostId) ? this.state.hostId : seats[0]!;
       case 'pickShape':
       case 'setArt':

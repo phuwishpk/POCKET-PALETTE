@@ -1,5 +1,5 @@
-import { SHAPES } from './types.ts';
-import type { Action, ErrorCode, Settings, Shape } from './types.ts';
+import { SHAPES, TEAMS } from './types.ts';
+import type { Action, ErrorCode, Settings, Shape, Team } from './types.ts';
 import type { View } from './view.ts';
 
 /**
@@ -8,7 +8,7 @@ import type { View } from './view.ts';
  */
 
 /** Both ends say which protocol they speak. A page from an older build is told to fetch the new one. */
-export const PROTOCOL = 3;
+export const PROTOCOL = 4;
 
 /** Ephemeral 8x8 pixel reactions players may send on the reveal and game-over screens. */
 export const REACTIONS = ['wow', 'heart', 'crown', 'question', 'star', 'sweat'] as const;
@@ -31,7 +31,7 @@ export interface Me {
 /** The first thing a device says: which room, and as whom. */
 export type Hello =
   | ({ t: 'create'; v: number } & Me)
-  | ({ t: 'join'; v: number; room: string } & Me)
+  | ({ t: 'join'; v: number; room: string; nextRound?: boolean } & Me)
   | { t: 'resume'; v: number; room: string; token: string }
   | { t: 'watch'; v: number; room: string };
 
@@ -55,6 +55,7 @@ export type WireAction =
   | { type: 'again' }
   | { type: 'kick'; playerId: string }
   | { type: 'reorderSeat'; playerId: string; to: number }
+  | { type: 'setTeam'; playerId: string; team: Team }
   | { type: 'leave'; playerId?: string };
 
 /** `id` comes back with the refusal, so the device knows which of its presses was turned down. */
@@ -91,6 +92,7 @@ const isText = (x: unknown, max: number): x is string => typeof x === 'string' &
 const isId = (x: unknown): x is string => isText(x, ID_CHARS) && x !== '';
 const isToken = (x: unknown): x is string => typeof x === 'string' && x.length >= TOKEN_MIN && x.length <= TOKEN_MAX;
 const isShape = (x: unknown): x is Shape => (SHAPES as readonly unknown[]).includes(x);
+const isTeam = (x: unknown): x is Team => (TEAMS as readonly unknown[]).includes(x);
 const isReaction = (x: unknown): x is Reaction => (REACTIONS as readonly unknown[]).includes(x);
 
 /** A room code as typed or pasted: spaces and dashes dropped, any letter case. Null when it is not one. */
@@ -147,6 +149,8 @@ function readWireAction(a: unknown): WireAction | null {
       return isId(a.playerId) ? { type: 'kick', playerId: a.playerId } : null;
     case 'reorderSeat':
       return isId(a.playerId) && isCount(a.to) ? { type: 'reorderSeat', playerId: a.playerId, to: a.to } : null;
+    case 'setTeam':
+      return isId(a.playerId) && isTeam(a.team) ? { type: 'setTeam', playerId: a.playerId, team: a.team } : null;
     case 'leave':
       if (a.playerId === undefined) return { type: 'leave' };
       return isId(a.playerId) ? { type: 'leave', playerId: a.playerId } : null;
@@ -190,7 +194,9 @@ export function readClientMessage(raw: unknown): ClientMessage | null {
   switch (raw.t) {
     case 'join': {
       const me = readMe(raw);
-      return me === null ? null : { t: 'join', v, room, ...me };
+      if (me === null) return null;
+      if (raw.nextRound !== undefined && typeof raw.nextRound !== 'boolean') return null;
+      return raw.nextRound ? { t: 'join', v, room, nextRound: true, ...me } : { t: 'join', v, room, ...me };
     }
     case 'resume':
       return isToken(raw.token) ? { t: 'resume', v, room, token: raw.token } : null;
@@ -263,6 +269,8 @@ export function toAction(a: WireAction, playerId: string, device?: string): Acti
       return { type: 'kick', by: playerId, playerId: a.playerId };
     case 'reorderSeat':
       return { type: 'reorderSeat', by: playerId, playerId: a.playerId, to: a.to };
+    case 'setTeam':
+      return { type: 'setTeam', by: playerId, playerId: a.playerId, team: a.team };
     case 'start':
     case 'next':
     case 'skip':

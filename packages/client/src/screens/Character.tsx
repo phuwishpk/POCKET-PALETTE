@@ -1,10 +1,11 @@
-import { ART_SIZE, SHAPES, STOCK_ART, artOf, cellColor, cellOf, gridOf } from '@pocket-palette/core';
+import { ART_SIZE, SHAPES, STOCK_ART, artOf, cellColor, cellOf, decodeArtCode, encodeArtCode, gridOf, isArt } from '@pocket-palette/core';
 import type { Shape } from '@pocket-palette/core';
 import { useRef, useState } from 'preact/hooks';
 import { EMPTY_ART, lineTo, paint, randomArt, toneAt } from '../art/edit';
 import type { Tone } from '../art/edit';
 import { sfx } from '../audio';
 import { t } from '../i18n';
+import { WARDROBE_MAX, removeFromWardrobe, saveToWardrobe, wardrobe } from '../local/wardrobe';
 import { Btn, ScreenHeader, Segmented, Twice } from '../ui/controls';
 import { PEG_H, PEG_W, PegSprite, STAND_INK, STAND_LEAF } from '../ui/Peg';
 
@@ -49,6 +50,11 @@ export function Character(p: {
   const [mirror, setMirror] = useState(true);
   /** The dot the keyboard is on: the grid's one stop for Tab. */
   const [at, setAt] = useState(0);
+  const [showCode, setShowCode] = useState(false);
+  const [codeInput, setCodeInput] = useState('');
+  const [codeMsg, setCodeMsg] = useState<string | null>(null);
+  const savedSlots = wardrobe.value;
+  const validArt = isArt(canvas);
 
   const grid = useRef<HTMLDivElement>(null);
   /** While a finger or the mouse is down: the tone being laid, and the last dot it touched. */
@@ -228,6 +234,111 @@ export function Character(p: {
                   <PegSprite shape={shape} u={2} />
                 </button>
               ))}
+            </div>
+
+            <div class="wardrobe">
+              <div class="wardrobe__head">
+                <span class="wardrobe__label">{t('char.wardrobe', { n: savedSlots.length })}</span>
+                <div class="wardrobe__btns">
+                  <button
+                    type="button"
+                    class="wardrobe__act"
+                    disabled={!validArt || savedSlots.includes(canvas) || savedSlots.length >= WARDROBE_MAX}
+                    onClick={() => saveToWardrobe(canvas)}
+                  >
+                    {t('char.wardrobe.save')}
+                  </button>
+                  <button
+                    type="button"
+                    class="wardrobe__act"
+                    aria-expanded={showCode ? 'true' : 'false'}
+                    onClick={() => {
+                      setShowCode(!showCode);
+                      setCodeMsg(null);
+                    }}
+                  >
+                    {t('char.code')}
+                  </button>
+                </div>
+              </div>
+              {savedSlots.length > 0 && (
+                <div class="wardrobe__slots" role="group" aria-label={t('char.wardrobe', { n: savedSlots.length })}>
+                  {savedSlots.map((art, i) => (
+                    <div class="wardrobe__slot" key={art}>
+                      <button
+                        type="button"
+                        class="wardrobe__pick"
+                        aria-label={t('char.wardrobe.load', { n: i + 1 })}
+                        aria-pressed={canvas === art ? 'true' : 'false'}
+                        onClick={() => setCanvas(art)}
+                      >
+                        <PegSprite shape={p.shape} art={art} u={2} />
+                      </button>
+                      <button
+                        type="button"
+                        class="wardrobe__del"
+                        aria-label={t('char.wardrobe.del', { n: i + 1 })}
+                        onClick={() => removeFromWardrobe(i)}
+                      >
+                        X
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {showCode && (
+                <div class="wardrobe__code">
+                  <button
+                    type="button"
+                    class="btn btn--thai"
+                    disabled={!validArt}
+                    onClick={() => {
+                      if (!validArt) return;
+                      const code = encodeArtCode(canvas);
+                      setCodeInput(code);
+                      void navigator.clipboard?.writeText(code).catch(() => {});
+                      setCodeMsg(t('char.code.copied'));
+                    }}
+                  >
+                    {t('char.code.copy')}
+                  </button>
+                  <div class="wardrobe__import">
+                    <input
+                      class="input wardrobe__input"
+                      type="text"
+                      value={codeInput}
+                      placeholder={t('char.code.placeholder')}
+                      aria-label={t('char.code.import')}
+                      onInput={(e) => {
+                        setCodeInput((e.target as HTMLInputElement).value);
+                        setCodeMsg(null);
+                      }}
+                    />
+                    <button
+                      type="button"
+                      class="btn btn--solid btn--thai"
+                      onClick={() => {
+                        const decoded = decodeArtCode(codeInput);
+                        if (decoded) {
+                          setCanvas(decoded);
+                          setCodeMsg(null);
+                          sfx('place');
+                        } else {
+                          setCodeMsg(t('char.code.bad'));
+                          sfx('error');
+                        }
+                      }}
+                    >
+                      {t('char.code.apply')}
+                    </button>
+                  </div>
+                  {codeMsg && (
+                    <p class="note" role="status">
+                      {codeMsg}
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
 
             <div class="page__end page__end--fill">

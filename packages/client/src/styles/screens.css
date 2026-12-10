@@ -783,7 +783,12 @@
   display: flex;
   flex-direction: column;
   flex: 1;
-  gap: 12px;
+  gap: 8px;
+}
+.page--char {
+  gap: 10px;
+  padding-top: 10px;
+  padding-bottom: 10px;
 }
 .char__tools {
   display: flex;
@@ -2077,8 +2082,16 @@
 }
 .over__more {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 6px;
+}
+.over__more .btn {
+  min-height: 44px;
+  padding: 4px 8px;
+  gap: 1px;
+}
+.over__more .btn__note {
+  display: none;
 }
 @media (min-width: 900px) {
   .page.over {
@@ -3229,4 +3242,337 @@ button.roster__row {
   font-size: 14px;
   color: var(--moss);
   overflow-wrap: anywhere;
+}
+
+/* ── v3: Share Result Card, Wardrobe & Code, TV Mode, Daily, Team Badges ── */
+
+.room__btns {
+  display: flex;
+  gap: 6px;
+}
+.room__btns > .btn:first-child {
+  flex: 1;
+}
+
+/* Share Result Card dialog */
+.sheet--share .sheet__box {
+  max-height: 88dvh;
+  overflow-y: auto;
+}
+.share__img {
+  display: block;
+  width: 100%;
+  max-width: 320px;
+  height: auto;
+  margin: 0 auto;
+  border: 3px solid var(--ink);
+  image-rendering: pixelated;
+}
+.share__acts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+/* Character Wardrobe & Code */
+.wardrobe {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.wardrobe__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.wardrobe__label {
+  font-family: var(--thai);
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--moss);
+}
+.wardrobe__btns {
+  display: flex;
+  gap: 6px;
+}
+.wardrobe__act {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 3px solid var(--ink);
+  background: var(--glint);
+  color: var(--ink);
+  font-family: var(--thai);
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+}
+.wardrobe__act:disabled {
+  border-style: dashed;
+  border-color: var(--moss);
+  color: var(--moss);
+  cursor: default;
+}
+.wardrobe__slots {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.wardrobe__slot {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.wardrobe__pick,
+.wardrobe__del {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 3px solid var(--ink);
+  background: var(--glass);
+  color: var(--ink);
+  font-family: var(--pixel);
+  font-weight: 700;
+  cursor: pointer;
+}
+.wardrobe__pick[aria-pressed='true'] {
+  background: var(--leaf);
+}
+.wardrobe__del {
+  font-size: 14px;
+  background: var(--glint);
+}
+.wardrobe__code {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.wardrobe__import {
+  display: flex;
+  gap: 6px;
+}
+.wardrobe__input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 3px solid var(--ink);
+  background: var(--glint);
+  color: var(--ink);
+  font-family: var(--pixel);
+  font-size: 13px;
+}
+
+/* Team badges in Lobby */
+.lseat__row {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+}
+.lseat__row > .lseat {
+  flex: 1;
+  min-width: 0;
+}
+.lseat__team {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 3px solid var(--ink);
+  font-family: var(--pixel);
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.lseat__team--A {
+  background: var(--ink);
+  color: var(--glass);
+}
+.lseat__team--B {
+  background: var(--leaf);
+  color: var(--ink);
+}
+.lseat--me .lseat__team--A {
+  background: var(--glint);
+  color: var(--ink);
+}
+
+/* TV / Big-Screen Mode */
+.tv {
+  overflow: hidden;
+}
+.tv__lobby,
+.tv__game {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  height: 100%;
+  padding: 12px 18px;
+}
+.tv__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.tv__brand,
+.tv__room {
+  font-size: 28px;
+  font-weight: 700;
+  margin-right: auto;
+  text-shadow: 3px 3px 0 var(--leaf);
+}
+.tv__lobby-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 18px;
+  flex: 1;
+  min-height: 0;
+  align-items: center;
+}
+.tv__qr-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+.tv__code {
+  font-size: clamp(44px, 7vw, 76px);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  text-shadow: 5px 5px 0 var(--leaf);
+}
+.tv__qr svg {
+  width: min(220px, 34dvh);
+  height: auto;
+}
+.tv__seats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tv__seat {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 3px solid var(--ink);
+  background: var(--glint);
+}
+.tv__seat-name {
+  font-size: 22px;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tv__game {
+  display: grid;
+  grid-template:
+    'head head' auto
+    'stage side' minmax(0, 1fr)
+    'track track' auto
+    / minmax(0, 1fr) clamp(260px, 28vw, 360px);
+  gap: 10px 16px;
+}
+.tv__game .tv__head {
+  grid-area: head;
+}
+.tv__stage {
+  grid-area: stage;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.tv__side {
+  grid-area: side;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  overflow-y: auto;
+}
+.tv__clue-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.tv__clue {
+  font-family: var(--thai);
+  font-weight: 700;
+  font-size: clamp(24px, 3vw, 42px);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.tv__track {
+  grid-area: track;
+}
+@media (max-width: 799px) {
+  .tv__lobby-body {
+    grid-template-columns: minmax(0, 1fr);
+    overflow-y: auto;
+  }
+  .tv__game {
+    grid-template:
+      'head' auto
+      'stage' minmax(0, 1fr)
+      'side' auto
+      'track' auto
+      / minmax(0, 1fr);
+  }
+}
+
+/* Daily Palette Solo Mode */
+.daily {
+  gap: 14px;
+}
+.daily__flash,
+.daily__summary {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+.daily__swatch {
+  width: min(260px, 72vw);
+  height: min(220px, 36dvh);
+  border: 6px solid var(--ink);
+  box-shadow: 6px 6px 0 var(--ink);
+}
+.daily__lead {
+  font-family: var(--thai);
+  font-weight: 700;
+  font-size: 20px;
+}
+.daily__score {
+  font-size: clamp(36px, 9vw, 54px);
+  font-weight: 700;
+  text-shadow: 4px 4px 0 var(--leaf);
+}
+@media (min-width: 900px) {
+  .page--split .rows {
+    gap: 6px;
+  }
+  .home--full .home__menu {
+    gap: 6px;
+  }
+  .home--full .menu__item {
+    min-height: 44px;
+    padding: 6px 12px;
+  }
 }

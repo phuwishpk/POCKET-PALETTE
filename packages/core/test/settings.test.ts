@@ -1,12 +1,16 @@
 import { expect, test } from 'vitest';
-import { DEFAULT_SETTINGS, GOAL_MAX, GOAL_MIN, GOAL_PRESETS, GOAL_STEP, normalizeSettings } from '../src/index.ts';
+import { DEFAULT_SETTINGS, GOAL_MAX, GOAL_MIN, GOAL_PRESETS, GOAL_STEP, RULE_PRESETS, normalizeSettings, presetOf } from '../src/index.ts';
 
 const D = DEFAULT_SETTINGS;
 
 test('defaults', () => {
-  expect(D).toEqual({ cart: 'M', palette: 'classic', clues: 2, place: 'turns', stack: 'allow', timer: 30, bull: 5, near: 3, far: 1, caller: 1, goal: 30 });
+  expect(D).toEqual({ cart: 'M', palette: 'classic', teams: 'off', clues: 2, place: 'turns', stack: 'allow', timer: 30, bull: 5, near: 3, far: 1, caller: 1, goal: 30 });
   expect([GOAL_MIN, GOAL_MAX, GOAL_STEP]).toEqual([10, 60, 5]);
   expect(GOAL_PRESETS).toEqual([20, 30, 40, 50]);
+  expect(presetOf(D, 'online')).toBe('classic');
+  expect(presetOf(normalizeSettings(RULE_PRESETS.quick, D, 'online'), 'online')).toBe('quick');
+  expect(presetOf(normalizeSettings(RULE_PRESETS.hardcore, D, 'online'), 'online')).toBe('hardcore');
+  expect(presetOf(normalizeSettings({ goal: 55 }, D, 'online'), 'online')).toBeNull();
 });
 
 test('goal clamps to 10..60 in steps of 5', () => {

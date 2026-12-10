@@ -242,3 +242,44 @@ test('history records each completed round and clears on start or again', () => 
   const reset = run(over, { type: 'again', by: 'p1' });
   expect(reset.history).toEqual([]);
 });
+
+test('mid-game join queues a latecomer as pending until the next round starts', () => {
+  let s = run(onlineLobby(3, { clues: 1 }), { type: 'start', by: 'a' });
+  // Normal join is still refused mid-game
+  expect(err(s, { type: 'join', playerId: 'd', name: 'LATE' })).toBe('in-game');
+  // Explicit nextRound join succeeds with pending: true and never enters current round guess queue
+  s = run(s, { type: 'join', playerId: 'd', name: 'LATE', nextRound: true });
+  expect(s.players.find((p) => p.id === 'd')?.pending).toBe(true);
+  s = run(s, { type: 'pickTarget', playerId: 'a', index: 0 });
+  s = run(s, { type: 'submitClue', playerId: 'a', text: 'sky' });
+  s = run(s, place('b', 1));
+  s = run(s, place('c', 2));
+  expect(s.phase).toBe('reveal');
+  // Advancing to round 2 promotes LATE to active (pending: false)
+  s = run(s, { type: 'next', by: 'a' });
+  expect(s.phase).toBe('pick');
+  expect(s.players.find((p) => p.id === 'd')?.pending).toBe(false);
+});
+
+test('team mode assigns A/B teams, alternates caller teams, and wins by combined team score', () => {
+  let s = onlineLobby(4, { clues: 1, goal: 10 });
+  s = run(s, { type: 'setSettings', by: 'a', settings: { teams: 'two' } });
+  expect(s.players.map((p) => p.team)).toEqual(['A', 'B', 'A', 'B']);
+  // Host can swap a seat's team in lobby
+  s = run(s, { type: 'setTeam', by: 'a', playerId: 'b', team: 'A' });
+  expect(s.players.map((p) => p.team)).toEqual(['A', 'A', 'A', 'B']);
+  // Starting works with >= 4 players across both A and B
+  s = run(s, { type: 'start', by: 'a' });
+  expect(s.round!.callerId).toBe('a'); // Team A calls round 1
+  const target = s.round!.options[0]!;
+  s = run(s, { type: 'pickTarget', playerId: 'a', index: 0 });
+  s = run(s, { type: 'submitClue', playerId: 'a', text: 'leaf' });
+  // Team A teammates b and c hit bullseye (+5 each + caller +2 = 12 >= goal 10!)
+  s = run(s, place('b', target));
+  s = run(s, place('c', target));
+  s = run(s, place('d', (target + 100) % 288));
+  expect(s.phase).toBe('reveal');
+  s = run(s, { type: 'next', by: 'a' });
+  expect(s.phase).toBe('gameover');
+  expect(s.winners).toEqual(['a', 'b', 'c']); // All members of Team A win!
+});

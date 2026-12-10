@@ -4,6 +4,7 @@ import type { Mode, Settings } from './types.ts';
 export const DEFAULT_SETTINGS: Settings = Object.freeze({
   cart: 'M',
   palette: 'classic',
+  teams: 'off',
   clues: 2,
   place: 'turns',
   stack: 'allow',
@@ -19,6 +20,40 @@ export const GOAL_MIN = 10;
 export const GOAL_MAX = 60;
 export const GOAL_STEP = 5;
 export const GOAL_PRESETS: readonly number[] = Object.freeze([20, 30, 40, 50]);
+
+export const PRESETS = ['quick', 'classic', 'party', 'hardcore'] as const;
+export type Preset = (typeof PRESETS)[number];
+
+/** One-tap rule bundles; every individual rule below still remains freely editable. */
+export const RULE_PRESETS: Readonly<Record<Preset, Partial<Settings>>> = Object.freeze({
+  quick: Object.freeze({ cart: 'S', palette: 'classic', clues: 1, goal: 15, timer: 30, stack: 'allow', place: 'turns', bull: 5, near: 3, far: 1, caller: 1 }),
+  classic: Object.freeze({ cart: 'M', palette: 'classic', clues: 2, goal: 30, timer: 30, stack: 'allow', place: 'turns', bull: 5, near: 3, far: 1, caller: 1 }),
+  party: Object.freeze({ cart: 'M', palette: 'pastel', clues: 2, goal: 25, timer: 60, stack: 'allow', place: 'turns', bull: 5, near: 3, far: 1, caller: 1 }),
+  hardcore: Object.freeze({ cart: 'M', palette: 'hard', clues: 1, goal: 40, timer: 30, stack: 'forbid', place: 'turns', bull: 5, near: 3, far: 1, caller: 1 }),
+});
+
+/** Which preset matches `settings` in `mode`/`shared`, or null if customised. */
+export function presetOf(settings: Settings, mode: Mode, shared = false): Preset | null {
+  for (const id of PRESETS) {
+    const target = normalizeSettings(RULE_PRESETS[id], DEFAULT_SETTINGS, mode, shared);
+    if (
+      settings.cart === target.cart &&
+      settings.palette === target.palette &&
+      settings.clues === target.clues &&
+      settings.goal === target.goal &&
+      settings.timer === target.timer &&
+      settings.stack === target.stack &&
+      settings.place === target.place &&
+      settings.bull === target.bull &&
+      settings.near === target.near &&
+      settings.far === target.far &&
+      settings.caller === target.caller
+    ) {
+      return id;
+    }
+  }
+  return null;
+}
 
 const oneOf = <T>(value: unknown, allowed: readonly T[], fallback: T): T =>
   (allowed as readonly unknown[]).includes(value) ? (value as T) : fallback;
@@ -50,6 +85,7 @@ export function normalizeSettings(patch: Partial<Settings>, base: Settings, mode
   return {
     cart: oneOf(p.cart, ['S', 'M'] as const, base.cart),
     palette: oneOf(p.palette, PALETTES, base.palette),
+    teams: oneOf(p.teams, ['off', 'two'] as const, base.teams),
     clues: oneOf(p.clues, [1, 2] as const, base.clues),
     place,
     stack,

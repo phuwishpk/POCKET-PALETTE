@@ -10,14 +10,15 @@ import { AddHereForm, JoinForm, MyCharacter, RoomCard, doorText, nextFreeShape }
 import type { LocalPreset } from '../screens/JoinForm';
 import { Lobby } from '../screens/Lobby';
 import { Rules } from '../screens/Rules';
+import { TvScreen } from '../screens/TvScreen';
 import { Btn, ScreenHeader } from '../ui/controls';
 import { Redirect } from '../ui/Redirect';
-import { act, closeRoom, link, openRoom, sit } from './link';
+import { act, closeRoom, link, openRoom, reactions, sit } from './link';
 import { RoomGame } from './RoomGame';
 import { me, seatFor, setMe } from './seat';
 
 /** The parts of a room's address: its lobby, and the screens that hang off it. */
-export type RoomSub = 'peg' | 'rules' | 'seat' | 'add' | 'add/peg' | `peg/${string}` | null;
+export type RoomSub = 'peg' | 'rules' | 'seat' | 'add' | 'add/peg' | `peg/${string}` | 'tv' | null;
 
 /** What a room's screen is to do on arriving, said by the screen that sends the player there. */
 let errand: { room: string; how: 'join' | 'watch' } | null = null;
@@ -32,10 +33,15 @@ export function visit(room: string, how: 'join' | 'watch'): void {
  * Get the line to `code` going, once, on coming to its screen. Says what was done:
  * a refusal at the door leaves the link `off`, and opening again whenever it is off would never end.
  */
-function arrive(code: string): 'here' | 'resume' | 'join' | 'watch' | 'door' {
+function arrive(code: string, sub: RoomSub): 'here' | 'resume' | 'join' | 'watch' | 'door' {
   const how = errand?.room === code ? errand.how : null;
   errand = null;
   const l = link.value;
+  if (sub === 'tv') {
+    if (l.room === code && l.watching && (l.phase === 'connecting' || l.phase === 'on' || l.phase === 'retrying')) return 'here';
+    openRoom({ watch: code });
+    return 'watch';
+  }
   // The screen that made the room has handed its line over.
   if (l.room === code && (l.phase === 'connecting' || l.phase === 'on' || l.phase === 'retrying')) return 'here';
   if (seatFor(code) !== null) {
@@ -117,12 +123,12 @@ export function RoomScreen({ code, sub }: { code: string; sub: RoomSub }) {
 
   // Before the first paint: nothing of an older visit is ever shown.
   useLayoutEffect(() => {
-    const how = arrive(code);
+    const how = arrive(code, sub);
     if (how === 'join') setTried(me.value.name);
     if (how === 'resume') setHadSeat(true);
     setArrived(true);
     return () => closeRoom();
-  }, [code]);
+  }, [code, sub === 'tv']);
 
   const l = link.value;
   useEffect(() => {
@@ -172,6 +178,7 @@ export function RoomScreen({ code, sub }: { code: string; sub: RoomSub }) {
         problem={problem()}
         watchFirst={watchFirst}
         onJoin={() => sitDown(() => openRoom({ join: code, me: me.value }))}
+        onJoinNextRound={l.fault === 'in-game' ? () => sitDown(() => openRoom({ join: code, me: me.value, nextRound: true })) : undefined}
         onWatch={() => openRoom({ watch: code })}
         back="/link"
       />
@@ -197,7 +204,9 @@ export function RoomScreen({ code, sub }: { code: string; sub: RoomSub }) {
   let screen;
   const you = view.players.find((p) => p.id === view.you) ?? null;
   const isHost = view.hostId !== null && view.yours.includes(view.hostId);
-  if (view.phase !== 'lobby') {
+  if (sub === 'tv') {
+    screen = <TvScreen code={code} view={view} deadline={l.deadline} online={l.phase === 'on'} reactions={reactions.value} />;
+  } else if (view.phase !== 'lobby') {
     // A game is under way, or just over: its screens are all at the room's own address.
     screen =
       sub === null ? <RoomGame code={code} view={view} deadline={l.deadline} online={l.phase === 'on'} refusal={l.refusal?.code ?? null} /> : <Redirect to={home} />;

@@ -58,14 +58,19 @@ function Invite({ code }: { code: string }) {
           <span class="room__code" data-testid="room-code">
             {code}
           </span>
-          <Btn onClick={() => void copy()}>
-            COPY LINK
-            {copied === 'yes' && (
-              <span class="btn__note" role="status">
-                {t('lobby.copied')}
-              </span>
-            )}
-          </Btn>
+          <div class="room__btns">
+            <Btn onClick={() => void copy()}>
+              COPY LINK
+              {copied === 'yes' && (
+                <span class="btn__note" role="status">
+                  {t('lobby.copied')}
+                </span>
+              )}
+            </Btn>
+            <a class="btn btn--thai" href={to(`/r/${code}/tv`)} target="_blank" rel="noopener">
+              TV
+            </a>
+          </div>
         </div>
         <Qr text={href} label={t('lobby.qr')} />
       </div>
@@ -94,9 +99,12 @@ export function Lobby({ code, view, online }: { code: string; view: View; online
   const isHost = view.hostId !== null && view.yours.includes(view.hostId);
   const host = view.players.find((p) => p.id === view.hostId) ?? null;
   const here = view.players.filter((p) => p.connected).length;
-  const canStart = here >= MIN_PLAYERS;
-  const canAdd = you !== null && view.players.length < MAX_PLAYERS;
   const s = view.settings;
+  const teamsOn = s.teams === 'two';
+  const teamA = view.players.filter((p) => p.connected && p.team === 'A').length;
+  const teamB = view.players.filter((p) => p.connected && p.team === 'B').length;
+  const canStart = teamsOn ? here >= 4 && teamA >= 1 && teamB >= 1 : here >= MIN_PLAYERS;
+  const canAdd = you !== null && view.players.length < MAX_PLAYERS;
   const refusal = link.value.refusal;
 
   /** The seat the host has pressed once: a second press empties it. */
@@ -130,6 +138,7 @@ export function Lobby({ code, view, online }: { code: string; view: View; online
           </span>
           {sure ? <span class="lseat__tags thai">{t('lobby.kick.sure')}</span> : <span class="lseat__tags">{tagsOf(p, view)}</span>}
         </span>
+        {teamsOn && p.team !== null && !isHost && <span class={`lseat__team lseat__team--${p.team}`}>{p.team}</span>}
       </>
     );
     if (moving) {
@@ -214,8 +223,19 @@ export function Lobby({ code, view, online }: { code: string; view: View; online
                 {SHAPES.map((_, i) => {
                   const p = view.players[i];
                   return p ? (
-                    <li class="lseats__slot" key={p.id}>
+                    <li class={`lseats__slot${teamsOn && isHost ? ' lseat__row' : ''}`} key={p.id}>
                       {seat(p, i)}
+                      {teamsOn && isHost && p.team !== null && (
+                        <button
+                          type="button"
+                          class={`lseat__team lseat__team--${p.team}`}
+                          aria-label={t('lobby.team.swap', { name: p.name })}
+                          disabled={!online}
+                          onClick={() => act({ type: 'setTeam', playerId: p.id, team: p.team === 'A' ? 'B' : 'A' })}
+                        >
+                          {p.team}
+                        </button>
+                      )}
                     </li>
                   ) : (
                     !moving && (
@@ -263,7 +283,7 @@ export function Lobby({ code, view, online }: { code: string; view: View; online
           {isHost && (
             <Btn kind="solid" big raised disabled={!canStart || !online} onClick={() => act({ type: 'start' })}>
               START GAME
-              <span class="btn__note">{canStart ? t('lobby.start.go', { n: here, goal: s.goal }) : t('lobby.start.need')}</span>
+              <span class="btn__note">{canStart ? t('lobby.start.go', { n: here, goal: s.goal }) : t(teamsOn ? 'lobby.team.need' : 'lobby.start.need')}</span>
             </Btn>
           )}
           {you !== null && !isHost && host !== null && (

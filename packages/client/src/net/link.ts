@@ -31,7 +31,7 @@ export interface LinkState {
 }
 
 /** How to get into a room. A room is named by its code, as `readRoomCode` gives it. */
-export type How = { create: Me } | { join: string; me: Me } | { resume: string } | { watch: string };
+export type How = { create: Me } | { join: string; me: Me; nextRound?: boolean } | { resume: string } | { watch: string };
 
 /** As much of a WebSocket as the link uses. */
 export interface SocketLike {
@@ -390,7 +390,7 @@ const look = (me: Me): Me => ({ name: me.name, shape: me.shape, art: me.art });
 export function openRoom(how: How): void {
   reset();
   if ('create' in how) hello = { t: 'create', v: PROTOCOL, ...look(how.create) };
-  else if ('join' in how) hello = { t: 'join', v: PROTOCOL, room: how.join, ...look(how.me) };
+  else if ('join' in how) hello = { t: 'join', v: PROTOCOL, room: how.join, ...(how.nextRound ? { nextRound: true } : {}), ...look(how.me) };
   else if ('watch' in how) hello = { t: 'watch', v: PROTOCOL, room: how.watch };
   else {
     const seat = seatFor(how.resume);

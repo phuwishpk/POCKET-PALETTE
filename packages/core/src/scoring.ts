@@ -25,15 +25,36 @@ export function scoreRound(s: GameState): Record<string, number> {
   return gains;
 }
 
-/** Everyone holding the highest score. */
+/** Combined scores per team when Team Mode is active. */
+export function teamScores(s: Pick<GameState, 'players'>): { A: number; B: number } {
+  let A = 0;
+  let B = 0;
+  for (const p of s.players) {
+    if (p.team === 'A') A += p.score;
+    else if (p.team === 'B') B += p.score;
+  }
+  return { A, B };
+}
+
+/** Everyone holding the highest score (or every member of the leading team in Team Mode). */
 export function leaders(s: GameState): string[] {
   if (s.players.length === 0) return [];
+  if (s.settings.teams === 'two') {
+    const { A, B } = teamScores(s);
+    if (A > B) return s.players.filter((p) => p.team === 'A').map((p) => p.id);
+    if (B > A) return s.players.filter((p) => p.team === 'B').map((p) => p.id);
+    return s.players.map((p) => p.id);
+  }
   const top = Math.max(...s.players.map((p) => p.score));
   return s.players.filter((p) => p.score === top).map((p) => p.id);
 }
 
-/** The standings end the game: somebody reached GOAL and leads alone. */
+/** The standings end the game: somebody (or one team) reached GOAL and leads alone. */
 export function isFinal(s: GameState): boolean {
+  if (s.settings.teams === 'two') {
+    const { A, B } = teamScores(s);
+    return A !== B && Math.max(A, B) >= s.settings.goal;
+  }
   const top = leaders(s);
   if (top.length !== 1) return false;
   const leader = s.players.find((p) => p.id === top[0]);

@@ -3,7 +3,7 @@ import { MAX_MESSAGE_BYTES, PROTOCOL, ROOM_ALPHABET, ROOM_CODE_LENGTH, readClien
 import { onlineGame } from './helpers.ts';
 
 test('what both ends agree on', () => {
-  expect(PROTOCOL).toBe(3);
+  expect(PROTOCOL).toBe(4);
   expect(ROOM_CODE_LENGTH).toBe(4);
   expect(MAX_MESSAGE_BYTES).toBe(4096);
   // Nothing that reads as something else when said aloud or copied by hand.
@@ -40,6 +40,8 @@ test('only well-formed messages get through, and only with the fields that belon
   expect(readClientMessage({ t: 'act', id: 3, a: { type: 'placePeg', cell: 12, as: 's2' } })).toEqual({ t: 'act', id: 3, a: { type: 'placePeg', cell: 12, as: 's2' } });
   expect(readClientMessage({ t: 'act', id: 4, a: { type: 'leave', playerId: 's3' } })).toEqual({ t: 'act', id: 4, a: { type: 'leave', playerId: 's3' } });
   expect(readClientMessage({ t: 'act', id: 5, a: { type: 'reorderSeat', playerId: 's1', to: 2 } })).toEqual({ t: 'act', id: 5, a: { type: 'reorderSeat', playerId: 's1', to: 2 } });
+  expect(readClientMessage({ t: 'act', id: 6, a: { type: 'setTeam', playerId: 's2', team: 'B' } })).toEqual({ t: 'act', id: 6, a: { type: 'setTeam', playerId: 's2', team: 'B' } });
+  expect(readClientMessage({ t: 'join', v: 4, room: 'K7Q2', name: 'LATE', nextRound: true })).toEqual({ t: 'join', v: 4, room: 'K7Q2', name: 'LATE', nextRound: true });
   expect(readClientMessage({ t: 'react', kind: 'wow' })).toEqual({ t: 'react', kind: 'wow' });
   expect(readClientMessage({ t: 'react', kind: 'crown', as: 's2' })).toEqual({ t: 'react', kind: 'crown', as: 's2' });
   for (const type of ['unplace', 'next', 'skip', 'endGame', 'again', 'leave']) expect(readClientMessage({ t: 'act', id: 9, a: { type } })).toEqual({ t: 'act', id: 9, a: { type } });
@@ -81,6 +83,8 @@ test('junk is refused whole', () => {
     { t: 'act', id: 1, a: { type: 'leave', playerId: '' } },
     { t: 'act', id: 1, a: { type: 'reorderSeat', playerId: '', to: 0 } },
     { t: 'act', id: 1, a: { type: 'reorderSeat', playerId: 's1', to: 1.5 } },
+    { t: 'act', id: 1, a: { type: 'setTeam', playerId: 's1', team: 'C' } },
+    { t: 'join', v: 4, room: 'K7Q2', name: 'LATE', nextRound: 'yes' },
     { t: 'react', kind: 'fire' },
     { t: 'react', kind: 'wow', as: '' },
     { t: 'create', v: 1 },
@@ -122,6 +126,7 @@ test('the connection decides who is acting', () => {
   expect(toAction({ type: 'again' }, 's1')).toEqual({ type: 'again', by: 's1' });
   expect(toAction({ type: 'kick', playerId: 's3' }, 's1')).toEqual({ type: 'kick', by: 's1', playerId: 's3' });
   expect(toAction({ type: 'reorderSeat', playerId: 's2', to: 0 }, 's1')).toEqual({ type: 'reorderSeat', by: 's1', playerId: 's2', to: 0 });
+  expect(toAction({ type: 'setTeam', playerId: 's2', team: 'A' }, 's1')).toEqual({ type: 'setTeam', by: 's1', playerId: 's2', team: 'A' });
   expect(toAction({ type: 'leave' }, 's2')).toEqual({ type: 'leave', playerId: 's2' });
   expect(toAction({ type: 'addPlayer', name: 'FAH', shape: 'pyra', art: null }, 's3', 's1')).toEqual({
     type: 'join',

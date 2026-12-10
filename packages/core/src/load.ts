@@ -108,16 +108,18 @@ function readState(raw: unknown, mode: Mode): GameState | null {
     if (!isPlainId(p.id) || players.some((other) => other.id === p.id)) return null;
     if (name === null || shape === undefined || !isCount(p.score)) return null;
     const art = isArt(p.art) ? p.art : null;
+    const team = p.team === 'A' || p.team === 'B' ? p.team : null;
+    const pending = typeof p.pending === 'boolean' ? p.pending : false;
     if (mode === 'local') {
       // One shared device: everybody is always here.
-      players.push({ id: p.id, name, shape, art, device: null, score: p.score, connected: true, away: false });
+      players.push({ id: p.id, name, shape, art, device: null, team, pending: false, score: p.score, connected: true, away: false });
     } else {
       if (typeof p.connected !== 'boolean' || typeof p.away !== 'boolean') return null;
       const device = p.device === undefined || p.device === null ? p.id : isPlainId(p.device) ? p.device : null;
       if (device === null) return null;
       if (devices.has(device)) shared = true;
       devices.add(device);
-      players.push({ id: p.id, name, shape, art, device, score: p.score, connected: p.connected, away: p.away });
+      players.push({ id: p.id, name, shape, art, device, team, pending, score: p.score, connected: p.connected, away: p.away });
     }
   }
   const settings = normalizeSettings(raw.settings, DEFAULT_SETTINGS, mode, shared);

@@ -261,6 +261,16 @@ Concept art: https://claude.ai/artifact/55ZmGARHcvqZGgGwdJ2y9A
 - **GameOver Awards & Round History (`history[]`)**: บันทึกประวัติรอบ (เป้าหมาย คำใบ้ หมาก แต้มที่ได้ สูงสุด 60 รอบ) แสดงรางวัลพิเศษท้ายเกม (`SHARPSHOOTER`, `MIND READER`, `CLOSE CALL`) และเปิดดูประวัติย้อนหลังผ่านหน้าต่าง `HISTORY`
 - **8×8 Pixel Reveal Reactions (`t: 'react'`)**: ข้อความ WebSocket ชั่วคราว (ไม่บันทึกลง snapshot, คูลดาวน์ 600ms/เครื่อง) ส่งไอคอนพิกเซล 8×8 6 แบบ (`wow`, `heart`, `crown`, `question`, `star`, `sweat`) ในหน้า `Reveal` ภายใต้จานสี 5 สีเดิมโดยไม่ใช้อีโมจิ
 
+**อัปเดต Party, Solo & Teams v3 — PROTOCOL 4 (10 ธ.ค. 2026)**
+- **TV / Big-Screen Mode (`#/r/:code/tv`)**: มุมมองจอทีวีกลางห้อง — แสดง QR + รหัสห้องขนาดใหญ่ตอน Lobby และแสดงกระดานเต็มจอ + คำใบ้ + รายชื่อ + รีแอ็กชันด้านข้างตอนเล่นและเฉลย (ไม่รั่วสีเป้าหมาย)
+- **Share Result Card**: ปุ่ม `SHARE` ในหน้า `GameOver` วาดการ์ดสรุปผล PNG 5 สี (Canvas 2D, 720×960) พร้อมปุ่มบันทึก/แชร์รูปและคัดลอกข้อความสรุป
+- **Countdown Tick**: เสียงติ๊ก chiptune 5 วินาทีสุดท้าย (`tick` วินาที 5–4, `tickUrgent` วินาที 3–1)
+- **Rule Presets**: ปุ่มลัด 1 แตะด้านบนหน้า `Rules` (`เล่นไว`, `มาตรฐาน`, `ปาร์ตี้`, `โหดจัด`) โดยยังคงปรับกติกาทุกข้อด้านล่างเองได้เหมือนเดิม 100%
+- **Daily Palette (`#/daily`)**: โหมดทายสีประจำวัน 5 รอบ (สุ่ม deterministic ตามวันที่ `YYYY-MM-DD`, 100% offline, เก็บ streak + แชร์ผล)
+- **Character Wardrobe & Code**: คลังเก็บตัวละคร 8×8 สูงสุด 8 ช่องใน `localStorage` + โค้ดแชร์ Base32 22 ตัวอักษรพร้อม checksum (`PP-XXXX-...`)
+- **Mid-Game Join (`nextRound: true`)**: เพื่อนที่มาหลังเกมเริ่มสามารถกด `JOIN NEXT ROUND` ต่อคิว (`pending: true`) เพื่อเริ่มเล่นตั้งแต่รอบถัดไปได้ทันที
+- **Team Mode (`settings.teams: 'off' | 'two'`)**: แบ่งทีม A/B (4–8 คน), เจ้าของห้องสลับทีมได้ใน Lobby, สลับทีมผู้ใบ้ทุกรอบ, และตัดสินผู้ชนะด้วยคะแนนรวมของทีม
+
 **ใช้ตามข้อเสนอไปก่อน เจ้าของโปรเจกต์ยังไม่ได้ยืนยัน**
 - ชื่อเกม: Pocket Palette
 - 3D: หมากแบบ sprite บน CSS 3D ตาม concept art

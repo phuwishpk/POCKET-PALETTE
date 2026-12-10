@@ -4,8 +4,8 @@ import { checkClue, checkName, hasSharedDevice, inGame, isPaused, MAX_PLAYERS, M
 import { nextRandom, pickDistinct } from './rng.ts';
 import { isFinal, leaders, scoreRound } from './scoring.ts';
 import { DEFAULT_SETTINGS, normalizeSettings } from './settings.ts';
-import { SHAPES } from './types.ts';
-import type { Action, ErrorCode, GameState, HistoryEntry, Mode, Player, Result, Settings, Shape } from './types.ts';
+import { SHAPES, TEAMS } from './types.ts';
+import type { Action, ErrorCode, GameState, HistoryEntry, Mode, Player, Result, Settings, Shape, Team } from './types.ts';
 
 const MAX_HISTORY = 60;
 
@@ -31,8 +31,9 @@ export function createGame(o: {
   mode: Mode;
   seed: number;
   settings?: Partial<Settings>;
-  players?: { name: string; shape?: Shape; art?: string | null }[];
+  players?: { name: string; shape?: Shape; art?: string | null; team?: Team | null }[];
 }): GameState {
+  const settings = normalizeSettings(o.settings ?? {}, DEFAULT_SETTINGS, o.mode);
   const players: Player[] = [];
   for (const [i, wanted] of (o.players ?? []).entries()) {
     if (players.length >= MAX_PLAYERS) throw new Error(`a game seats at most ${MAX_PLAYERS} players`);
@@ -41,12 +42,15 @@ export function createGame(o: {
     if (players.some((p) => sameName(p.name, name))) throw new Error(`the name "${name}" is used twice`);
     const shape = isShape(wanted.shape) && !players.some((p) => p.shape === wanted.shape) ? wanted.shape : freeShape(players);
     const id = `p${i + 1}`;
+    const team: Team | null = settings.teams === 'two' ? (wanted.team === 'A' || wanted.team === 'B' ? wanted.team : i % 2 === 0 ? 'A' : 'B') : null;
     players.push({
       id,
       name,
       shape,
       art: artToKeep(wanted.art, shape, players),
       device: o.mode === 'local' ? null : id,
+      team,
+      pending: false,
       score: 0,
       connected: true,
       away: false,
@@ -55,7 +59,7 @@ export function createGame(o: {
   return {
     v: 1,
     mode: o.mode,
-    settings: normalizeSettings(o.settings ?? {}, DEFAULT_SETTINGS, o.mode),
+    settings,
     players,
     hostId: players[0]?.id ?? null,
     phase: 'lobby',
@@ -176,16 +180,37 @@ function handOver(players: Player[], from: number, keep: string | null): string 
   return heir?.id ?? keep ?? seats[0].id;
 }
 
-function join(s: GameState, playerId: string, name: unknown, shape: unknown, art: unknown, device?: string): Result {
+const isTeam = (x: unknown): x is Team => (TEAMS as readonly unknown[]).includes(x);
+
+function autoTeam(players: readonly Player[]): Team {
+  const a = players.filter((p) => p.team === 'A').length;
+  const b = players.filter((p) => p.team === 'B').length;
+  return a <= b ? 'A' : 'B';
+}
+
+function join(s: GameState, playerId: string, name: unknown, shape: unknown, art: unknown, device?: string, nextRound = false): Result {
   if (has(s, playerId)) return fail('already-joined');
-  if (s.phase !== 'lobby') return fail('in-game');
+  const midGame = s.phase !== 'lobby';
+  if (midGame && (!nextRound || !inGame(s.phase))) return fail('in-game');
   if (s.players.length >= MAX_PLAYERS) return fail('room-full');
   const clean = checkName(name);
   if (clean === null) return fail('name-invalid');
   if (s.players.some((p) => sameName(p.name, clean))) return fail('name-taken');
   const mine = isShape(shape) && !s.players.some((p) => p.shape === shape) ? shape : freeShape(s.players);
   const group = s.mode === 'local' ? null : typeof device === 'string' && device !== '' ? device : playerId;
-  const seat: Player = { id: playerId, name: clean, shape: mine, art: artToKeep(art, mine, s.players), device: group, score: 0, connected: true, away: false };
+  const team: Team | null = s.settings.teams === 'two' ? autoTeam(s.players) : null;
+  const seat: Player = {
+    id: playerId,
+    name: clean,
+    shape: mine,
+    art: artToKeep(art, mine, s.players),
+    device: group,
+    team,
+    pending: midGame,
+    score: 0,
+    connected: true,
+    away: false,
+  };
   const players = [...s.players, seat];
   const next: GameState = { ...s, players, hostId: s.hostId ?? playerId };
   const shared = hasSharedDevice(next);
@@ -221,7 +246,22 @@ function setArt(s: GameState, playerId: string, art: unknown): Result {
 function setSettings(s: GameState, by: string, patch: Partial<Settings>): Result {
   if (s.phase !== 'lobby') return fail('bad-phase');
   if (!isHost(s, by)) return fail('not-host');
-  return ok({ ...s, settings: normalizeSettings(patch, s.settings, s.mode, hasSharedDevice(s)) });
+  const settings = normalizeSettings(patch, s.settings, s.mode, hasSharedDevice(s));
+  let players = s.players;
+  if (settings.teams === 'two' && s.settings.teams !== 'two') {
+    players = s.players.map((p, i) => ({ ...p, team: p.team ?? (i % 2 === 0 ? 'A' : 'B') }));
+  } else if (settings.teams === 'off' && s.settings.teams !== 'off') {
+    players = s.players.map((p) => ({ ...p, team: null }));
+  }
+  return ok({ ...s, settings, players });
+}
+
+function setTeam(s: GameState, by: string, playerId: string, team: unknown): Result {
+  if (s.phase !== 'lobby') return fail('bad-phase');
+  if (!isHost(s, by)) return fail('not-host');
+  if (!has(s, playerId)) return fail('unknown-player');
+  if (!isTeam(team)) return fail('bad-index');
+  return ok({ ...s, players: s.players.map((p) => (p.id === playerId ? { ...p, team } : p)) });
 }
 
 function setConnected(s: GameState, playerId: string, connected: boolean): Result {
@@ -310,8 +350,14 @@ function start(s: GameState, by: string): Result {
   if (!isHost(s, by)) return fail('not-host');
   const ready = s.players.filter((p) => s.mode === 'local' || p.connected);
   if (ready.length < MIN_PLAYERS) return fail('need-players');
-  const players = s.players.map((p) => ({ ...p, score: 0 }));
-  const first = players.find((p) => !p.away) ?? players[0];
+  if (s.settings.teams === 'two') {
+    if (ready.length < 4) return fail('need-players');
+    const a = ready.filter((p) => p.team === 'A').length;
+    const b = ready.filter((p) => p.team === 'B').length;
+    if (a < 1 || b < 1) return fail('need-players');
+  }
+  const players = s.players.map((p) => ({ ...p, score: 0, pending: false }));
+  const first = players.find((p) => !p.away) ?? players[0]!;
   return ok(settle(beginRound({ ...s, players, history: [], winners: [] }, 1, first.id)));
 }
 
@@ -387,7 +433,8 @@ function next(s: GameState, by: string): Result {
   if (!isHost(s, by)) return fail('not-host');
   if (isFinal(s)) return ok({ ...s, phase: 'gameover', winners: leaders(s) });
   if (s.players.length < MIN_PLAYERS) return fail('need-players');
-  return ok(settle(beginRound(s, s.round.n + 1, nextCaller(s))));
+  const promoted: GameState = s.players.some((p) => p.pending) ? { ...s, players: s.players.map((p) => (p.pending ? { ...p, pending: false } : p)) } : s;
+  return ok(settle(beginRound(promoted, promoted.round!.n + 1, nextCaller(promoted))));
 }
 
 function timeout(s: GameState, key: unknown): Result {
@@ -412,7 +459,7 @@ function endGame(s: GameState, by: string): Result {
 function again(s: GameState, by: string): Result {
   if (s.phase !== 'gameover') return fail('bad-phase');
   if (!isHost(s, by)) return fail('not-host');
-  return ok({ ...s, phase: 'lobby', round: null, history: [], winners: [], players: s.players.map((p) => ({ ...p, score: 0 })) });
+  return ok({ ...s, phase: 'lobby', round: null, history: [], winners: [], players: s.players.map((p) => ({ ...p, score: 0, pending: false })) });
 }
 
 /** What may still happen while an online game is paused for lack of players. */
@@ -423,13 +470,15 @@ export function apply(s: GameState, a: Action): Result {
   if (isPaused(s) && !WHILE_PAUSED.has(a.type)) return fail('paused');
   switch (a.type) {
     case 'join':
-      return join(s, a.playerId, a.name, a.shape, a.art, a.device);
+      return join(s, a.playerId, a.name, a.shape, a.art, a.device, a.nextRound === true);
     case 'leave':
       return leave(s, a.playerId);
     case 'kick':
       return kick(s, a.by, a.playerId);
     case 'reorderSeat':
       return reorderSeat(s, a.by, a.playerId, a.to);
+    case 'setTeam':
+      return setTeam(s, a.by, a.playerId, a.team);
     case 'pickShape':
       return pickShape(s, a.playerId, a.shape);
     case 'setArt':

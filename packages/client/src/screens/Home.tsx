@@ -155,9 +155,13 @@ export function Home() {
                 </p>
               )}
             </form>
-            <a class="menu__item" href={to('/setup')}>
+            <a class="menu__item menu__item--half" href={to('/setup')}>
               <span class="menu__label">PASS &amp; PLAY</span>
               <span class="menu__sub">{t('menu.pass')}</span>
+            </a>
+            <a class="menu__item menu__item--half" href={to('/daily')}>
+              <span class="menu__label">DAILY</span>
+              <span class="menu__sub">{t('home.daily')}</span>
             </a>
             <a class="menu__item menu__item--half" href={to('/how')}>
               <span class="menu__label">HOW TO PLAY</span>

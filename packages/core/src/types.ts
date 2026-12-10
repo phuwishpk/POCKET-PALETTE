@@ -14,9 +14,15 @@ export type Cart = 'S' | 'M';
 export const PALETTES = ['classic', 'pastel', 'earth', 'hard'] as const;
 export type Palette = (typeof PALETTES)[number];
 
+/** Team labels when Team Mode is enabled. */
+export const TEAMS = ['A', 'B'] as const;
+export type Team = (typeof TEAMS)[number];
+
 export interface Settings {
   cart: Cart;
   palette: Palette;
+  /** Team mode: solo ('off') or two teams ('two'). */
+  teams: 'off' | 'two';
   /** Clues (and pegs per guesser) per round. */
   clues: 1 | 2;
   place: 'turns' | 'together';
@@ -40,6 +46,10 @@ export interface Player {
   art: string | null;
   /** Online: shared by players sitting at the same device; null on one shared device (`local`). */
   device: string | null;
+  /** Team assignment when Team Mode is on; null when solo. */
+  team: Team | null;
+  /** True when the player joined mid-game and will start playing in the next round. */
+  pending: boolean;
   score: number;
   connected: boolean;
   /** Disconnected for longer than the grace period: skipped until they return. */
@@ -84,10 +94,11 @@ export interface HistoryEntry {
  * The room server fills both in from the connection, so a client can never act for someone else.
  */
 export type Action =
-  | { type: 'join'; playerId: string; name: string; shape?: Shape; art?: string | null; device?: string }
+  | { type: 'join'; playerId: string; name: string; shape?: Shape; art?: string | null; device?: string; nextRound?: boolean }
   | { type: 'leave'; playerId: string }
   | { type: 'kick'; by: string; playerId: string }
   | { type: 'reorderSeat'; by: string; playerId: string; to: number }
+  | { type: 'setTeam'; by: string; playerId: string; team: Team }
   | { type: 'pickShape'; playerId: string; shape: Shape }
   | { type: 'setArt'; playerId: string; art: string | null }
   | { type: 'connect'; playerId: string }

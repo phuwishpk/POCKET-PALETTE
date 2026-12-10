@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { ART_MIN_INK, SHAPES, STOCK_ART, artOf, artProblem, createGame, isArt, viewFor } from '../src/index.ts';
+import { ART_MIN_INK, SHAPES, STOCK_ART, artOf, artProblem, createGame, decodeArtCode, encodeArtCode, isArt, viewFor } from '../src/index.ts';
 import { err, onlineGame, onlineLobby, run } from './helpers.ts';
 
 /** A plain 2 x 3 block of ink: the smallest head that is allowed. */
@@ -111,4 +111,16 @@ test('artProblem compares against stock heads and other players', () => {
 
 test('every player a game hands out has an art field', () => {
   expect(onlineGame(8).players.every((p) => p.art === null)).toBe(true);
+});
+
+test('encodeArtCode and decodeArtCode round-trip and reject corrupt codes', () => {
+  for (const art of [DOT, BOX, STOCK_ART.orb, STOCK_ART.crown]) {
+    const code = encodeArtCode(art);
+    expect(code).toMatch(/^PP-[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{6}$/);
+    expect(decodeArtCode(code)).toBe(art);
+    expect(decodeArtCode(code.toLowerCase().replace(/-/g, ' '))).toBe(art);
+    const bad = code.slice(0, -1) + (code.endsWith('A') ? 'B' : 'A');
+    expect(decodeArtCode(bad)).toBeNull();
+  }
+  expect(decodeArtCode('not-a-code')).toBeNull();
 });

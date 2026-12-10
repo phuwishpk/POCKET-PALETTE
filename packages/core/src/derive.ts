@@ -55,10 +55,10 @@ export const inGame = (phase: Phase): boolean => phase !== 'lobby' && phase !== 
 /** Which peg is being placed right now: 1, 2, or null outside the placing phases. */
 export const placingN = (s: GameState): 1 | 2 | null => (s.phase === 'place1' ? 1 : s.phase === 'place2' ? 2 : null);
 
-/** Guessers in seating order, starting with the seat after the caller. */
+/** Guessers in seating order, starting with the seat after the caller (excluding mid-game pending joiners). */
 export function guessOrder(s: GameState): string[] {
   if (!s.round) return [];
-  const ids = s.players.map((p) => p.id);
+  const ids = s.players.filter((p) => !p.pending).map((p) => p.id);
   const at = ids.indexOf(s.round.callerId);
   return at < 0 ? ids : [...ids.slice(at + 1), ...ids.slice(0, at)];
 }
@@ -93,16 +93,26 @@ export function nextCaller(s: GameState): string {
   const round = s.round!;
   const resume = round.resumeId === null ? -1 : ids.indexOf(round.resumeId);
   const from = resume >= 0 ? resume : ids.indexOf(round.callerId) + 1;
+  if (s.settings.teams === 'two') {
+    const prevTeam = s.players.find((p) => p.id === round.callerId)?.team ?? null;
+    if (prevTeam !== null) {
+      const want = prevTeam === 'A' ? 'B' : 'A';
+      for (let k = 0; k < ids.length; k++) {
+        const p = s.players[(from + k) % ids.length]!;
+        if (!p.away && p.team === want) return p.id;
+      }
+    }
+  }
   for (let k = 0; k < ids.length; k++) {
-    const p = s.players[(from + k) % ids.length];
+    const p = s.players[(from + k) % ids.length]!;
     if (!p.away) return p.id;
   }
-  return s.players[from % ids.length].id;
+  return s.players[from % ids.length]!.id;
 }
 
-/** An online game stops while fewer than three players are connected. */
+/** An online game stops while fewer than three active players are connected. */
 export const isPaused = (s: GameState): boolean =>
-  s.mode === 'online' && inGame(s.phase) && s.players.filter((p) => p.connected).length < MIN_PLAYERS;
+  s.mode === 'online' && inGame(s.phase) && s.players.filter((p) => p.connected && !p.pending).length < MIN_PLAYERS;
 
 /** Whether `playerId` shares a device with another player at the table. */
 export function sharesDevice(s: GameState, playerId: string): boolean {

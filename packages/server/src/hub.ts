@@ -270,7 +270,7 @@ export class Hub {
     if (c.entry !== null) {
       // Once in a room, a connection stays in it. Only someone looking on may still ask: for a seat at that table.
       if (c.seated || m.t !== 'join' || m.room !== c.entry.room.code) return this.fault(c, 'bad-message');
-      c.seated = c.entry.room.join(c.peer, m);
+      c.seated = c.entry.room.join(c.peer, m, m.nextRound === true);
       return;
     }
 
@@ -294,7 +294,7 @@ export class Hub {
       return this.refuse(c, 'no-room');
     }
     const room = entry.room;
-    const taken = m.t === 'join' ? room.join(c.peer, m) : m.t === 'resume' ? room.resume(c.peer, m.token) : room.watch(c.peer);
+    const taken = m.t === 'join' ? room.join(c.peer, m, m.nextRound === true) : m.t === 'resume' ? room.resume(c.peer, m.token) : room.watch(c.peer);
     if (taken) this.bind(c, entry, m.t !== 'watch');
   }
 

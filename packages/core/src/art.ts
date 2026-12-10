@@ -1,6 +1,9 @@
 import { SHAPES } from './types.ts';
 import type { Shape } from './types.ts';
 
+const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const CODE_LEN = 22; // 21 base-32 digits (3^64 < 32^21) + 1 checksum digit
+
 /**
  * A peg's head is a tiny picture, 8 x 8 dots, written row by row as 64 characters:
  * `0` empty, `1` ink, `2` highlight. Players may draw their own; the stand under it is shared.
@@ -50,4 +53,50 @@ export function artProblem(
   if (SHAPES.some((other) => other !== shape && STOCK_ART[other] === art)) return 'art-taken';
   if (others.some((p) => p.art === art)) return 'art-taken';
   return null;
+}
+
+/**
+ * Encode a valid 64-character 8x8 pixel art string into a compact 22-char Crockford-style code
+ * (formatted as `PP-XXXX-XXXX-XXXX-XXXX-XXXXXX`) with a trailing checksum digit.
+ */
+export function encodeArtCode(art: string): string {
+  if (!isArt(art)) throw new Error('art-invalid');
+  let n = 0n;
+  for (let i = 0; i < art.length; i++) n = n * 3n + BigInt(art.charCodeAt(i) - 48);
+  const chars: string[] = new Array(21);
+  let sum = 0;
+  for (let i = 20; i >= 0; i--) {
+    const d = Number(n & 31n);
+    chars[i] = CODE_ALPHABET[d]!;
+    sum = (sum + d * (i + 1)) % 32;
+    n >>= 5n;
+  }
+  const body = chars.join('') + CODE_ALPHABET[sum]!;
+  return `PP-${body.slice(0, 4)}-${body.slice(4, 8)}-${body.slice(8, 12)}-${body.slice(12, 16)}-${body.slice(16)}`;
+}
+
+/** Decode a character code back into a 64-character art string, or null if malformed/corrupt. */
+export function decodeArtCode(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  let clean = raw.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (clean.startsWith('PP') && clean.length === CODE_LEN + 2) clean = clean.slice(2);
+  if (clean.length !== CODE_LEN) return null;
+  let n = 0n;
+  let sum = 0;
+  for (let i = 0; i < 21; i++) {
+    const d = CODE_ALPHABET.indexOf(clean[i]!);
+    if (d < 0) return null;
+    n = n * 32n + BigInt(d);
+    sum = (sum + d * (i + 1)) % 32;
+  }
+  const check = CODE_ALPHABET.indexOf(clean[21]!);
+  if (check !== sum) return null;
+  const digits: string[] = new Array(64);
+  for (let i = 63; i >= 0; i--) {
+    digits[i] = String(n % 3n);
+    n /= 3n;
+  }
+  if (n !== 0n) return null;
+  const art = digits.join('');
+  return isArt(art) ? art : null;
 }

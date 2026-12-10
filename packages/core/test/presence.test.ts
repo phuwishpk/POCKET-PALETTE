@@ -8,7 +8,7 @@ test('joining', () => {
   s = run(s, { type: 'join', playerId: 'a', name: 'MALI', shape: 'gem' }, { type: 'join', playerId: 'b', name: 'TON', shape: 'gem' });
   expect(s.hostId).toBe('a');
   expect(s.players.map((p) => p.shape)).toEqual(['gem', 'orb']);
-  expect(s.players[1]).toEqual({ id: 'b', name: 'TON', shape: 'orb', art: null, device: 'b', score: 0, connected: true, away: false });
+  expect(s.players[1]).toEqual({ id: 'b', name: 'TON', shape: 'orb', art: null, device: 'b', team: null, pending: false, score: 0, connected: true, away: false });
   expect(err(s, { type: 'join', playerId: 'a', name: 'AGAIN' })).toBe('already-joined');
   expect(err(s, { type: 'join', playerId: 'c', name: 'mali' })).toBe('name-taken');
   expect(err(s, { type: 'join', playerId: 'c', name: ' ' })).toBe('name-invalid');

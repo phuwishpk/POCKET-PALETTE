@@ -31,7 +31,9 @@ export function RoomGame(p: {
   const round = view.round;
   const yours = view.yours;
   const shared = yours.length > 1;
-  const watching = yours.length === 0;
+  const myPlayer = view.players.find((pl) => pl.id === view.you) ?? null;
+  const pendingSeat = !shared && myPlayer?.pending === true;
+  const watching = yours.length === 0 || pendingSeat;
   const isHost = view.hostId !== null && yours.includes(view.hostId);
   /** On every device that does not hold the host: who the table waits for between rounds and games. */
   const waitingFor = isHost ? undefined : (view.players.find((player) => player.id === view.hostId)?.name ?? '');
@@ -90,7 +92,7 @@ export function RoomGame(p: {
 
   /** A player gives the seat up, and the room answers by closing the line. Who only looks on simply goes. */
   const leave = (): void => {
-    if (watching) go('/link');
+    if (yours.length === 0) go('/link');
     else act({ type: 'leave' });
   };
 
@@ -115,7 +117,7 @@ export function RoomGame(p: {
         watching={watching}
         offline={!online}
         reactions={reactions.value}
-        onReact={!watching ? (kind) => sendReaction(kind, view.you ?? undefined) : undefined}
+        onReact={yours.length > 0 ? (kind) => sendReaction(kind, view.you ?? undefined) : undefined}
       />
     );
   } else if (yours.includes(round.callerId) && (view.phase === 'pick' || view.phase === 'clue1' || view.phase === 'clue2')) {

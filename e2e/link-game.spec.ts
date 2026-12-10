@@ -1022,3 +1022,99 @@ test('v2 party features: quick-fill, lobby reorder, cartridge palette, turn aler
   await historyDialog.getByRole('button', { name: /BACK/ }).click();
   await expect(historyDialog).toHaveCount(0);
 });
+
+test('v3 features: daily palette, rule presets, wardrobe & code, tv mode, mid-game join, team mode & share result card', async ({ browser }) => {
+  // 1) Daily Palette: 5-round solo mode + summary + layout audit
+  const solo = await browser.newPage();
+  await solo.goto('/#/daily');
+  await expect(heading(solo, 'DAILY')).toBeVisible();
+  await expectSoundLayout(solo);
+  for (let r = 1; r <= 5; r++) {
+    await solo.getByRole('button', { name: /READY/ }).click();
+    await cell(solo, 'C5').click();
+    await solo.getByRole('button', { name: /PLACE/ }).click();
+    await solo.getByRole('button', { name: r < 5 ? /NEXT/ : /FINISH/ }).click();
+  }
+  await expect(solo.locator('.daily__score')).toBeVisible();
+  await expectSoundLayout(solo);
+  await solo.close();
+
+  // 2) Host creates room, opens Character editor -> Wardrobe + Character Code round-trip
+  const hostPage = await host(browser, 'MALI');
+  const code = await codeOf(hostPage);
+  await hostPage.locator('.lseat--me').first().click();
+  await expect(heading(hostPage, 'CHARACTER')).toBeVisible();
+  await hostPage.getByRole('button', { name: /เก็บลงคลัง/ }).click();
+  await expect(hostPage.locator('.wardrobe__slot')).toHaveCount(1);
+  await hostPage.getByRole('button', { name: /โค้ดตัวละคร/ }).click();
+  await hostPage.getByRole('button', { name: /คัดลอกโค้ด/ }).click();
+  await expect(hostPage.locator('.wardrobe__input')).toHaveValue(/^PP-/);
+  await expectSoundLayout(hostPage);
+  await hostPage.getByRole('button', { name: /SAVE/ }).click();
+  await expect(heading(hostPage, 'LOBBY')).toBeVisible();
+
+  // 3) Add 3 more players (4 total for Team Mode) + open TV Mode on a separate screen!
+  const b = await guest(browser, code, 'TON');
+  const c = await guest(browser, code, 'FAH');
+  const d = await guest(browser, code, 'BOSS');
+  const tv = await browser.newPage();
+  await tv.goto(`/#/r/${code}/tv`);
+  await expect(tv.getByTestId('room-code')).toHaveText(code);
+  await expect(tv.locator('.tv__seat')).toHaveCount(4);
+
+  // 4) Rule Presets + Team Mode (2 TEAMS) in Rules
+  await hostPage.getByRole('link', { name: /RULES/ }).click();
+  await hostPage.getByRole('button', { name: /เล่นไว/ }).click();
+  await hostPage.getByRole('button', { name: /2 ทีม/ }).click();
+  await expectSoundLayout(hostPage);
+  await hostPage.getByRole('link', { name: /OK/ }).click();
+  await setRules(hostPage, { ...NO_CLOCK, ...ONE_CLUE });
+
+  // Team badges visible in Lobby; host can swap TON's team
+  await expect(hostPage.locator('.lseat__team')).toHaveCount(4);
+  await hostPage.getByRole('button', { name: /สลับทีมของ TON/ }).click();
+  await hostPage.getByRole('button', { name: /สลับทีมของ TON/ }).click();
+
+  // Start Team Mode game
+  await hostPage.getByRole('button', { name: /START GAME/ }).click();
+  await expect(tv.locator('.tv__clue')).toBeVisible();
+
+  // 5) Mid-Game Join: latecomer NAM tries to join, gets in-game notice, clicks JOIN NEXT ROUND
+  const late = await browser.newPage();
+  await late.goto(`/#/r/${code}`);
+  await late.getByLabel(/ชื่อ/).fill('NAM');
+  await late.getByRole('button', { name: /JOIN ROOM/ }).click();
+  await expect(late.getByRole('button', { name: /JOIN NEXT ROUND/ })).toBeVisible();
+  await late.getByRole('button', { name: /JOIN NEXT ROUND/ }).click();
+  await expect(late.locator('.board')).toBeVisible();
+
+  // Play Round 1 (MALI calls; TON, FAH, BOSS place; NAM waits for round 2)
+  const target = await pick(hostPage, 1);
+  await clue(hostPage, 1, 'ทีม');
+  await placeAt(b, target);
+  await placeAt(c, target);
+  await placeAt(d, target);
+  await expect(heading(hostPage, 'REVEAL')).toBeVisible();
+  await expect(tv.locator('.tv__target')).toBeVisible();
+
+  // Next round -> NAM is promoted and can play, or Team A/B wins -> end game & check Share Result Card!
+  const nextBtn = hostPage.getByRole('button', { name: /NEXT ROUND|FINISH/ });
+  await nextBtn.click();
+  const teamOver = hostPage.getByRole('heading', { name: /TEAM [AB]|TIE GAME|GAME OVER|WINNER/ });
+  if ((await teamOver.count()) === 0) {
+    const menu = await openMenu(hostPage);
+    await menu.getByRole('button', { name: /END GAME/ }).click();
+    await menu.getByRole('button', { name: /แตะซ้ำเพื่อจบเกม/ }).click();
+  }
+  await expect(teamOver).toBeVisible();
+  await expectSoundLayout(hostPage);
+
+  // 6) Share Result Card dialog renders PNG preview + copy text
+  await hostPage.getByRole('button', { name: /SHARE/ }).click();
+  const shareDialog = hostPage.locator('.sheet--share');
+  await expect(shareDialog).toBeVisible();
+  await expect(shareDialog.locator('.share__img')).toBeVisible();
+  await expectSoundLayout(hostPage);
+  await shareDialog.getByRole('button', { name: /BACK/ }).click();
+  await expect(shareDialog).toHaveCount(0);
+});

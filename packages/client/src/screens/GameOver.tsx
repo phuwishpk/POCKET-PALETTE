@@ -1,9 +1,11 @@
-import { cellColor, cellLabel, gridOf } from '@pocket-palette/core';
+import { cellColor, cellLabel, gridOf, teamScores } from '@pocket-palette/core';
 import type { View } from '@pocket-palette/core';
-import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { TrackStrip } from '../board/Track';
 import { t } from '../i18n';
+import { formatResultText, renderResultCard } from '../play/shareCard';
 import { awardsOf, standings } from '../play/summary';
+import type { Award } from '../play/summary';
 import { Btn } from '../ui/controls';
 import { PegSprite } from '../ui/Peg';
 import { lettersWide } from '../ui/text';
@@ -62,6 +64,98 @@ function HistorySheet({ view, onClose }: { view: View; onClose: () => void }) {
   );
 }
 
+function ShareSheet({ view, awards, onClose }: { view: View; awards: readonly Award[]; onClose: () => void }) {
+  const sheet = useRef<HTMLDialogElement>(null);
+  const [url, setUrl] = useState<string | null>(null);
+  const [blob, setBlob] = useState<Blob | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
+
+  useLayoutEffect(() => {
+    const dialog = sheet.current;
+    if (dialog && !dialog.open) dialog.showModal();
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    let objectUrl: string | null = null;
+    void renderResultCard(view, awards)
+      .then((b) => {
+        if (!alive) return;
+        objectUrl = URL.createObjectURL(b);
+        setBlob(b);
+        setUrl(objectUrl);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [view, awards]);
+
+  const copyText = async (): Promise<void> => {
+    try {
+      await navigator.clipboard.writeText(formatResultText(view, awards));
+      setStatus(t('over.share.copied'));
+    } catch {
+      /* clipboard unavailable */
+    }
+  };
+
+  const saveImage = async (): Promise<void> => {
+    if (!blob || !url) return;
+    const file = new File([blob], 'pocket-palette-result.png', { type: 'image/png' });
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function' && navigator.canShare?.({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: 'Pocket Palette' });
+        return;
+      } catch {
+        /* fallback to download */
+      }
+    }
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'pocket-palette-result.png';
+    a.click();
+    setStatus(t('over.share.saved'));
+  };
+
+  return (
+    <dialog
+      ref={sheet}
+      class="sheet sheet--share"
+      aria-labelledby="share-title"
+      onClose={onClose}
+      onClick={(e) => {
+        if (e.target === sheet.current) sheet.current?.close();
+      }}
+    >
+      <div class="sheet__box">
+        <h2 id="share-title" class="sheet__title">
+          {t('over.share.title')}
+        </h2>
+        {url && <img class="share__img" src={url} alt={t('over.share.title')} />}
+        {status && (
+          <p class="note" role="status">
+            {status}
+          </p>
+        )}
+        <div class="share__acts">
+          <button type="button" class="btn btn--solid btn--thai" disabled={!blob} onClick={() => void saveImage()}>
+            {t('over.share.save')}
+          </button>
+          <button type="button" class="btn btn--thai" onClick={() => void copyText()}>
+            {t('over.share.copy')}
+          </button>
+        </div>
+        <button type="button" class="btn" autofocus onClick={() => sheet.current?.close()}>
+          BACK
+          <span class="btn__note">{t('back')}</span>
+        </button>
+      </div>
+    </dialog>
+  );
+}
+
 /**
  * The end of a game: who won, where everybody finished, and what to do next.
  * In a room the next game is the host's to open (`waitingFor` names the host on every other device),
@@ -81,12 +175,24 @@ export function GameOver(p: {
 }) {
   const { view } = p;
   const [showHistory, setShowHistory] = useState(false);
+  const [showShare, setShowShare] = useState(false);
   const winners = view.players.filter((player) => view.winners.includes(player.id));
   const table = standings(view.players);
   const awards = awardsOf(view);
   const goal = view.settings.goal;
+  const teamsOn = view.settings.teams === 'two';
+  const tScores = teamsOn ? teamScores(view) : null;
+  const winTeam = tScores ? (tScores.A > tScores.B ? 'A' : tScores.B > tScores.A ? 'B' : null) : null;
   // Nobody to name when every winner has left the room.
-  const title = winners.length === 0 ? 'GAME OVER' : winners.length === 1 ? 'WINNER' : 'WINNERS';
+  const title = teamsOn
+    ? winTeam !== null
+      ? `TEAM ${winTeam}`
+      : 'TIE GAME'
+    : winners.length === 0
+      ? 'GAME OVER'
+      : winners.length === 1
+        ? 'WINNER'
+        : 'WINNERS';
 
   return (
     <main class="screen">
@@ -108,7 +214,9 @@ export function GameOver(p: {
               <p class="over__name" data-testid="winner" style={`--len:${Math.max(4, winners.map((player) => player.name).join(' · ').length)}`}>
                 {winners.map((player) => player.name).join(' · ')}
               </p>
-              <span class="chip chip--solid">{winners[0]!.score} PTS</span>
+              <span class="chip chip--solid">
+                {tScores ? `A ${tScores.A} · B ${tScores.B} PTS` : `${winners[0]!.score} PTS`}
+              </span>
             </div>
           )}
         </div>
@@ -164,6 +272,10 @@ export function GameOver(p: {
                   <span class="btn__note">{t('over.history', { n: view.history.length })}</span>
                 </Btn>
               )}
+              <Btn onClick={() => setShowShare(true)}>
+                SHARE
+                <span class="btn__note">{t('over.share')}</span>
+              </Btn>
               {p.onSetup && (
                 <Btn onClick={p.onSetup}>
                   NEW GAME
@@ -182,6 +294,7 @@ export function GameOver(p: {
         </div>
       </div>
       {showHistory && <HistorySheet view={view} onClose={() => setShowHistory(false)} />}
+      {showShare && <ShareSheet view={view} awards={awards} onClose={() => setShowShare(false)} />}
     </main>
   );
 }

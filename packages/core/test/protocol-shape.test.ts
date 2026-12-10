@@ -4,7 +4,7 @@ import type { Action, GameState } from '../src/index.ts';
 import { onlineLobby, place, run } from './helpers.ts';
 
 const wireShape = {
-  protocol: 3,
+  protocol: 4,
   paths: [
     'final',
     'history',
@@ -36,8 +36,10 @@ const wireShape = {
     'players[].device',
     'players[].id',
     'players[].name',
+    'players[].pending',
     'players[].score',
     'players[].shape',
+    'players[].team',
     'round',
     'round.callerId',
     'round.clues',
@@ -72,6 +74,7 @@ const wireShape = {
     'settings.palette',
     'settings.place',
     'settings.stack',
+    'settings.teams',
     'settings.timer',
     'waiting',
     'waiting.ids',

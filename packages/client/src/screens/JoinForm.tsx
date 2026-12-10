@@ -170,6 +170,8 @@ export function JoinForm(p: {
   /** Sitting down will not work for now: looking on is the way in. */
   watchFirst: boolean;
   onJoin: () => void;
+  /** Shown when the game is already running: queue to enter at the start of the next round. */
+  onJoinNextRound?: () => void;
   onWatch: (() => void) | null;
   back: string;
 }) {
@@ -204,8 +206,14 @@ export function JoinForm(p: {
             JOIN ROOM
             <span class="btn__note">{t('join.go')}</span>
           </button>
+          {p.onJoinNextRound !== undefined && (
+            <Btn kind="solid" big raised disabled={!named} onClick={p.onJoinNextRound}>
+              JOIN NEXT ROUND
+              <span class="btn__note">{t('join.nextRound')}</span>
+            </Btn>
+          )}
           {p.onWatch !== null && (
-            <Btn kind={lookOn ? 'solid' : 'line'} big={lookOn} raised={lookOn} onClick={p.onWatch}>
+            <Btn kind={lookOn && p.onJoinNextRound === undefined ? 'solid' : 'line'} big={lookOn && p.onJoinNextRound === undefined} raised={lookOn && p.onJoinNextRound === undefined} onClick={p.onWatch}>
               WATCH ONLY
               <span class="btn__note">{t('join.watch')}</span>
             </Btn>

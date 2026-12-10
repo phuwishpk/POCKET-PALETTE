@@ -1,5 +1,6 @@
 import { STOCK_ART, artProblem } from './art.ts';
 import { cellCount, gridOf, isCell } from './board.ts';
+import { dailyChallenge } from './daily.ts';
 import { checkClue, checkName, hasSharedDevice, inGame, isPaused, MAX_PLAYERS, MIN_PLAYERS, nextCaller, pending, placingN, sameName, turnOf, waiting } from './derive.ts';
 import { nextRandom, pickDistinct } from './rng.ts';
 import { isFinal, leaders, scoreRound } from './scoring.ts';
@@ -73,6 +74,18 @@ export function createGame(o: {
 // ── moving the round along ──────────────────────────────────────────────────
 
 function beginRound(s: GameState, n: number, callerId: string): GameState {
+  if (s.settings.daily !== null) {
+    const rounds = dailyChallenge(s.settings.daily);
+    const spec = rounds[Math.min(n - 1, rounds.length - 1)]!;
+    const total = cellCount(gridOf('M'));
+    const options = [spec.target, (spec.target + 1) % total, (spec.target + 2) % total];
+    return {
+      ...s,
+      settings: { ...s.settings, cart: 'M', palette: spec.palette },
+      phase: 'clue1',
+      round: { n, callerId, resumeId: null, options, target: spec.target, clues: [], pegs: [], done: [], void: false, gains: null },
+    };
+  }
   const draw = pickDistinct(s.seed, cellCount(gridOf(s.settings.cart)), 3);
   return {
     ...s,

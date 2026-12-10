@@ -68,6 +68,7 @@ const wireShape = {
     'settings.caller',
     'settings.cart',
     'settings.clues',
+    'settings.daily',
     'settings.far',
     'settings.goal',
     'settings.near',

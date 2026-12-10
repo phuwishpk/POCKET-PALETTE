@@ -2819,8 +2819,9 @@ button.roster__row {
 }
 .desk__head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 8px 12px;
 }
 .desk__name {
   display: flex;
@@ -3644,6 +3645,12 @@ button.roster__row {
   font-size: clamp(36px, 9vw, 54px);
   font-weight: 700;
   text-shadow: 4px 4px 0 var(--leaf);
+}
+.daily__rrows {
+  padding: 0 12px;
+  max-width: 680px;
+  width: 100%;
+  margin: 0 auto;
 }
 @media (min-width: 900px) {
   .page--split .rows {

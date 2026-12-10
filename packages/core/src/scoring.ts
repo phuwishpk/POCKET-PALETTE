@@ -49,8 +49,11 @@ export function leaders(s: GameState): string[] {
   return s.players.filter((p) => p.score === top).map((p) => p.id);
 }
 
-/** The standings end the game: somebody (or one team) reached GOAL and leads alone. */
+/** The standings end the game: somebody (or one team) reached GOAL and leads alone, or all 5 daily rounds finished. */
 export function isFinal(s: GameState): boolean {
+  if (s.settings.daily !== null) {
+    return s.round !== null && s.round.n >= 5;
+  }
   if (s.settings.teams === 'two') {
     const { A, B } = teamScores(s);
     return A !== B && Math.max(A, B) >= s.settings.goal;

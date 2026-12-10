@@ -1,5 +1,6 @@
 import { PALETTES, PRESETS, RULE_PRESETS, cellColor, cellOf, gridOf, presetOf } from '@pocket-palette/core';
 import type { Mode, Preset, Settings } from '@pocket-palette/core';
+import { todayKey } from '../daily/store';
 import { t } from '../i18n';
 import { to } from '../router';
 import { Btn, RingDiagram, Row, ScreenHeader, Segmented, Stepper } from '../ui/controls';
@@ -13,7 +14,7 @@ import { GoalCard } from '../ui/GoalCard';
 export function Rules(p: { settings: Settings; mode: Mode; onChange: (patch: Partial<Settings>) => void; back: string; readOnly?: boolean; shared?: boolean }) {
   const { settings, mode, onChange, back } = p;
   const locked = p.readOnly === true;
-  const { bull, near, far, caller, clues, place, stack, timer, cart, palette, teams } = settings;
+  const { bull, near, far, caller, clues, place, stack, timer, cart, palette, teams, daily } = settings;
   const local = mode === 'local';
   const shared = p.shared === true;
   const note = local ? t('rules.local') : shared ? t('rules.shared') : place === 'together' ? t('rules.together') : null;
@@ -46,6 +47,18 @@ export function Rules(p: { settings: Settings; mode: Mode; onChange: (patch: Par
                 options={PRESETS.map((value) => ({ value, text: t(`rules.preset.${value}`), thai: true }))}
                 onPick={(value) => onChange(RULE_PRESETS[value])}
               />
+              <Row label="DAILY" hint={t('rules.daily')}>
+                <Segmented
+                  label={t('rules.daily')}
+                  value={daily !== null ? 'on' : 'off'}
+                  disabled={locked}
+                  options={[
+                    { value: 'off', text: t('rules.daily.off'), thai: true },
+                    { value: 'on', text: t('rules.daily.on'), thai: true },
+                  ]}
+                  onPick={(value) => onChange({ daily: value === 'on' ? todayKey() : null })}
+                />
+              </Row>
             </section>
 
             <GoalCard goal={settings.goal} hint={t('goal.hint.rules')} locked={locked} onChange={(goal) => onChange({ goal })} />

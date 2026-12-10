@@ -198,7 +198,8 @@ export function Lobby({ code, view, online }: { code: string; view: View; online
               <span class="linkrow__text">
                 <span class="linkrow__tag">RULES</span>
                 <span class="linkrow__value">
-                  GOAL {s.goal} · {s.bull}/{s.near}/{s.far} · CART {s.cart}
+                  {s.daily !== null ? `DAILY 5R · ` : `GOAL ${s.goal} · `}
+                  {s.bull}/{s.near}/{s.far} · CART {s.cart}
                 </span>
                 <span class="linkrow__also">
                   {t(`stack.${s.stack}`)} · {t(`rules.place.${s.place}`)}

@@ -23,6 +23,8 @@ export interface Settings {
   palette: Palette;
   /** Team mode: solo ('off') or two teams ('two'). */
   teams: 'off' | 'two';
+  /** Daily 5-round challenge date (`YYYY-MM-DD`), or null for normal play. */
+  daily: string | null;
   /** Clues (and pegs per guesser) per round. */
   clues: 1 | 2;
   place: 'turns' | 'together';

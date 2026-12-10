@@ -1119,3 +1119,68 @@ test('v3 features: daily palette, rule presets, wardrobe & code, tv mode, mid-ga
   await shareDialog.getByRole('button', { name: /BACK/ }).click();
   await expect(shareDialog).toHaveCount(0);
 });
+
+test('daily multiplayer: Pass & Play (2 players on 1 device) and Online Daily room (5 rounds with scoring)', async ({ browser }) => {
+  // 1) Daily Pass & Play: 2 players on 1 device play round 1 & verify scoring + layout
+  const p = await browser.newPage();
+  await p.goto('/#/daily');
+  await p.getByRole('button', { name: /เครื่องเดียว/ }).click();
+  await expectSoundLayout(p);
+  // Lower count from 4 -> 2 for quick test
+  const dec = p.getByRole('group', { name: /จำนวนผู้เล่น/ }).getByRole('button', { name: /^ลด/ });
+  await dec.click();
+  await dec.click();
+  await p.getByRole('button', { name: /START DAILY/ }).click();
+  for (let r = 1; r <= 5; r++) {
+    await p.getByRole('button', { name: /READY/ }).click();
+    // Player 1 places
+    await cell(p, 'C5').click();
+    await p.getByRole('button', { name: /PLACE/ }).click();
+    // Player 2 places (secret turn, Player 1's peg hidden)
+    await cell(p, 'D6').click();
+    await p.getByRole('button', { name: /PLACE/ }).click();
+    // Reveal shows both players' rows & scores
+    await expect(p.locator('.daily__rrows .rrow')).toHaveCount(2);
+    await p.getByRole('button', { name: r < 5 ? /NEXT/ : /FINISH/ }).click();
+  }
+  await expect(p.locator('.daily__score')).toBeVisible();
+  await expectSoundLayout(p);
+
+  // 2) Daily Online Room: create a Daily room from /#/daily -> lands in Lobby with DAILY 5R!
+  await p.getByRole('button', { name: /PLAY AGAIN/ }).click();
+  await p.getByRole('button', { name: /ออนไลน์/ }).click();
+  await p.getByLabel(/ชื่อ/).fill('MALI');
+  await p.getByRole('button', { name: /CREATE DAILY ROOM/ }).click();
+  await expect(heading(p, 'LOBBY')).toBeVisible();
+  await expect(p.locator('.lobby__rules')).toContainText('DAILY 5R');
+
+  // Two more online players join (3 minimum for Link Play) and start a Daily 5-round game
+  const code = p.url().match(/#\/r\/([A-Z0-9]+)/i)?.[1] ?? '';
+  expect(code).toMatch(/^[A-Z0-9]{4,}$/i);
+  const p2 = await browser.newPage();
+  await p2.goto(`/#/r/${code}`);
+  await p2.getByLabel(/ชื่อ/).fill('TON');
+  await p2.getByRole('button', { name: /JOIN/ }).click();
+  await expect(heading(p2, 'LOBBY')).toBeVisible();
+  const p3 = await browser.newPage();
+  await p3.goto(`/#/r/${code}`);
+  await p3.getByLabel(/ชื่อ/).fill('FAH');
+  await p3.getByRole('button', { name: /JOIN/ }).click();
+  await expect(heading(p3, 'LOBBY')).toBeVisible();
+  await p.getByRole('button', { name: /START/ }).click();
+  // Daily Online skips pick and goes straight to clue1 (caller desk on host, board on guesser)
+  await expect(p.getByRole('button', { name: /ส่งคำใบ้/ })).toBeVisible();
+  await expect(p2.locator('.board')).toBeVisible();
+  await expectSoundLayout(p);
+  await expectSoundLayout(p2);
+  // Play Round 1 with real clue + placements -> Reveal with scoring
+  await clue(p, 1, 'ประจำวัน');
+  await placeAt(p2, 'G8');
+  await placeAt(p3, 'G9');
+  await expect(heading(p, 'REVEAL')).toBeVisible();
+  await expect(heading(p2, 'REVEAL')).toBeVisible();
+  await expectSoundLayout(p);
+  await p3.close();
+  await p2.close();
+  await p.close();
+});

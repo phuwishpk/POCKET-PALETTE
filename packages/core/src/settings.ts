@@ -5,6 +5,7 @@ export const DEFAULT_SETTINGS: Settings = Object.freeze({
   cart: 'M',
   palette: 'classic',
   teams: 'off',
+  daily: null,
   clues: 2,
   place: 'turns',
   stack: 'allow',
@@ -63,12 +64,17 @@ const int = (value: unknown, fallback: number): number =>
 
 const clamp = (value: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, value));
 
+const DAILY_RE = /^\d{4}-\d{2}-\d{2}$/;
+const readDaily = (value: unknown, fallback: string | null): string | null =>
+  value === null ? null : typeof value === 'string' && DAILY_RE.test(value) ? value : fallback;
+
 /**
  * Merge `patch` into `base` and enforce every rule the settings must obey.
  * `patch` may come straight off the wire: wrong types fall back to `base`.
  */
 export function normalizeSettings(patch: Partial<Settings>, base: Settings, mode: Mode, shared = false): Settings {
   const p: Record<string, unknown> = patch !== null && typeof patch === 'object' ? (patch as Record<string, unknown>) : {};
+  const daily = readDaily(p.daily, base.daily);
 
   // One shared device (or a room where a device holds more than one seat): always turn by turn.
   // Placing together is a hidden race, so neither shared screens nor "forbid" could keep pegs secret.
@@ -83,9 +89,10 @@ export function normalizeSettings(patch: Partial<Settings>, base: Settings, mode
   const goal = clamp(Math.round(rawGoal / GOAL_STEP) * GOAL_STEP, GOAL_MIN, GOAL_MAX);
 
   return {
-    cart: oneOf(p.cart, ['S', 'M'] as const, base.cart),
+    cart: daily !== null ? 'M' : oneOf(p.cart, ['S', 'M'] as const, base.cart),
     palette: oneOf(p.palette, PALETTES, base.palette),
     teams: oneOf(p.teams, ['off', 'two'] as const, base.teams),
+    daily,
     clues: oneOf(p.clues, [1, 2] as const, base.clues),
     place,
     stack,

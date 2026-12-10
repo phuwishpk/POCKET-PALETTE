@@ -51,8 +51,9 @@ const roomOf = (page: Page): string => new URL(page.url()).hash;
 test('for the second clue the caller has the whole board: the target marked, and every first peg however far it landed', async ({ browser }) => {
   const [a, b, c] = (await startedRoom(browser, 3, NO_CLOCK, quiet)) as [Page, Page, Page];
   const target = await pick(a);
-  // Before any peg there is nothing to compare with: the close-up of the target is enough.
-  await expect(a.locator('.desk .window')).toHaveCount(1);
+  // Even on the first clue the caller sees the whole board with the target marked.
+  await expect(a.locator('.desk .board')).toHaveCount(1);
+  await expect(a.locator('.desk .board .ring--bull')).toBeVisible();
   await clue(a, 1, 'ทะเล');
   const far = farFrom(target);
   await placeAt(b, far);

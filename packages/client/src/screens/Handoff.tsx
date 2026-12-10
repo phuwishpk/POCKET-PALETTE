@@ -6,7 +6,7 @@ import type { BoardPeg } from '../board/Board';
 import { lastOrient } from '../board/orient';
 import { t } from '../i18n';
 import { prefs } from '../prefs';
-import { Btn, Chip } from '../ui/controls';
+import { Btn, Chip, Segmented } from '../ui/controls';
 import { useMedia } from '../ui/hooks';
 import { PegSprite } from '../ui/Peg';
 import { GameMenu, MenuButton } from './GameMenu';
@@ -45,8 +45,9 @@ export function Handoff(p: {
   const [text, setText] = useState('');
   const [sent, setSent] = useState(false);
   const [menu, setMenu] = useState(false);
-  /** On a phone the whole board is small: it lies flat, so that its far cells are not smaller still. */
   const narrow = useMedia('(max-width: 599px)');
+  const [viewMode, setViewMode] = useState<'3d' | '2d' | null>(null);
+  const flat = viewMode === null ? prefs.value.flat || narrow : viewMode === '2d';
   const inRoom = p.room !== undefined;
 
   const old = useRef(true);
@@ -95,16 +96,23 @@ export function Handoff(p: {
   const hidden: number[] = picking ? (p.secret.round?.options ?? []) : target === null ? [] : [target];
   const slots = picking ? [0, 1, 2] : [0];
 
-  /** The second clue answers the first pegs: the caller needs to see where they stand. */
-  const map = p.step === 'clue2';
+  /** Show the whole board on pick, clue 1, and clue 2 (candidate/target markers only appear while `peek` is held). */
+  const map = true;
   const players = new Map(p.view.players.map((player) => [player.id, player]));
   const pegs: BoardPeg[] = [];
-  if (map) {
+  if (picking) {
+    if (peek) {
+      hidden.forEach((cell, i) => {
+        pegs.push({ key: `opt-${i}`, shape: 'orb', art: null, cell, ghost: pick !== null && pick !== i, tag: String(i + 1) });
+      });
+    }
+  } else {
     for (const peg of round.pegs) {
       const by = players.get(peg.playerId);
       if (by) pegs.push({ key: `${peg.playerId}:${peg.n}`, shape: by.shape, art: by.art, cell: peg.cell });
     }
   }
+  const boardRings = !peek ? null : picking ? (pick !== null ? (hidden[pick] ?? null) : null) : target;
 
   const cover = (): void => setPeek(false);
   const go = (): void => {
@@ -153,10 +161,21 @@ export function Handoff(p: {
 
         <div class="hand__do">
           <section class="card card--raised">
-            <h2 class="card__title">{picking ? t('hand.options') : map ? t('hand.target.map') : t('hand.target')}</h2>
+            <div class="hand__cardhead">
+              <h2 class="card__title">{picking ? t('hand.options') : map ? t('hand.target.map') : t('hand.target')}</h2>
+              <Segmented
+                label={t('view.label')}
+                value={flat ? '2d' : '3d'}
+                options={[
+                  { value: '3d', text: '3D' },
+                  { value: '2d', text: '2D' },
+                ]}
+                onPick={setViewMode}
+              />
+            </div>
             {map && (
               <div class="hand__board">
-                <Board grid={grid} palette={palette} pegs={pegs} aim={null} canAim={false} onAim={() => {}} flat={prefs.value.flat || narrow} rings={peek ? target : null} track={null} prefer={lastOrient()} />
+                <Board grid={grid} palette={palette} pegs={pegs} aim={boardRings} canAim={false} onAim={() => {}} flat={flat} rings={boardRings} track={null} prefer={lastOrient()} />
               </div>
             )}
             <div class="hand__peek">

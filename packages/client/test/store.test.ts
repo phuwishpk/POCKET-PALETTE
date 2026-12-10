@@ -260,3 +260,20 @@ test('there is nothing to play again without a game', () => {
   expect(game.value).toBeNull();
   expect(localStorage.getItem(SAVE_KEY)).toBeNull();
 });
+
+test('Pass & Play supports Team Mode: team selection, validation (>=4 and both A & B), and team game start', () => {
+  patchSettings({ teams: 'two' });
+  patchSetup({ count: 3 });
+  expect(setupProblem(setup.value)).toBe('teams');
+  expect(startGame(1)).toBe(false);
+
+  patchSetup({ count: 4, teams: ['A', 'A', 'A', 'A', 'A', 'B', 'A', 'B'] });
+  expect(setupProblem(setup.value)).toBe('teams');
+  expect(startGame(1)).toBe(false);
+
+  patchSetup({ count: 4, teams: ['A', 'A', 'B', 'B', 'A', 'B', 'A', 'B'] });
+  expect(setupProblem(setup.value)).toBeNull();
+  expect(startGame(1)).toBe(true);
+  expect(game.value!.settings.teams).toBe('two');
+  expect(game.value!.players.map((p) => p.team)).toEqual(['A', 'A', 'B', 'B']);
+});

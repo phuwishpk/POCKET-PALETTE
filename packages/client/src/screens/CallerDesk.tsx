@@ -5,10 +5,9 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { Board } from '../board/Board';
 import type { BoardPeg } from '../board/Board';
 import { lastOrient } from '../board/orient';
-import { TargetWindow } from '../board/Window';
 import { t } from '../i18n';
 import { prefs } from '../prefs';
-import { Btn, Chip } from '../ui/controls';
+import { Btn, Chip, Segmented } from '../ui/controls';
 import { useMedia } from '../ui/hooks';
 import { GameMenu, MenuButton } from './GameMenu';
 import type { HostActs } from './GameMenu';
@@ -44,9 +43,9 @@ export function CallerDesk(p: {
   /** Sent, and not answered yet: the same thing is not sent twice. */
   const [sent, setSent] = useState(false);
   const [menu, setMenu] = useState(false);
-  const upright = useMedia('(orientation: portrait)');
-  /** On a phone the whole board is small: it lies flat, so that its far cells are not smaller still. */
   const narrow = useMedia('(max-width: 599px)');
+  const [viewMode, setViewMode] = useState<'3d' | '2d' | null>(null);
+  const flat = viewMode === null ? prefs.value.flat || narrow : viewMode === '2d';
 
   // A refusal that was already there when this step began is about something else.
   const old = useRef(true);
@@ -92,9 +91,15 @@ export function CallerDesk(p: {
 
   const players = new Map(view.players.map((player) => [player.id, player]));
   const pegs: BoardPeg[] = [];
-  for (const peg of round.pegs) {
-    const by = players.get(peg.playerId);
-    if (by) pegs.push({ key: `${peg.playerId}:${peg.n}`, shape: by.shape, art: by.art, cell: peg.cell });
+  if (picking) {
+    options.forEach((cell, i) => {
+      pegs.push({ key: `opt-${i}`, shape: 'orb', art: null, cell, ghost: pick !== null && pick !== i, tag: String(i + 1) });
+    });
+  } else {
+    for (const peg of round.pegs) {
+      const by = players.get(peg.playerId);
+      if (by) pegs.push({ key: `${peg.playerId}:${peg.n}`, shape: by.shape, art: by.art, cell: peg.cell });
+    }
   }
 
   const end = (
@@ -112,6 +117,15 @@ export function CallerDesk(p: {
         <h1 class="desk__title">CALLER</h1>
         <span class="head__sub">{t('desk.sub', { n: round.n })}</span>
       </div>
+      <Segmented
+        label={t('view.label')}
+        value={flat ? '2d' : '3d'}
+        options={[
+          { value: '3d', text: '3D' },
+          { value: '2d', text: '2D' },
+        ]}
+        onPick={setViewMode}
+      />
       {seconds !== null && p.deadline !== null && <Countdown key={view.waiting?.key} deadline={p.deadline} total={seconds} />}
     </div>
   );
@@ -119,7 +133,7 @@ export function CallerDesk(p: {
   return (
     <main class="screen">
       <form
-        class={`page desk desk--${picking ? 'pick' : 'clue'}${!picking && n === 2 ? ' desk--map' : ''}`}
+        class={`page desk desk--${picking ? 'pick' : 'clue'} desk--map`}
         onSubmit={(e) => {
           e.preventDefault();
           if (!picking) send();
@@ -141,6 +155,22 @@ export function CallerDesk(p: {
             <div class="desk__show">
               {head}
               <p class="desk__lead">{t('desk.pick')}</p>
+              {options.length > 0 && (
+                <div class="desk__board">
+                  <Board
+                    grid={grid}
+                    palette={palette}
+                    pegs={pegs}
+                    aim={pick !== null ? (options[pick] ?? null) : null}
+                    canAim={false}
+                    onAim={() => {}}
+                    flat={flat}
+                    rings={pick !== null ? (options[pick] ?? null) : null}
+                    track={null}
+                    prefer={lastOrient()}
+                  />
+                </div>
+              )}
             </div>
             <div class="desk__do">
               <div class="options" role="group" aria-label={t('hand.options')}>
@@ -199,21 +229,9 @@ export function CallerDesk(p: {
                       ) : null}
                     </div>
                   </section>
-                  {n === 2 ? (
-                    <div class="desk__board">
-                      <Board grid={grid} palette={palette} pegs={pegs} aim={null} canAim={false} onAim={() => {}} flat={prefs.value.flat || narrow} rings={target} track={null} prefer={lastOrient()} />
-                    </div>
-                  ) : (
-                    <TargetWindow
-                      grid={grid}
-                      palette={palette}
-                      orient={lastOrient() ?? (upright ? 'port' : 'land')}
-                      target={target}
-                      pegs={pegs}
-                      flat={prefs.value.flat}
-                      label={t('desk.window', { label: cellLabel(grid, target) })}
-                    />
-                  )}
+                  <div class="desk__board">
+                    <Board grid={grid} palette={palette} pegs={pegs} aim={target} canAim={false} onAim={() => {}} flat={flat} rings={target} track={null} prefer={lastOrient()} />
+                  </div>
                 </>
               )}
             </div>

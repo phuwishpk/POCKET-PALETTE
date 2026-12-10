@@ -20,7 +20,7 @@ import {
   sameName,
   viewFor,
 } from '@pocket-palette/core';
-import type { Action, ErrorCode, GameState, Settings, Shape, View } from '@pocket-palette/core';
+import type { Action, ErrorCode, GameState, Settings, Shape, Team, View } from '@pocket-palette/core';
 import { readJSON, removeKey, writeJSON } from '../prefs';
 
 export const SAVE_KEY = 'pp.local.v1';
@@ -44,10 +44,13 @@ export interface SetupDraft {
   shapes: Shape[];
   /** Each seat's own drawing, or null for the stock head. */
   arts: (string | null)[];
+  /** Each seat's team assignment when Team Mode is enabled. */
+  teams: Team[];
   settings: Settings;
 }
 
 export type NameProblem = 'blank' | 'duplicate';
+export type SetupProblem = NameProblem | 'teams';
 
 const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
@@ -63,6 +66,7 @@ export function freshSetup(): SetupDraft {
     names: [...DEFAULT_NAMES],
     shapes: [...SHAPES],
     arts: SHAPES.map(() => null),
+    teams: SHAPES.map((_, i) => (i % 2 === 0 ? 'A' : 'B')),
     settings: normalizeSettings({}, DEFAULT_SETTINGS, 'local'),
   };
 }
@@ -93,8 +97,11 @@ export function loadSetup(raw: unknown): SetupDraft {
     arts.push(artProblem(art, shape, taken) === null && art !== STOCK_ART[shape] ? (art as string) : null);
   }
 
+  const rawTeams: unknown[] = Array.isArray(raw.teams) ? raw.teams : [];
+  const teams: Team[] = fresh.teams.map((fallback, i) => (rawTeams[i] === 'A' || rawTeams[i] === 'B' ? (rawTeams[i] as Team) : fallback));
+
   const settings = normalizeSettings(isRecord(raw.settings) ? raw.settings : {}, DEFAULT_SETTINGS, 'local');
-  return { count, names, shapes: [...shapes], arts, settings };
+  return { count, names, shapes: [...shapes], arts, teams, settings };
 }
 
 export const setup: Signal<SetupDraft> = signal(loadSetup(stored(SETUP_KEY)));
@@ -144,9 +151,16 @@ export function seatProblems(d: SetupDraft): (NameProblem | null)[] {
 }
 
 /** Why the game cannot start yet, or null when it can. */
-export function setupProblem(d: SetupDraft): NameProblem | null {
+export function setupProblem(d: SetupDraft): SetupProblem | null {
   const problems = seatProblems(d);
-  return problems.includes('blank') ? 'blank' : problems.includes('duplicate') ? 'duplicate' : null;
+  if (problems.includes('blank')) return 'blank';
+  if (problems.includes('duplicate')) return 'duplicate';
+  if (d.settings.teams === 'two') {
+    if (d.count < 4) return 'teams';
+    const active = d.teams.slice(0, d.count);
+    if (!active.includes('A') || !active.includes('B')) return 'teams';
+  }
+  return null;
 }
 
 // ── the game in progress ────────────────────────────────────────────────────
@@ -191,7 +205,12 @@ export const HOST = 'p1';
 export function startGame(seed: number = randomSeed()): boolean {
   const d = setup.value;
   if (setupProblem(d) !== null) return false;
-  const players = d.names.slice(0, d.count).map((name, i) => ({ name, shape: d.shapes[i], art: d.arts[i] }));
+  const players = d.names.slice(0, d.count).map((name, i) => ({
+    name,
+    shape: d.shapes[i],
+    art: d.arts[i],
+    team: d.settings.teams === 'two' ? d.teams[i] : null,
+  }));
   const started = apply(createGame({ mode: 'local', seed, settings: d.settings, players }), { type: 'start', by: HOST });
   if (!started.ok) return false;
   commit(started.state);

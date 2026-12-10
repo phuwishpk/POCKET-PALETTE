@@ -1005,8 +1005,32 @@
 .hand__board > .board,
 .desk__board > .board {
   height: calc(50cqw + 50px);
-  min-height: 150px;
-  max-height: 46dvh;
+  min-height: 124px;
+  max-height: 38dvh;
+}
+.hand--map {
+  gap: 8px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+.hand__cardhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.hand--map .hand__board > .board {
+  height: min(calc(50cqw + 20px), 19dvh);
+  min-height: 108px;
+  max-height: 19dvh;
+}
+@media (min-width: 600px) and (max-width: 899px) and (max-height: 519px) {
+  .desk__board > .board,
+  .hand__board > .board {
+    height: 170px;
+    min-height: 120px;
+    max-height: 44dvh;
+  }
 }
 /* On the desk the board stands in the middle of whatever height is left over. */
 .desk__board {
@@ -3574,5 +3598,22 @@ button.roster__row {
   .home--full .menu__item {
     min-height: 44px;
     padding: 6px 12px;
+  }
+}
+@media (min-width: 900px) and (max-height: 820px) {
+  .page--split {
+    gap: 8px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+  .page--split .card {
+    padding: 8px 12px;
+    gap: 4px;
+  }
+  .page--split .rows {
+    gap: 3px;
+  }
+  .page--split .rows .row__hint {
+    display: none;
   }
 }

@@ -1,7 +1,7 @@
 import { MAX_PLAYERS, MIN_PLAYERS, SHAPES, checkName } from '@pocket-palette/core';
 import { useState } from 'preact/hooks';
 import { t } from '../i18n';
-import { clipName, game, patchSettings, patchSetup, seatProblems, setup, startGame } from '../local/store';
+import { clipName, game, patchSettings, patchSetup, seatProblems, setup, setupProblem, startGame } from '../local/store';
 import { go, to } from '../router';
 import { Arrow, Btn, Row, ScreenHeader, Stepper } from '../ui/controls';
 import { GoalCard } from '../ui/GoalCard';
@@ -10,9 +10,10 @@ import { PegSprite } from '../ui/Peg';
 /** Who plays and to how many points, before a game on one shared device. */
 export function PassSetup() {
   const draft = setup.value;
-  const { count, names, shapes, arts, settings } = draft;
+  const { count, names, shapes, arts, teams, settings } = draft;
   const problems = seatProblems(draft);
-  const problem = problems.includes('blank') ? 'blank' : problems.includes('duplicate') ? 'duplicate' : null;
+  const problem = setupProblem(draft);
+  const teamsOn = settings.teams === 'two';
   const unfinished = game.value !== null && game.value.phase !== 'gameover';
 
   const rename = (seat: number, input: HTMLInputElement): void => {
@@ -84,6 +85,16 @@ export function PassSetup() {
                       if (e.key === 'Enter') e.currentTarget.blur();
                     }}
                   />
+                  {teamsOn && (
+                    <button
+                      type="button"
+                      class={`lseat__team lseat__team--${teams[seat]}`}
+                      aria-label={t('lobby.team.swap', { name: checkName(names[seat]) ?? t('setup.seat', { n: seat + 1 }) })}
+                      onClick={() => patchSetup({ teams: teams.map((old, i) => (i === seat ? (old === 'A' ? 'B' : 'A') : old)) })}
+                    >
+                      {teams[seat]}
+                    </button>
+                  )}
                 </li>
               ) : (
                 <li class="seat seat--empty" key={seat}>
@@ -99,6 +110,7 @@ export function PassSetup() {
             <span class="linkrow__tag">RULES</span>
             <span class="linkrow__value">
               {settings.bull}/{settings.near}/{settings.far} · CART {settings.cart}
+              {teamsOn ? ' · 2 TEAMS' : ''}
             </span>
           </span>
           <span class="linkrow__more">
@@ -110,7 +122,7 @@ export function PassSetup() {
         <div class="page__end page__end--fill">
           {problem !== null ? (
             <p class="note note--alert" role="status">
-              {t(`setup.${problem}`)}
+              {t(problem === 'teams' ? 'lobby.team.need' : `setup.${problem}`)}
             </p>
           ) : (
             unfinished && (

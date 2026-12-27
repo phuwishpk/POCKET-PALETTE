@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { viewFor } from '../src/index.ts';
+import { turnOf, viewFor, waiting } from '../src/index.ts';
 import type { Action } from '../src/index.ts';
 import { err, localGame, onlineGame, onlineToPlace1, place, run, toPlace1 } from './helpers.ts';
 
@@ -67,4 +67,44 @@ test('the wait is the same before and after a peg is taken back, so the clock ru
   const back = run(s, unplace('b'));
   expect(viewFor(back, 'b').waiting).toEqual({ key: '1:place1:*', kind: 'place', ids: ['b', 'c', 'd'], seconds: 30 });
   expect(viewFor(s, 'b').waiting!.key).toBe('1:place1:*');
+});
+
+test('together on one shared device: passed round in turn, and no peg is shown until the phase is closed', () => {
+  let s = toPlace1(localGame(4, { place: 'together' }));
+  const shown = () => viewFor(s, null).round!;
+  expect(turnOf(s)).toBe('p2');
+  expect(waiting(s)).toEqual({ key: '1:place1:p2', kind: 'place', ids: ['p2'], seconds: 30 });
+  expect(err(s, place('p3', 5))).toBe('not-your-turn');
+
+  s = run(s, place('p2', 5));
+  expect(shown()).toMatchObject({ pegs: [], done: ['p2'], turnId: 'p3' });
+  // Out of time passes over one player, not the whole table.
+  s = run(s, { type: 'timeout', key: '1:place1:p3' });
+  expect(turnOf(s)).toBe('p4');
+  // The way back is "undo", as in any game on one device.
+  expect(err(s, { type: 'unplace', playerId: 'p2' })).toBe('bad-phase');
+  s = run(s, { type: 'undo' }, place('p3', 5), place('p4', 6));
+  expect(shown().pegs).toEqual([]);
+
+  s = run(s, { type: 'next', by: 'p1' });
+  expect(s.phase).toBe('clue2');
+  expect(shown().pegs).toHaveLength(3);
+  s = run(s, { type: 'submitClue', playerId: 'p1', text: '' }, place('p2', 9));
+  expect(shown().pegs.map((peg) => peg.n)).toEqual([1, 1, 1]);
+});
+
+test('one shared device can forbid sharing a cell, in turn or together', () => {
+  for (const how of ['turns', 'together'] as const) {
+    const s = run(toPlace1(localGame(4, { place: how, stack: 'forbid' })), place('p2', 5));
+    expect(err(s, place('p3', 5)), how).toBe('cell-taken');
+    expect(err(s, place('p3', 6)), how).toBeNull();
+  }
+});
+
+test('together, a device that seats several shows none of their pegs: they all look at it', () => {
+  let s = run(secret(), place('b', 5));
+  expect(viewFor(s, ['b']).round!.pegs).toEqual([{ playerId: 'b', n: 1, cell: 5 }]);
+  expect(viewFor(s, ['b', 'c']).round!.pegs).toEqual([]);
+  s = run(s, place('c', 6), place('d', 7));
+  expect(viewFor(s, ['b', 'c']).round!.pegs).toHaveLength(3);
 });

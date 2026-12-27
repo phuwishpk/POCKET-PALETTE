@@ -4,7 +4,7 @@ import type { Action, GameState } from '../src/index.ts';
 import { onlineLobby, place, run } from './helpers.ts';
 
 const wireShape = {
-  protocol: 4,
+  protocol: 5,
   paths: [
     'final',
     'history',

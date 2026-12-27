@@ -1,7 +1,7 @@
 import { apply, cellOf, createGame, gridOf } from '../src/index.ts';
 import type { Action, ErrorCode, GameState, Settings } from '../src/index.ts';
 
-export const NAMES = ['MALI', 'TON', 'FAH', 'BOSS', 'NAM', 'JAY', 'PIM', 'KAO'];
+export const NAMES = ['MALI', 'TON', 'FAH', 'BOSS', 'NAM', 'JAY', 'PIM', 'KAO', 'ARM', 'MINT'];
 
 /** Apply actions in order; any rejection fails the test with the reason. */
 export function run(s: GameState, ...actions: Action[]): GameState {
@@ -28,7 +28,7 @@ export function localGame(n: number, settings?: Partial<Settings>): GameState {
 /** An online room still in the lobby: players a, b, c... (names from NAMES), host `a`. */
 export function onlineLobby(n: number, settings?: Partial<Settings>): GameState {
   let s = createGame({ mode: 'online', seed: 1 });
-  for (let i = 0; i < n; i++) s = run(s, { type: 'join', playerId: 'abcdefgh'[i], name: NAMES[i] });
+  for (let i = 0; i < n; i++) s = run(s, { type: 'join', playerId: 'abcdefghij'[i], name: NAMES[i] });
   return settings ? run(s, { type: 'setSettings', by: 'a', settings }) : s;
 }
 

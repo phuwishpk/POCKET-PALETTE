@@ -7,20 +7,19 @@ import { Btn, RingDiagram, Row, ScreenHeader, Segmented, Stepper } from '../ui/c
 import { GoalCard } from '../ui/GoalCard';
 
 /**
- * Every rule that can be changed. The screen only proposes: `onChange` owns the settings and may
- * correct them (one shared device always places in turn; placing together always allows sharing a cell).
+ * Every rule that can be changed, in every kind of game. The screen only proposes: `onChange` owns the settings.
  * `readOnly`: the rules are someone else's to set, and are only shown.
+ * `shared`: some players in the room sit at one device.
  */
 export function Rules(p: { settings: Settings; mode: Mode; onChange: (patch: Partial<Settings>) => void; back: string; readOnly?: boolean; shared?: boolean }) {
   const { settings, mode, onChange, back } = p;
   const locked = p.readOnly === true;
   const { bull, near, far, caller, clues, place, stack, timer, cart, palette, teams, daily } = settings;
-  const local = mode === 'local';
-  const shared = p.shared === true;
-  const note = local ? t('rules.local') : shared ? t('rules.shared') : place === 'together' ? t('rules.together') : null;
+  /** What placing together comes to, where that is not plain from its name. */
+  const notes = place === 'together' ? [...(mode === 'local' || p.shared === true ? ['rules.secret'] : []), ...(stack === 'forbid' ? ['rules.race'] : [])] : [];
   const previewGrid = gridOf('M');
   const previewCells = [1, 5, 9, 13, 17, 21].map((col) => cellOf(previewGrid, col, 5));
-  const currentPreset = presetOf(settings, mode, shared);
+  const currentPreset = presetOf(settings);
 
   return (
     <main class="screen">
@@ -116,7 +115,7 @@ export function Rules(p: { settings: Settings; mode: Mode; onChange: (patch: Par
                 <Segmented
                   label={t('rules.place')}
                   value={place}
-                  disabled={locked || local || shared}
+                  disabled={locked}
                   options={[
                     { value: 'turns', text: t('rules.place.turns'), thai: true },
                     { value: 'together', text: t('rules.place.together'), thai: true },
@@ -128,7 +127,7 @@ export function Rules(p: { settings: Settings; mode: Mode; onChange: (patch: Par
                 <Segmented
                   label={t('rules.stack')}
                   value={stack}
-                  disabled={locked || local || place === 'together'}
+                  disabled={locked}
                   options={[
                     { value: 'allow', text: t('rules.stack.allow'), thai: true },
                     { value: 'forbid', text: t('rules.stack.forbid'), thai: true },
@@ -196,7 +195,11 @@ export function Rules(p: { settings: Settings; mode: Mode; onChange: (patch: Par
               </div>
             </section>
 
-            {note !== null && <p class="note">{note}</p>}
+            {notes.map((key) => (
+              <p class="note" key={key}>
+                {t(key)}
+              </p>
+            ))}
           </div>
         </div>
 

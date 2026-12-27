@@ -27,23 +27,34 @@ export const jingleFor = (was: Phase | null, now: Phase): Sfx | null =>
 
 let ctx: AudioContext | null = null;
 
+/** Shared AudioContext for both SFX and 8-bit BGM. Resumes on iOS Safari 'suspended' or 'interrupted'. */
+export function getAudioContext(): AudioContext | null {
+  try {
+    if (typeof AudioContext === 'undefined') return null;
+    ctx ??= new AudioContext();
+    const state: string = ctx.state;
+    if (state === 'suspended' || state === 'interrupted') void ctx.resume();
+    return ctx;
+  } catch {
+    return null;
+  }
+}
+
 /** Play a sound effect. Silent when sound is off or the browser has no Web Audio. */
 export function sfx(kind: Sfx): void {
   if (!prefs.peek().sound) return;
   try {
-    ctx ??= new AudioContext();
-    // Browsers keep audio suspended until the first tap; iOS Safari also uses 'interrupted' after a call or screen lock.
-    const state: string = ctx.state;
-    if (state === 'suspended' || state === 'interrupted') void ctx.resume();
-    let at = ctx.currentTime;
+    const audio = getAudioContext();
+    if (!audio) return;
+    let at = audio.currentTime;
     for (const [freq, seconds] of TUNES[kind]) {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
+      const osc = audio.createOscillator();
+      const gain = audio.createGain();
       osc.type = 'square';
       osc.frequency.value = freq;
       gain.gain.setValueAtTime(VOLUME, at);
       gain.gain.setValueAtTime(0, at + seconds);
-      osc.connect(gain).connect(ctx.destination);
+      osc.connect(gain).connect(audio.destination);
       osc.start(at);
       osc.stop(at + seconds);
       at += seconds;

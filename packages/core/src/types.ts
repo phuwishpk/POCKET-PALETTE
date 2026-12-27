@@ -1,5 +1,5 @@
 /** Peg shapes. Players are told apart by shape, never by colour. Order = default seat order. */
-export const SHAPES = ['orb', 'cube', 'pyra', 'gem', 'plus', 'crown', 'heart', 'ring'] as const;
+export const SHAPES = ['orb', 'cube', 'pyra', 'gem', 'plus', 'crown', 'heart', 'ring', 'moon', 'bolt'] as const;
 export type Shape = (typeof SHAPES)[number];
 
 /** `local` = one shared device (Pass & Play). `online` = one device per player (Link Play). */

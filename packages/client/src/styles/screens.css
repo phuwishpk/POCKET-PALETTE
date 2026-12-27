@@ -117,10 +117,16 @@
 }
 .home__quick {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
   width: 100%;
+}
+.gmenu__audio {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
 }
 .toggle {
   min-height: 44px;
@@ -460,42 +466,79 @@
 }
 
 /* ── how to play ───────────────────────────────────────────────────────── */
-.how {
-  display: grid;
-  align-items: start;
-  gap: 18px;
-}
-@media (min-width: 900px) {
-  .page--wide {
-    max-width: 960px;
-  }
-  .how {
-    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-    gap: 28px;
-  }
-}
-.steps {
+/* One step at a time: its picture, and beside or under it what happens and the way on. */
+.guide {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  gap: 14px;
 }
-.step {
+.guide__pic {
+  position: relative;
+  flex: none;
+  /* As wide as the page, unless the words and the buttons under it would then leave the screen. */
+  width: min(100%, max(260px, calc((100dvh - 300px) * 4 / 3)));
+  aspect-ratio: 4 / 3;
+  margin: 0 auto;
+  outline: 3px solid var(--ink);
+  outline-offset: -3px;
+  background: var(--glass);
+  box-shadow: 5px 5px 0 var(--leaf);
+}
+.guide__cells {
+  position: absolute;
+  display: grid;
+}
+.guide__over {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.guide__say {
+  fill: var(--ink);
+  font-family: var(--thai);
+  font-size: 15px;
+  font-weight: 700;
+}
+.guide__pixel {
+  font-family: var(--pixel);
+  font-weight: 700;
+}
+/* The arrows tap at what they point to. */
+.guide__arrow {
+  animation: guide-tap 1.2s steps(1) infinite;
+}
+@keyframes guide-tap {
+  50% {
+    transform: translate(var(--dx), var(--dy));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .guide__arrow {
+    animation: none;
+  }
+}
+.guide__side {
   display: flex;
-  align-items: flex-start;
-  gap: 12px;
+  flex: 1;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.guide__text {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: 6px 12px;
   font-family: var(--thai);
   font-weight: 600;
   font-size: 16px;
   line-height: 1.4;
 }
-.step__n {
+.guide__n {
   display: flex;
   align-items: center;
   justify-content: center;
-  flex: none;
   width: 32px;
   height: 32px;
   background: var(--ink);
@@ -503,6 +546,57 @@
   font-family: var(--pixel);
   font-size: 16px;
   font-weight: 700;
+}
+.guide__title {
+  align-self: center;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.guide__body {
+  grid-column: 2;
+}
+.guide__nav {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  margin-top: auto;
+}
+.guide__at {
+  font-size: 16px;
+  font-weight: 700;
+}
+@media (min-width: 900px), (min-width: 600px) and (max-height: 519px) {
+  .page--wide {
+    max-width: 1000px;
+  }
+  .guide {
+    flex: none;
+    flex-direction: row;
+    gap: 24px;
+  }
+  .guide__pic {
+    width: min(58%, calc((100dvh - 120px) * 4 / 3));
+    margin: 0;
+  }
+}
+@media (min-width: 1240px) and (min-height: 760px) {
+  .page--wide {
+    max-width: 1240px;
+  }
+  .guide {
+    gap: 32px;
+  }
+  .guide__pic {
+    width: min(64%, calc((100dvh - 160px) * 4 / 3));
+  }
+  .guide__text {
+    font-size: 19px;
+  }
+  .guide__title {
+    font-size: 24px;
+  }
 }
 .card__title {
   font-family: var(--thai);
@@ -541,29 +635,6 @@
   background: var(--moss);
   color: var(--glass);
 }
-.legend {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.legend__row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-family: var(--thai);
-  font-weight: 600;
-  font-size: 15px;
-}
-.legend__pts {
-  min-width: 34px;
-  font-family: var(--pixel);
-  font-size: 18px;
-  font-weight: 700;
-}
-
 /* ── options ───────────────────────────────────────────────────────────── */
 .rows > * + * {
   padding-top: 10px;
@@ -638,6 +709,15 @@
   }
   .seat__name {
     font-size: 20px;
+  }
+}
+/* Five lines of seats and the START button all show on an iPad on its side. */
+@media (min-width: 600px) and (max-height: 859px) {
+  .seats {
+    gap: 6px;
+  }
+  .seat {
+    min-height: 55px;
   }
 }
 .seat__name[aria-invalid='true'] {
@@ -811,7 +891,7 @@
 }
 .char__stock {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 6px;
 }
 .char__head {
@@ -1397,6 +1477,15 @@
   height: 46px;
   border: 3px dashed var(--moss);
 }
+/* A table of nine or ten on an upright tablet: the line beside the clock keeps room for its words. */
+@media (min-width: 600px) and (max-width: 1023px) {
+  .order--many {
+    gap: 3px;
+  }
+  .order--many .order__tile {
+    width: 28px;
+  }
+}
 .order__tile--done {
   border: 3px solid var(--ink);
   background: var(--leaf);
@@ -1889,6 +1978,22 @@
   gap: 2px;
   min-height: 58px;
 }
+/* Nine or ten lines on a phone. */
+.rrows--many {
+  gap: 2px;
+}
+.rrows--many .rrow__in {
+  min-height: 32px;
+}
+/* In a room there are the reactions under them as well. */
+@media (max-width: 599px) {
+  .reveal__page:has(.reacts):has(.rrows--many) {
+    gap: 6px;
+  }
+  .reveal__page:has(.reacts) .rrows--many .rrow__in {
+    min-height: 28px;
+  }
+}
 /* Upright tablets have the room for bigger lines. */
 @media (min-width: 600px) {
   .reveal__goal {
@@ -1959,6 +2064,12 @@
   grid-template-columns: repeat(auto-fit, minmax(max(230px, 25% - 5px), 1fr));
   gap: 4px 6px;
 }
+/* Nine or ten players still take two lines, where five of the widest names fit side by side with their marks. */
+@media (min-width: 1550px) {
+  .reveal--wide .rrows--many {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
 .reveal--wide .reveal__end {
   grid-area: end;
   margin: 0;
@@ -1968,7 +2079,7 @@
   min-width: 220px;
 }
 /* A phone on its side: the board on the right with the way on under it, the scores in a column on the left
-   (eight short lines fit; on a shorter screen still, the list scrolls). */
+   (ten short lines fit; under them the reactions of a room, or a shorter screen still, make the list scroll). */
 @media (max-height: 519px) {
   .reveal--wide .reveal__page {
     grid-template:
@@ -2004,6 +2115,26 @@
   }
   .reveal--wide .rrow__name {
     font-size: 14px;
+  }
+  .reveal--wide .rrows--many .rrow__in {
+    height: 22px;
+    min-height: 0;
+  }
+  .reveal--wide .rrows--many .rrow__name {
+    padding-top: 0;
+    padding-bottom: 0;
+    line-height: 16px;
+  }
+  .reveal--wide .rrows--many .rrow__gain {
+    min-height: 18px;
+  }
+  /* The peg keeps its size: its shadowless foot and the top of its head may touch the frame. */
+  .reveal--wide .rrows--many .peg {
+    margin: -2px 0;
+  }
+  /* Nobody to react to: the lines have the whole height. */
+  .reveal--wide .reveal__page:not(:has(.reacts)) {
+    grid-template-areas: 'head stage' 'target stage' 'rows stage' 'rows end';
   }
   .reveal--wide .reveal__end .btn {
     flex-direction: row;
@@ -2058,6 +2189,26 @@
 }
 .over__peg {
   animation: pp-cheer 0.6s steps(2) infinite;
+}
+/* Five lines of players on an upright phone: the winner's peg makes room for them. */
+@media (max-width: 599px) {
+  .over--full .over__peg {
+    width: 48px;
+    height: 84px;
+  }
+}
+/* Half of a big table can win together, or all of it: the pegs share the line, and the names take as many lines as they need. */
+.over--crowd .over__pegs {
+  gap: 8px;
+}
+.over--crowd .over__peg {
+  width: min(40px, calc(100cqw / var(--n) - 8px));
+  height: auto;
+}
+.over--crowd .over__name {
+  font-size: clamp(15px, 5cqw, 22px);
+  text-align: center;
+  white-space: normal;
 }
 @keyframes pp-cheer {
   0%,
@@ -2124,6 +2275,15 @@
 .rank__score {
   font-size: 20px;
   font-weight: 700;
+}
+/* A phone on its side: five lines of players, the awards and the buttons are all there at once. */
+@media (max-height: 519px) {
+  .over--full .rank {
+    gap: 3px;
+  }
+  .over--full .rank__row {
+    min-height: 38px;
+  }
 }
 /* Two to a line in a narrow block: the score goes under the name, and a name of eight of the widest letters has the line. */
 @container (max-width: 439px) {
@@ -2748,6 +2908,36 @@ button.lseat {
     min-height: 0;
     padding: 0 16px 8px 0;
     overflow: hidden;
+  }
+}
+
+/* From seven players on the lines share the height there is; nine or ten on a low screen are names only. */
+.tseats--many {
+  flex: 1 1 auto;
+  gap: 3px;
+  min-height: 0;
+}
+.tseats--many .tseat {
+  flex: 0 1 48px;
+  min-height: 24px;
+  overflow: hidden;
+}
+.tseats--many .peg-tile {
+  padding: 0;
+  border: 0;
+}
+@media (max-height: 699px) {
+  .tseats--many:has(> :nth-child(8)) .tseat__state {
+    display: none;
+  }
+}
+@media (max-height: 779px) {
+  .tseats--many:has(> :nth-child(9)) .tseat__state {
+    display: none;
+  }
+  .tseats--many:has(> :nth-child(9)) .peg {
+    width: 14px;
+    height: 24px;
   }
 }
 
@@ -3541,7 +3731,7 @@ button.roster__row {
 }
 .tv__seats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
   gap: 8px;
   margin: 0;
   padding: 0;
@@ -3555,8 +3745,14 @@ button.roster__row {
   border: 3px solid var(--ink);
   background: var(--glint);
 }
+.tv__seat-fit {
+  container-type: inline-size;
+  flex: 1;
+  min-width: 0;
+}
 .tv__seat-name {
-  font-size: 22px;
+  display: block;
+  font-size: clamp(12px, calc(100cqw / (var(--len) * 1.03)), 22px);
   font-weight: 700;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -3599,6 +3795,11 @@ button.roster__row {
   font-size: clamp(24px, 3vw, 42px);
   line-height: 1.15;
   overflow-wrap: anywhere;
+}
+@media (max-height: 779px) {
+  .tv__clue {
+    font-size: clamp(20px, min(3vw, 4.5dvh), 42px);
+  }
 }
 .tv__track {
   grid-area: track;
@@ -3647,10 +3848,49 @@ button.roster__row {
   text-shadow: 4px 4px 0 var(--leaf);
 }
 .daily__rrows {
+  grid-area: clue;
   padding: 0 12px;
   max-width: 680px;
   width: 100%;
   margin: 0 auto;
+}
+/* From five players on the lines stand side by side: the board under them is what the round was about. */
+.daily__rrows.rrows--many {
+  grid-template-columns: repeat(auto-fit, minmax(168px, 1fr));
+  gap: 2px 6px;
+  max-width: 1100px;
+}
+.rrow__fit {
+  container-type: inline-size;
+  flex: 1;
+  min-width: 0;
+}
+.rrow__fit .rrow__name {
+  display: block;
+  font-size: clamp(10px, calc(100cqw / (var(--len) * 1.03)), 16px);
+}
+.daily__rrows.rrows--many .rrow__in {
+  gap: 4px;
+  padding: 0 4px;
+}
+.daily__rrows.rrows--many .rrow__total {
+  min-width: 20px;
+}
+/* A phone on its side: one narrow column beside the board, and the button under it always in reach. */
+@media (max-height: 519px) and (min-width: 560px) {
+  .daily__rrows.rrows--many {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    max-height: calc(100dvh - 168px);
+    overflow-y: auto;
+  }
+  .daily__rrows.rrows--many .rrow__in {
+    height: 20px;
+    min-height: 0;
+  }
+  .daily__rrows.rrows--many .rrow__gain {
+    min-height: 16px;
+  }
 }
 @media (min-width: 900px) {
   .page--split .rows {

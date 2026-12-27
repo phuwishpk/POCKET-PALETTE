@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import { t } from '../i18n';
 import { clearGame, game } from '../local/store';
-import { prefs, setPref } from '../prefs';
+import { MUSIC_STYLES, prefs, setPref } from '../prefs';
 import { Row, ScreenHeader, Segmented } from '../ui/controls';
 import { ViewSwitch } from '../ui/ViewSwitch';
 
@@ -27,7 +27,7 @@ function ClearSave() {
 }
 
 export function Options() {
-  const { sound, lang } = prefs.value;
+  const { sound, music, lang } = prefs.value;
   return (
     <main class="screen">
       <div class="page">
@@ -42,6 +42,14 @@ export function Options() {
                 { value: 'off', text: 'OFF' },
               ]}
               onPick={(value) => setPref({ sound: value === 'on' })}
+            />
+          </Row>
+          <Row label="MUSIC" hint={t('opt.music')}>
+            <Segmented
+              label={t('music')}
+              value={music}
+              options={MUSIC_STYLES.map((value) => ({ value, text: t(`music.${value}`), thai: value === 'off' }))}
+              onPick={(value) => setPref({ music: value })}
             />
           </Row>
           <Row label="LANGUAGE" hint={t('opt.lang')}>

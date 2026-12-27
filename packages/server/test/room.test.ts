@@ -73,11 +73,12 @@ describe('taking a seat', () => {
     expect(room.peers).toBe(3);
   });
 
-  test('the ninth player is told the room is full', () => {
-    const { room } = lobby(8);
-    const ninth = peer();
-    expect(room.join(ninth, { name: 'NINE' })).toBe(false);
-    expect(ninth.sent).toEqual([{ t: 'error', code: 'room-full' }]);
+  test('the eleventh player is told the room is full', () => {
+    const { room, peers } = lobby(10);
+    expect(lastView(peers[0]).players).toHaveLength(10);
+    const late = peer();
+    expect(room.join(late, { name: 'LATE' })).toBe(false);
+    expect(late.sent).toEqual([{ t: 'error', code: 'room-full' }]);
   });
 
   test('seat ids are never used twice in a room', () => {

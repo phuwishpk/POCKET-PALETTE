@@ -66,6 +66,12 @@ export async function layoutFindings(page: Page, o: { fits?: boolean } = {}): Pr
     /** The box that cuts `box` off, if one does. A box that leaves nothing of it in sight has put it away, not cut it. */
     const cutBy = (el: Element, box: DOMRect): Element | null => {
       for (let up = holder(el); up !== null && top.contains(up); up = holder(up)) {
+        const style = getComputedStyle(up);
+        if (style.overflowY === 'auto' && up.scrollHeight > up.clientHeight + 1 && !up.classList.contains('screen')) {
+          // A list with more in it than it shows: a line of it is scrolled into sight, whatever box is further out.
+          const list = up.getBoundingClientRect();
+          if (box.top >= list.bottom - 1 || box.bottom <= list.top + 1) return null;
+        }
         const hides = hiding(up);
         if (hides === null) continue;
         const frame = hides.box;
@@ -90,8 +96,8 @@ export async function layoutFindings(page: Page, o: { fits?: boolean } = {}): Pr
 
       // Text cut off across (an ellipsis, a hidden end) or spilling out of its box.
       const ownText = [...el.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim() !== '');
-      // (A box one pixel wide is text kept for screen readers only.)
-      if (ownText && style.display !== 'inline' && el.clientWidth > 1 && el.scrollWidth > el.clientWidth + 1) {
+      // (A box one pixel wide is text kept for screen readers only. Words in a drawing have no box to spill out of.)
+      if (ownText && !(el instanceof SVGElement) && style.display !== 'inline' && el.clientWidth > 1 && el.scrollWidth > el.clientWidth + 1) {
         found.clipped.push(`${name(el)} needs ${el.scrollWidth} and has ${el.clientWidth}`);
       }
       // Text whose own box is whole, but sticks out of a box round it that hides what sticks out.

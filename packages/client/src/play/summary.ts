@@ -61,7 +61,9 @@ export function aimCopy(v: View, seat: string | null, aim: number | null): { but
   if (seat !== null && round.pegs.some((peg) => peg.cell === aim && peg.playerId === seat)) return { button: 'play.place', hint: 'err.own-cell' };
   const shared = round.pegs.some((peg) => peg.cell === aim);
   if (shared) return { button: forbid ? 'play.place' : 'play.place.stack', hint: forbid ? 'play.aim.taken' : 'play.aim.shared' };
-  return { button: 'play.place', hint: forbid ? 'play.aim.one' : 'play.aim.free' };
+  // Placing together, a peg that is in the way may be one nobody is shown yet.
+  const race = forbid && v.settings.place === 'together';
+  return { button: 'play.place', hint: race ? 'play.aim.race' : forbid ? 'play.aim.one' : 'play.aim.free' };
 }
 
 export type SeatState = 'caller' | 'done' | 'now' | 'next';

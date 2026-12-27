@@ -2,7 +2,9 @@ import type { Shape } from '@pocket-palette/core';
 import { useRef } from 'preact/hooks';
 import { useWidth } from '../ui/hooks';
 import { PegSprite } from '../ui/Peg';
-import { TRACK_ROW, fanPegs, trackRows, trackSlot } from './geometry';
+import { TRACK_ROW, fanPegs, quarterOf, standOn, trackRows, trackSlot } from './geometry';
+import type { Pose } from './geometry';
+import { upright } from './Turntable';
 
 export interface TrackData {
   goal: number;
@@ -15,17 +17,17 @@ const SLOT_H = 22;
 /**
  * The score track: cells 0..goal with every player's pawn standing on their score.
  * Pawns on the same score fan out and the last one carries the count.
- * `tilt` is the lean of the tray the track lies on, so the pawns can stand upright on it.
+ * `pose` is how the tray the track lies on leans and is turned, so the pawns can stand upright on it.
  */
 export function Track({
   goal,
   pawns,
   cellW,
   u,
-  tilt = 0,
+  pose,
   label,
   at,
-}: TrackData & { cellW: number; u: number; tilt?: number; label?: string; at?: { left: number; top: number } }) {
+}: TrackData & { cellW: number; u: number; pose?: Pose; label?: string; at?: { left: number; top: number } }) {
   const rows = trackRows(goal);
   const perRow = rows[0]?.length ?? 1;
   const standing = fanPegs(
@@ -34,7 +36,12 @@ export function Track({
       return { ...pawn, slot, cell: slot.row * perRow + slot.col };
     }),
     cellW * 0.3,
-  );
+  ).map((pawn) => {
+    const mid = { x: pawn.slot.col * cellW + (cellW - 2) / 2, y: pawn.slot.row * TRACK_ROW + SLOT_H / 2 };
+    return { ...pawn, ...standOn(mid, pawn, u, pose?.yaw, pose?.pitch) };
+  });
+  const stand = pose ? `;transform:${upright(pose)}` : '';
+  const quarter = pose ? quarterOf(pose) : 0;
   const place = at ? `position:absolute;left:${at.left}px;top:${at.top}px;` : '';
 
   return (
@@ -43,26 +50,20 @@ export function Track({
         <div class="track__row" style={`top:${r * TRACK_ROW}px;grid-template-columns:repeat(${row.length},${cellW - 2}px);height:${SLOT_H}px`}>
           {row.map((score) => (
             <span class={`track__slot${score === goal ? ' track__slot--goal' : score % 5 === 0 ? ' track__slot--five' : ''}`}>
-              {(score % 5 === 0 || score === goal) && <span class="track__num">{score}</span>}
+              {(score % 5 === 0 || score === goal) && <span class="track__num" style={quarter === 0 ? undefined : `transform:rotate(${-90 * quarter}deg)`}>{score}</span>}
             </span>
           ))}
         </div>
       ))}
-      {standing.map((pawn) => {
-        const x = pawn.slot.col * cellW + (cellW - 2) / 2 + pawn.dx;
-        const y = pawn.slot.row * TRACK_ROW + SLOT_H / 2 + pawn.dy;
-        return <span key={`s-${pawn.id}`} class="bpeg__shadow" style={`left:${x - 3.5 * u}px;top:${y - 0.75 * u}px;width:${7 * u}px;height:${3.5 * u}px`} />;
-      })}
-      {standing.map((pawn) => {
-        const x = pawn.slot.col * cellW + (cellW - 2) / 2 + pawn.dx;
-        const y = pawn.slot.row * TRACK_ROW + SLOT_H / 2 + pawn.dy;
-        return (
-          <span key={pawn.id} class="bpeg bpeg--pawn" style={`left:${x - 4 * u}px;top:${y - 12 * u}px;transform:rotateX(${-tilt}deg)`}>
-            <PegSprite shape={pawn.shape} art={pawn.art} u={u} outline />
-            {pawn.badge && <span class="bpeg__badge">{pawn.badge}</span>}
-          </span>
-        );
-      })}
+      {standing.map((pawn) => (
+        <span key={`s-${pawn.id}`} class="bpeg__shadow" style={`left:${pawn.shadow.left}px;top:${pawn.shadow.top}px;width:${pawn.shadow.w}px;height:${pawn.shadow.h}px`} />
+      ))}
+      {standing.map((pawn) => (
+        <span key={pawn.id} class="bpeg bpeg--pawn" style={`left:${pawn.left}px;top:${pawn.top}px${stand}`}>
+          <PegSprite shape={pawn.shape} art={pawn.art} u={u} outline />
+          {pawn.badge && <span class="bpeg__badge">{pawn.badge}</span>}
+        </span>
+      ))}
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { t } from '../i18n';
 import { Arrow } from '../ui/controls';
 import { loupe } from './geometry';
 import type { Orient } from './geometry';
+import { facing } from './orient';
 
 /** Holding a direction repeats it: first after a pause, then quickly. */
 const HOLD_DELAY = 350;
@@ -19,9 +20,9 @@ const DIRECTIONS = [
 
 /**
  * Help for cells too small for a fingertip: a D-pad that moves the aim one cell at a time,
- * and a loupe showing the aimed cell and its eight neighbours enlarged.
+ * and a loupe showing the aimed cell and its eight neighbours enlarged, the way round they are on screen.
  */
-export function Assist({ grid, palette = 'classic', orient, aim, onMove }: { grid: Grid; palette?: Palette; orient: Orient; aim: number | null; onMove: (dx: number, dy: number) => void }) {
+export function Assist({ grid, palette = 'classic', orient, flat, aim, onMove }: { grid: Grid; palette?: Palette; orient: Orient; flat: boolean; aim: number | null; onMove: (dx: number, dy: number) => void }) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // The repeat timer outlives a render, so it must always call the newest handler.
   const move = useRef(onMove);
@@ -43,7 +44,7 @@ export function Assist({ grid, palette = 'classic', orient, aim, onMove }: { gri
     timer.current = setTimeout(again, HOLD_DELAY);
   };
 
-  const around = aim === null ? null : loupe(grid, orient, aim);
+  const around = aim === null ? null : loupe(grid, orient, aim, facing(flat));
 
   return (
     <div class="assist">

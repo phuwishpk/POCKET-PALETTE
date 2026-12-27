@@ -18,16 +18,17 @@ test('joining', () => {
   expect(run(s, { type: 'pickShape', playerId: 'b', shape: 'ring' }).players[1].shape).toBe('ring');
   expect(err(s, { type: 'setSettings', by: 'b', settings: { goal: 40 } })).toBe('not-host');
   expect(run(s, { type: 'setSettings', by: 'a', settings: { goal: 40 } }).settings.goal).toBe(40);
-  expect(err(onlineGame(8), { type: 'join', playerId: 'z', name: 'ZED' })).toBe('in-game');
+  expect(err(onlineGame(10), { type: 'join', playerId: 'z', name: 'ZED' })).toBe('in-game');
   expect(err(onlineGame(3), { type: 'setSettings', by: 'a', settings: { goal: 40 } })).toBe('bad-phase');
 });
 
-test('room holds 8', () => {
+test('room holds 10', () => {
   let s = createGame({ mode: 'online', seed: 1 });
   NAMES.forEach((name, i) => {
-    s = run(s, { type: 'join', playerId: 'abcdefgh'[i], name });
+    s = run(s, { type: 'join', playerId: 'abcdefghij'[i], name });
   });
-  expect(new Set(s.players.map((p) => p.shape)).size).toBe(8);
+  expect(s.players).toHaveLength(10);
+  expect(new Set(s.players.map((p) => p.shape)).size).toBe(10);
   expect(err(s, { type: 'join', playerId: 'z', name: 'ZED' })).toBe('room-full');
 });
 

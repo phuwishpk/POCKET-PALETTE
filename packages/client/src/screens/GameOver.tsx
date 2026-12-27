@@ -196,7 +196,7 @@ export function GameOver(p: {
 
   return (
     <main class="screen">
-      <div class="page over">
+      <div class={`page over${table.length > 8 ? ' over--full' : ''}${winners.length > 4 ? ' over--crowd' : ''}`}>
         <div class="over__show">
           <header class="over__head">
             <h1 class="over__title" style={`--len:${title.length}`}>
@@ -206,7 +206,7 @@ export function GameOver(p: {
           </header>
           {winners.length > 0 && (
             <div class="over__stage">
-              <div class="over__pegs" aria-hidden="true">
+              <div class="over__pegs" aria-hidden="true" style={`--n:${winners.length}`}>
                 {winners.map((player) => (
                   <PegSprite shape={player.shape} art={player.art} u={8} class="over__peg" />
                 ))}

@@ -7,7 +7,8 @@ export const HANDOFF_SECONDS = 15;
 
 export const NAME_MAX = 8;
 export const CLUE_MAX = 24;
-export const MAX_PLAYERS = 8;
+/** As many as there are peg shapes: every player at a table has a head of their own. */
+export const MAX_PLAYERS = 10;
 export const MIN_PLAYERS = 3;
 
 const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
@@ -70,8 +71,24 @@ export function pending(s: GameState): string[] {
   return guessOrder(s).filter((id) => !done.includes(id));
 }
 
-/** Turn-by-turn placing: whose turn it is. Null when nobody is up or everyone places together. */
-export const turnOf = (s: GameState): string | null => (s.settings.place === 'turns' ? (pending(s)[0] ?? null) : null);
+/**
+ * Do pegs go in one player at a time? By rule, or because there is a single device to pass round:
+ * placing together then means that no peg is shown until everybody's is in.
+ */
+export const inTurn = (s: GameState): boolean => s.settings.place === 'turns' || s.mode === 'local';
+
+/** Placing in turn: whose turn it is. Null when nobody is up or everyone places at once. */
+export const turnOf = (s: GameState): string | null => (inTurn(s) ? (pending(s)[0] ?? null) : null);
+
+/** The most guessers any one device seats: how many turns it takes to pass it round. */
+function mostOnOneDevice(s: GameState): number {
+  const seats = new Map<string, number>();
+  for (const id of guessOrder(s)) {
+    const device = s.players.find((p) => p.id === id)?.device ?? id;
+    seats.set(device, (seats.get(device) ?? 0) + 1);
+  }
+  return Math.max(1, ...seats.values());
+}
 
 /** What the game is waiting for, and for how long. */
 export interface Waiting {
@@ -133,11 +150,6 @@ export function anySharedDevice(players: readonly { device: string | null }[]): 
   return false;
 }
 
-/** Whether any two players at the table sit on the same device. */
-export function hasSharedDevice(s: GameState): boolean {
-  return s.mode === 'local' || anySharedDevice(s.players);
-}
-
 /**
  * Null when nothing is awaited: lobby, reveal, game over, paused, or (on one shared device)
  * a placing phase everyone has finished. On one device the caller is holding it, so
@@ -159,12 +171,13 @@ export function waiting(s: GameState): Waiting | null {
     case 'place2': {
       const owed = pending(s);
       if (owed.length === 0) return null;
-      const turns = s.settings.place === 'turns';
+      const turns = inTurn(s);
       return {
         key: `${round.n}:${s.phase}:${turns ? owed[0] : '*'}`,
         kind: 'place',
         ids: turns ? [owed[0]] : owed,
-        seconds: timer === 0 ? null : timer,
+        // One clock for everybody: where players share a device, there is time for each of them.
+        seconds: timer === 0 ? null : turns ? timer : timer * mostOnOneDevice(s),
       };
     }
     default:

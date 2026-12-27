@@ -378,7 +378,7 @@ test('a watcher sees the table but can place nothing, and may sit in the next ga
   await w.getByRole('link', { name: /ขอที่นั่ง/ }).click();
   await w.getByRole('button', { name: /JOIN ROOM/ }).click();
   for (const page of [a, w]) await expect(seats(page)).toHaveText(['MALI', 'TON', 'FAH', 'WIN']);
-  await expect(a.getByText('4 / 8')).toBeVisible();
+  await expect(a.getByText('4 / 10')).toBeVisible();
 });
 
 test('closing the tab mid-turn and coming back lands on the same turn', async ({ browser }) => {
@@ -795,7 +795,7 @@ test('three players sharing one device and one online player on another: handoff
   await guest(browser, code, 'BOSS', phone);
   for (const page of [ipad, phone]) {
     await expect(seats(page)).toHaveText(['MALI', 'TON', 'FAH', 'BOSS']);
-    await expect(page.getByText('4 / 8')).toBeVisible();
+    await expect(page.getByText('4 / 10')).toBeVisible();
   }
   for (const localName of ['MALI', 'TON', 'FAH']) await expect(seatOf(ipad, localName)).toContainText('YOU');
   await expect(seatOf(ipad, 'BOSS')).not.toContainText('YOU');
@@ -804,10 +804,11 @@ test('three players sharing one device and one online player on another: handoff
   await expectSoundLayout(ipad);
   await expectSoundLayout(phone);
 
-  // Rules lock placing order to turns while players share a device.
+  // Players sharing a device lock no rule.
   await ipad.getByRole('link', { name: /RULES/ }).click();
-  await expect(ipad.getByText('มีคนแชร์เครื่องเดียวกัน ปักหมากทีละคน')).toBeVisible();
-  await expect(ipad.getByRole('group', { name: 'ลำดับปักหมาก', exact: true }).getByRole('button', { name: 'พร้อมกัน', exact: true })).toBeDisabled();
+  for (const name of ['ลำดับปักหมาก', 'ปักซ้ำช่องเดียวกัน']) {
+    for (const choice of await ipad.getByRole('group', { name, exact: true }).getByRole('button').all()) await expect(choice).toBeEnabled();
+  }
   await ipad.getByRole('group', { name: 'แต้มเส้นชัยสำเร็จรูป' }).getByRole('button', { name: '20', exact: true }).click();
   await ipad.getByRole('group', { name: 'แต้มเส้นชัย', exact: true }).getByRole('button', { name: /^ลด/ }).click();
   await expectSoundLayout(ipad);
@@ -917,6 +918,67 @@ test('three players sharing one device and one online player on another: handoff
     await expect(page.getByTestId('winner')).toHaveText('TON');
     await expectSoundLayout(page);
   }
+});
+
+test('two at one device and two at their own place together, no cell twice: nobody is shown a peg too early, not even at the shared device', async ({ browser }) => {
+  const ipad = listen(await device(browser));
+  await host(browser, 'MALI', ipad);
+  const code = await codeOf(ipad);
+  await ipad.getByRole('link', { name: /ADD HERE/ }).click();
+  await ipad.getByLabel(/ชื่อผู้เล่นที่จะเพิ่ม/).fill('TON');
+  await ipad.getByRole('button', { name: /ADD PLAYER/ }).click();
+  const phone = await guest(browser, code, 'FAH');
+  const other = await guest(browser, code, 'BOSS');
+  await setRules(ipad, { ...NO_CLOCK, ...ONE_CLUE, ...TOGETHER, ...NO_SHARING });
+  await ipad.getByRole('button', { name: /START GAME/ }).click();
+
+  // MALI calls from the shared device; round 1 only has TON left there.
+  await ipad.getByRole('button', { name: 'เลือกสีหมายเลข 2' }).click();
+  await ipad.getByRole('button', { name: /ยืนยันสีนี้/ }).click();
+  await ipad.getByLabel(/คำใบ้ที่ 1/).fill('ทะเล');
+  await ipad.getByRole('button', { name: /ส่งคำใบ้/ }).click();
+  await placeAt(phone, 'C5');
+  await expect(placedPegs(phone)).toHaveCount(1);
+  await expect(placedPegs(ipad)).toHaveCount(0);
+  // TON goes for the same cell: the room says it is taken, and TON is still up.
+  await placeAt(ipad, 'C5');
+  await expect(ipad.getByRole('alert')).toHaveText('ช่องนี้มีหมากแล้ว');
+  await placeAt(ipad, 'C6');
+  await expect(placeButton(ipad)).toHaveCount(0);
+  await expect(placedPegs(ipad)).toHaveCount(0);
+  await expect(ipad.getByText('คุณปักหมากตัวนี้แล้ว')).toHaveCount(1);
+  await placeAt(other, 'C7');
+  for (const page of [ipad, phone, other]) await expect(heading(page, 'REVEAL')).toBeVisible();
+
+  // Round 2: TON calls. Round 3: FAH calls, and both players at the shared device place one after the other.
+  await ipad.getByRole('button', { name: /NEXT ROUND/ }).click();
+  await ipad.getByRole('button', { name: 'เลือกสีหมายเลข 1' }).click();
+  await ipad.getByRole('button', { name: /ยืนยันสีนี้/ }).click();
+  await ipad.getByLabel(/คำใบ้ที่ 1/).fill('ป่า');
+  await ipad.getByRole('button', { name: /ส่งคำใบ้/ }).click();
+  await placeAt(ipad, 'D5');
+  await placeAt(phone, 'D6');
+  await placeAt(other, 'D7');
+  await ipad.getByRole('button', { name: /NEXT ROUND/ }).click();
+  await pick(phone, 1);
+  await clue(phone, 1, 'ไฟ');
+  const aiming = ipad.locator('.bpeg--ghost');
+  await cell(ipad, 'E5').click();
+  await expect(aiming).toContainText('MALI');
+  await placeButton(ipad).click();
+  await expect(aiming).toHaveCount(0);
+  await cell(ipad, 'E6').click();
+  await expect(aiming).toContainText('TON');
+  await expect(placedPegs(ipad)).toHaveCount(0);
+  await expectSoundLayout(ipad, { fits: true });
+  await placeButton(ipad).click();
+  await expect(placeButton(ipad)).toHaveCount(0);
+  // What the server sent the shared device while pegs were still going in tells of none of them.
+  const early = tablesIn(framesOf(ipad)).filter((view) => view.phase === 'place1');
+  expect(early.length).toBeGreaterThan(5);
+  for (const view of early) expect((view.round as unknown as { pegs: unknown[] }).pegs).toEqual([]);
+  await placeAt(other, 'E7');
+  for (const page of [ipad, phone, other]) await expect(heading(page, 'REVEAL')).toBeVisible();
 });
 
 test('v2 party features: quick-fill, lobby reorder, cartridge palette, turn alert, xN inspector, pixel reactions, awards & history', async ({ browser }) => {

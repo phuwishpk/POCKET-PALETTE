@@ -11,7 +11,7 @@ export interface RoundView {
   /** The target: for the caller once picked, for everyone from reveal on. */
   target: number | null;
   clues: string[];
-  /** Placing together hides other players' pegs of the phase still being placed. */
+  /** Placing together hides the pegs of the phase still being placed, all but the viewer's own. */
   pegs: Peg[];
   done: string[];
   turnId: string | null;
@@ -60,13 +60,15 @@ export function viewFor(s: GameState, viewerId: string | readonly string[] | nul
     const open = s.phase === 'reveal' || s.phase === 'gameover';
     const placing = placingN(s);
     const secretPegs = s.settings.place === 'together' && placing !== null;
+    // A device that seats several is looked at by all of them: it shows not even its own.
+    const alone = yours.length === 1 ? you : null;
     roundView = {
       n: round.n,
       callerId: round.callerId,
       options: isCaller && s.phase === 'pick' ? [...round.options] : null,
       target: isCaller || open ? round.target : null,
       clues: [...round.clues],
-      pegs: round.pegs.filter((p) => !(secretPegs && p.n === placing && !yours.includes(p.playerId))).map((p) => ({ ...p })),
+      pegs: round.pegs.filter((p) => !(secretPegs && p.n === placing && p.playerId !== alone)).map((p) => ({ ...p })),
       done: [...round.done],
       turnId: turnOf(s),
       placing,

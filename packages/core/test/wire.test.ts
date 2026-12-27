@@ -3,7 +3,7 @@ import { MAX_MESSAGE_BYTES, PROTOCOL, ROOM_ALPHABET, ROOM_CODE_LENGTH, readClien
 import { onlineGame } from './helpers.ts';
 
 test('what both ends agree on', () => {
-  expect(PROTOCOL).toBe(4);
+  expect(PROTOCOL).toBe(5);
   expect(ROOM_CODE_LENGTH).toBe(4);
   expect(MAX_MESSAGE_BYTES).toBe(4096);
   // Nothing that reads as something else when said aloud or copied by hand.

@@ -3,7 +3,7 @@ import type { ErrorCode, ServerFault, View } from '@pocket-palette/core';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Board } from '../board/Board';
 import type { BoardPeg } from '../board/Board';
-import { lastOrient } from '../board/orient';
+import { lastOrient, turn, turnNow } from '../board/orient';
 import { t } from '../i18n';
 import { prefs } from '../prefs';
 import { Btn, Chip, Segmented } from '../ui/controls';
@@ -63,6 +63,12 @@ export function Handoff(p: {
     const timer = setTimeout(() => setSent(false), ANSWER_MS);
     return () => clearTimeout(timer);
   }, [sent]);
+
+  // How the caller turned the board to look at the target is a hint to where it is: the next player gets it as it was before.
+  useEffect(() => {
+    const before = turn.peek();
+    return () => turnNow(before);
+  }, []);
 
   // Switching to another app with a finger still down must not leave the colours showing.
   useEffect(() => {
@@ -178,7 +184,7 @@ export function Handoff(p: {
               />
             </div>
             <div class="hand__board">
-              <Board grid={grid} palette={palette} pegs={pegs} aim={boardRings} canAim={false} onAim={() => {}} flat={flat} rings={boardRings} track={null} prefer={lastOrient()} />
+              <Board grid={grid} palette={palette} pegs={pegs} aim={boardRings} canAim={false} onAim={() => {}} flat={flat} rings={boardRings} track={null} prefer={lastOrient()} inPage />
             </div>
           </section>
         )}

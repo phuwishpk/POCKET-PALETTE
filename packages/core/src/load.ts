@@ -99,8 +99,6 @@ function readState(raw: unknown, mode: Mode): GameState | null {
 
   if (!Array.isArray(raw.players) || raw.players.length > MAX_PLAYERS) return null;
   const players: Player[] = [];
-  const devices = new Set<string>();
-  let shared = mode === 'local';
   for (const p of raw.players as unknown[]) {
     if (!isRecord(p)) return null;
     const name = checkName(p.name);
@@ -117,12 +115,10 @@ function readState(raw: unknown, mode: Mode): GameState | null {
       if (typeof p.connected !== 'boolean' || typeof p.away !== 'boolean') return null;
       const device = p.device === undefined || p.device === null ? p.id : isPlainId(p.device) ? p.device : null;
       if (device === null) return null;
-      if (devices.has(device)) shared = true;
-      devices.add(device);
       players.push({ id: p.id, name, shape, art, device, team, pending, score: p.score, connected: p.connected, away: p.away });
     }
   }
-  const settings = normalizeSettings(raw.settings, DEFAULT_SETTINGS, mode, shared);
+  const settings = normalizeSettings(raw.settings, DEFAULT_SETTINGS);
   const ids = players.map((p) => p.id);
   const known = (x: unknown): x is string => typeof x === 'string' && ids.includes(x);
 

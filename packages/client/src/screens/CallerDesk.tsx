@@ -167,7 +167,7 @@ export function CallerDesk(p: {
                     flat={flat}
                     rings={pick !== null ? (options[pick] ?? null) : null}
                     track={null}
-                    prefer={lastOrient()}
+                    prefer={lastOrient()} inPage
                   />
                 </div>
               )}
@@ -230,7 +230,7 @@ export function CallerDesk(p: {
                     </div>
                   </section>
                   <div class="desk__board">
-                    <Board grid={grid} palette={palette} pegs={pegs} aim={target} canAim={false} onAim={() => {}} flat={flat} rings={target} track={null} prefer={lastOrient()} />
+                    <Board grid={grid} palette={palette} pegs={pegs} aim={target} canAim={false} onAim={() => {}} flat={flat} rings={target} track={null} prefer={lastOrient()} inPage />
                   </div>
                 </>
               )}

@@ -25,8 +25,10 @@ import { readJSON, removeKey, writeJSON } from '../prefs';
 
 export const SAVE_KEY = 'pp.local.v1';
 export const SETUP_KEY = 'pp.setup.v1';
-export const DEFAULT_NAMES: readonly string[] = Object.freeze(['MALI', 'TON', 'FAH', 'BOSS', 'NAM', 'JAY', 'PIM', 'KAO']);
+export const DEFAULT_NAMES: readonly string[] = Object.freeze(['MALI', 'TON', 'FAH', 'BOSS', 'NAM', 'JAY', 'PIM', 'KAO', 'ARM', 'MINT']);
 const DEFAULT_COUNT = 4;
+/** A table seated this many before it seated ten: the shortest list of shapes a stored draft can have. */
+const OLD_SEATS = 8;
 
 const isRecord = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 const isCount = (x: unknown): x is number => typeof x === 'number' && Number.isInteger(x) && x >= 0;
@@ -34,13 +36,13 @@ const stored = (key: string): unknown => readJSON(key, (x): x is unknown => true
 
 // ── the setup draft ─────────────────────────────────────────────────────────
 
-/** What the setup screen is editing. Every list has all eight seats, so lowering PLAYERS and raising it again loses nothing. */
+/** What the setup screen is editing. Every list has all ten seats, so lowering PLAYERS and raising it again loses nothing. */
 export interface SetupDraft {
-  /** How many of the eight seats play. */
+  /** How many of the ten seats play. */
   count: number;
   /** As typed: cleaned only when the game starts. */
   names: string[];
-  /** Each seat's stock head: the eight shapes, each exactly once. */
+  /** Each seat's stock head: the ten shapes, each exactly once. */
   shapes: Shape[];
   /** Each seat's own drawing, or null for the stock head. */
   arts: (string | null)[];
@@ -67,7 +69,7 @@ export function freshSetup(): SetupDraft {
     shapes: [...SHAPES],
     arts: SHAPES.map(() => null),
     teams: SHAPES.map((_, i) => (i % 2 === 0 ? 'A' : 'B')),
-    settings: normalizeSettings({}, DEFAULT_SETTINGS, 'local'),
+    settings: normalizeSettings({}, DEFAULT_SETTINGS),
   };
 }
 
@@ -85,8 +87,9 @@ export function loadSetup(raw: unknown): SetupDraft {
   });
 
   const rawShapes: unknown[] = Array.isArray(raw.shapes) ? raw.shapes : [];
-  const complete = rawShapes.length === SHAPES.length && SHAPES.every((shape) => rawShapes.includes(shape));
-  const shapes = complete ? (rawShapes as Shape[]) : fresh.shapes;
+  // A draft from when a table seated eight keeps its order: the shapes it does not know yet go to the new seats.
+  const usable = rawShapes.length >= OLD_SEATS && new Set(rawShapes).size === rawShapes.length && rawShapes.every((shape) => (SHAPES as readonly unknown[]).includes(shape));
+  const shapes = usable ? [...(rawShapes as Shape[]), ...SHAPES.filter((shape) => !rawShapes.includes(shape))] : fresh.shapes;
 
   // No two seats may look alike, whether they play this time or not.
   const rawArts: unknown[] = Array.isArray(raw.arts) ? raw.arts : [];
@@ -100,7 +103,7 @@ export function loadSetup(raw: unknown): SetupDraft {
   const rawTeams: unknown[] = Array.isArray(raw.teams) ? raw.teams : [];
   const teams: Team[] = fresh.teams.map((fallback, i) => (rawTeams[i] === 'A' || rawTeams[i] === 'B' ? (rawTeams[i] as Team) : fallback));
 
-  const settings = normalizeSettings(isRecord(raw.settings) ? raw.settings : {}, DEFAULT_SETTINGS, 'local');
+  const settings = normalizeSettings(isRecord(raw.settings) ? raw.settings : {}, DEFAULT_SETTINGS);
   return { count, names, shapes: [...shapes], arts, teams, settings };
 }
 
@@ -113,10 +116,10 @@ export function patchSetup(patch: Partial<SetupDraft>): void {
 }
 
 export function patchSettings(patch: Partial<Settings>): void {
-  patchSetup({ settings: normalizeSettings(patch, setup.value.settings, 'local') });
+  patchSetup({ settings: normalizeSettings(patch, setup.value.settings) });
 }
 
-/** Why seat `seat` may not wear `art` as its own drawing: it must be a real head and unlike the other seven seats. */
+/** Why seat `seat` may not wear `art` as its own drawing: it must be a real head and unlike all the other seats. */
 export function seatArtProblem(seat: number, art: unknown): 'art-invalid' | 'art-taken' | null {
   const d = setup.value;
   const shape = d.shapes[seat];

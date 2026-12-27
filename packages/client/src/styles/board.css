@@ -13,27 +13,141 @@
   top: 50%;
 }
 
-/* The tray leans back. On the full board it turns around its near edge and is seen in depth (the stage sets the
-   perspective, see Board.tsx): far cells are smaller. The close-up window leans around its top edge, without depth. */
+/* A 3D board can be taken hold of and turned (see Turntable.tsx). The finger that turns it must not also scroll
+   the page; on a page that may have to scroll, up and down stay the page's. */
+.board,
+.window {
+  isolation: isolate;
+  user-select: none;
+  -webkit-user-select: none;
+}
+[data-turns] {
+  cursor: grab;
+}
+/* One finger turns the board; two still zoom the page. */
+[data-turns='free'] {
+  touch-action: pinch-zoom;
+}
+[data-turns='page'] {
+  touch-action: pan-y pinch-zoom;
+}
+[data-turning],
+[data-turning] .cell {
+  cursor: grabbing;
+}
+.board__stage,
+.window__stage {
+  transition: transform 0.4s steps(6);
+}
+/* Under the finger the board follows at once, and a press of a button turns it in steps of its own (orient.ts). */
+:is([data-turning], [data-swinging]) .board__stage,
+:is([data-turning], [data-swinging]) .window__stage,
+:is([data-turning], [data-swinging]) .tray,
+:is([data-turning], [data-swinging]) .bpeg {
+  transition: none;
+}
+/* A turned board is laid flat, and stood up again, at once: on the way there it would swing out of its room. */
+[data-turned] .board__stage,
+[data-turned] .window__stage,
+[data-turned] .tray {
+  transition: none;
+}
+[data-turned] .bpeg {
+  transition-property: left, top;
+}
+.turnbtn {
+  position: absolute;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 3px solid var(--ink);
+  background: var(--glass);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.turnbtn--step {
+  right: 0;
+}
+.turnbtn--home {
+  left: 0;
+  padding: 0 2px;
+  font-size: 10px;
+}
+.turnbtn:active {
+  background: var(--ink);
+  color: var(--glass);
+}
+
+/* The tray leans back and is turned round its middle. The full board is seen in depth (the stage sets the
+   perspective): far cells are smaller. The close-up window is seen without depth. */
 .tray {
   position: absolute;
   left: 0;
   background: var(--ink);
-  transform-origin: 50% 0;
   transform-style: preserve-3d;
   transition: transform 0.4s steps(6);
   touch-action: manipulation;
-  user-select: none;
-  -webkit-user-select: none;
 }
-.tray__slab {
+/* Its four sides fold down from its edges, and its underside closes the box. Each is seen from outside only. */
+.tray__side {
   position: absolute;
+  background: var(--moss);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.tray__side--front {
   left: 0;
   top: 100%;
   width: 100%;
-  background: var(--moss);
+  height: var(--thick);
   transform-origin: 50% 0;
   transform: rotateX(-90deg);
+}
+.tray__side--back {
+  left: 0;
+  bottom: 100%;
+  width: 100%;
+  height: var(--thick);
+  transform-origin: 50% 100%;
+  transform: rotateX(90deg);
+}
+.tray__side--left {
+  right: 100%;
+  top: 0;
+  width: var(--thick);
+  height: 100%;
+  transform-origin: 100% 50%;
+  transform: rotateY(-90deg);
+}
+.tray__side--right {
+  left: 100%;
+  top: 0;
+  width: var(--thick);
+  height: 100%;
+  transform-origin: 0 50%;
+  transform: rotateY(90deg);
+}
+.tray__side--under {
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 8px solid var(--ink);
+  color: var(--leaf);
+  font-size: 24px;
+  font-weight: 700;
+  transform: translateZ(calc(var(--thick) * -1)) rotateX(180deg);
+}
+.tray__side--under::after {
+  content: 'POCKET PALETTE';
+  text-align: center;
 }
 .tray__labels {
   position: absolute;
@@ -69,8 +183,10 @@
   border: 0;
   cursor: pointer;
 }
+/* A cell that cannot be pressed lets the press through to the board: a disabled button would swallow the drag. */
 .cell:disabled {
-  cursor: default;
+  cursor: inherit;
+  pointer-events: none;
 }
 .cell:focus-visible {
   outline: var(--edge) solid var(--glint);

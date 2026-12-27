@@ -221,7 +221,7 @@ export function Reveal(p: {
           </section>
         )}
 
-        <ol class="rrows" role="list" aria-label={t('reveal.rows')}>
+        <ol class={`rrows${rows.length > 8 ? ' rrows--many' : ''}`} role="list" aria-label={t('reveal.rows')}>
           {rows.map((row) => (
             <Row key={row.player.id} row={row} total={scoreOf(row.player.id, row.player.score)} reaction={p.reactions?.[row.player.id]} />
           ))}

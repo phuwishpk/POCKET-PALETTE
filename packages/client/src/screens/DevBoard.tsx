@@ -6,6 +6,7 @@ import { Board } from '../board/Board';
 import type { BoardPeg, TrackData } from '../board/Board';
 import { ASSIST_BELOW, moveAim, smallestCell } from '../board/geometry';
 import type { Fit } from '../board/geometry';
+import { facing } from '../board/orient';
 import { t } from '../i18n';
 import { prefs } from '../prefs';
 import { ScreenHeader, Segmented } from '../ui/controls';
@@ -24,6 +25,8 @@ const TRACK: TrackData = {
     { id: 'f', shape: 'crown', score: 34 },
     { id: 'g', shape: 'heart', score: 0 },
     { id: 'h', shape: 'ring', score: 0 },
+    { id: 'i', shape: 'moon', score: 22 },
+    { id: 'j', shape: 'bolt', score: 26 },
   ],
 };
 
@@ -51,6 +54,8 @@ export function DevBoard() {
     { key: '8', shape: 'crown', cell: at(20, 2) },
     { key: '9', shape: 'orb', cell: at(16, 10) },
     { key: '10', shape: 'heart', cell: at(23, 0) },
+    { key: '11', shape: 'moon', cell: at(4, 5) },
+    { key: '12', shape: 'bolt', cell: at(18, 6) },
   ];
   if (aim !== null) pegs.push({ key: 'me', shape: 'crown', cell: aim, ghost: true, tag: 'YOU' });
 
@@ -100,7 +105,7 @@ export function DevBoard() {
 
         <div class="dev__foot">
           {fit && smallestCell(fit) < ASSIST_BELOW ? (
-            <Assist grid={grid} orient={fit.orient} aim={aim} onMove={(dx, dy) => setAim((now) => moveAim(grid, fit.orient, now, dx, dy))} />
+            <Assist grid={grid} orient={fit.orient} flat={flat} aim={aim} onMove={(dx, dy) => setAim((now) => moveAim(grid, fit.orient, now, dx, dy, facing(flat)))} />
           ) : (
             <span class="note">{aim === null ? '--' : cellLabel(grid, aim)}</span>
           )}

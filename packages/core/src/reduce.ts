@@ -1,7 +1,7 @@
 import { STOCK_ART, artProblem } from './art.ts';
 import { cellCount, gridOf, isCell } from './board.ts';
 import { dailyChallenge } from './daily.ts';
-import { checkClue, checkName, hasSharedDevice, inGame, isPaused, MAX_PLAYERS, MIN_PLAYERS, nextCaller, pending, placingN, sameName, turnOf, waiting } from './derive.ts';
+import { checkClue, checkName, inGame, inTurn, isPaused, MAX_PLAYERS, MIN_PLAYERS, nextCaller, pending, placingN, sameName, turnOf, waiting } from './derive.ts';
 import { nextRandom, pickDistinct } from './rng.ts';
 import { isFinal, leaders, scoreRound } from './scoring.ts';
 import { DEFAULT_SETTINGS, normalizeSettings } from './settings.ts';
@@ -34,7 +34,7 @@ export function createGame(o: {
   settings?: Partial<Settings>;
   players?: { name: string; shape?: Shape; art?: string | null; team?: Team | null }[];
 }): GameState {
-  const settings = normalizeSettings(o.settings ?? {}, DEFAULT_SETTINGS, o.mode);
+  const settings = normalizeSettings(o.settings ?? {}, DEFAULT_SETTINGS);
   const players: Player[] = [];
   for (const [i, wanted] of (o.players ?? []).entries()) {
     if (players.length >= MAX_PLAYERS) throw new Error(`a game seats at most ${MAX_PLAYERS} players`);
@@ -141,7 +141,7 @@ function expire(s: GameState): GameState {
     case 'place1':
     case 'place2': {
       const owed = pending(s);
-      return markDone(s, s.settings.place === 'turns' ? owed.slice(0, 1) : owed);
+      return markDone(s, inTurn(s) ? owed.slice(0, 1) : owed);
     }
     default:
       return s;
@@ -172,7 +172,7 @@ function settle(s: GameState): GameState {
       // until "next", so the last guesser can still take a mis-tap back.
       if (s.mode !== 'online') return s;
       s = afterPlacing(s);
-    } else if (s.settings.place === 'turns') {
+    } else if (inTurn(s)) {
       if (!isAway(owed[0])) return s;
       s = markDone(s, [owed[0]]);
     } else {
@@ -225,9 +225,7 @@ function join(s: GameState, playerId: string, name: unknown, shape: unknown, art
     away: false,
   };
   const players = [...s.players, seat];
-  const next: GameState = { ...s, players, hostId: s.hostId ?? playerId };
-  const shared = hasSharedDevice(next);
-  return ok(shared ? { ...next, settings: normalizeSettings({}, next.settings, next.mode, true) } : next);
+  return ok({ ...s, players, hostId: s.hostId ?? playerId });
 }
 
 function pickShape(s: GameState, playerId: string, shape: unknown): Result {
@@ -259,7 +257,7 @@ function setArt(s: GameState, playerId: string, art: unknown): Result {
 function setSettings(s: GameState, by: string, patch: Partial<Settings>): Result {
   if (s.phase !== 'lobby') return fail('bad-phase');
   if (!isHost(s, by)) return fail('not-host');
-  const settings = normalizeSettings(patch, s.settings, s.mode, hasSharedDevice(s));
+  const settings = normalizeSettings(patch, s.settings);
   let players = s.players;
   if (settings.teams === 'two' && s.settings.teams !== 'two') {
     players = s.players.map((p, i) => ({ ...p, team: p.team ?? (i % 2 === 0 ? 'A' : 'B') }));
@@ -398,7 +396,7 @@ function placePeg(s: GameState, playerId: string, cell: unknown): Result {
   if (!has(s, playerId)) return fail('unknown-player');
   if (playerId === round.callerId) return fail('not-guesser');
   if (round.done.includes(playerId)) return fail('already-placed');
-  if (s.settings.place === 'turns' && turnOf(s) !== playerId) return fail('not-your-turn');
+  if (inTurn(s) && turnOf(s) !== playerId) return fail('not-your-turn');
   if (!isCell(gridOf(s.settings.cart), cell)) return fail('bad-cell');
   // Two pegs on one cell would score that cell twice for one player.
   if (round.pegs.some((p) => p.playerId === playerId && p.cell === cell)) return fail('own-cell');
@@ -413,7 +411,7 @@ function placePeg(s: GameState, playerId: string, cell: unknown): Result {
 function unplace(s: GameState, playerId: string): Result {
   const n = placingN(s);
   const round = s.round;
-  if (n === null || !round || s.settings.place !== 'together') return fail('bad-phase');
+  if (n === null || !round || inTurn(s)) return fail('bad-phase');
   if (!has(s, playerId)) return fail('unknown-player');
   if (playerId === round.callerId) return fail('not-guesser');
   if (!round.done.includes(playerId)) return fail('nothing-to-undo');

@@ -4,15 +4,17 @@ import { useRef } from 'preact/hooks';
 import { useSize } from '../ui/hooks';
 import { PegSprite } from '../ui/Peg';
 import type { BoardPeg } from './Board';
-import { HEADROOM, SLAB, WINDOW_SIDE as SIDE, cellAtXY, cellXY, fanPegs, fitWindow, ringBox } from './geometry';
+import { HEADROOM, SLAB, WINDOW_SIDE as SIDE, cellAtXY, cellXY, fanPegs, fitWindow, poseOf, ringBox, standOn } from './geometry';
 import type { Orient } from './geometry';
+import { shown } from './orient';
+import { TurnButtons, Turntable, upright, useTurning } from './Turntable';
 
 /**
  * A close-up of the board around the target, for screens too narrow to show the whole board
  * at a readable size: the scoring rings and every peg that landed near them.
  * Near an edge of the board the window slides inward, so it is always full of colours.
  * In a column it takes the height that is left over, up to what its width can use,
- * and makes its cells fit the box it ends up with.
+ * and makes its cells fit the box it ends up with. In 3D view it is turned like the board, and with it.
  */
 export function TargetWindow(p: {
   grid: Grid;
@@ -40,6 +42,11 @@ export function TargetWindow(p: {
   // Smaller pegs than on the board, so a crowd on the target does not bury it.
   const u = Math.max(2, Math.round(cell / 6) / 2);
   const edge = cell >= 36 ? 4 : 3;
+  const grip = useTurning({ on: !p.flat, tilt, inPage: true });
+  const nearY = HEADROOM + tray * Math.cos((tilt * Math.PI) / 180);
+  const room = { w: size.width, h: Math.max(size.height, fit.min) };
+  const pose = poseOf({ w: tray, h: tray, tilt, eye: 0, slab: SLAB, stageH: fit.height, nearY, peg: 12 * u, room, turn: shown(tilt) });
+  const stand = upright(pose);
 
   const cells: number[] = [];
   for (let y = 0; y < SIDE; y++) for (let x = 0; x < SIDE; x++) cells.push(cellAtXY(grid, orient, x0 + x, y0 + y));
@@ -57,52 +64,50 @@ export function TargetWindow(p: {
   const standing = fanPegs(inside, cell * 0.35)
     .map((peg) => {
       const xy = cellXY(grid, orient, peg.cell);
-      return { ...peg, x: origin + (xy.x - x0 + 0.5) * cell - 1 + peg.dx, y: origin + (xy.y - y0 + 0.5) * cell - 1 + peg.dy };
+      const mid = { x: origin + (xy.x - x0 + 0.5) * cell - 1, y: origin + (xy.y - y0 + 0.5) * cell - 1 };
+      return { ...peg, ...standOn(mid, peg, u, pose.yaw, pose.pitch) };
     })
-    .sort((a, b) => a.y - b.y);
+    .sort((a, b) => a.depth - b.depth);
 
   return (
     <div
       class="window"
       ref={box}
-      role="img"
-      aria-label={p.label}
       style={`--u:${u}px;--edge:${edge}px;flex-basis:${fit.min}px;min-height:${fit.min}px;max-height:${fit.max}px`}
       data-flat={p.flat ? '' : undefined}
+      {...grip}
     >
       {size.width > 0 && (
-        <div class="window__stage" style={`width:${tray}px;height:${fit.height}px`}>
-          <div class="tray" style={`top:${HEADROOM}px;width:${tray}px;height:${tray}px;transform:rotateX(${tilt}deg)`}>
-            <span class="tray__slab" style={`height:${SLAB}px`} />
-            <div class="cells" style={`left:${origin}px;top:${origin}px;grid-template-columns:repeat(${SIDE},${cell - 2}px);grid-auto-rows:${cell - 2}px`}>
-              {cells.map((c) => {
-                const hasPeg = p.onInspect !== undefined && inside.some((peg) => peg.cell === c);
-                return hasPeg ? (
-                  <button type="button" class="cell" style={`background:${cellColor(grid, c, palette)}`} aria-label={cellLabel(grid, c)} onClick={() => p.onInspect?.(c)} />
-                ) : (
-                  <span class="cell" style={`background:${cellColor(grid, c, palette)}`} />
-                );
-              })}
-            </div>
-
-            <span class="ring ring--far" style={frame(2, 3)} />
-            <span class="ring" style={frame(1, 3)} />
-            <span class="ring ring--bull" style={frame(0, 0)} />
-
-            {standing.map((peg) => (
-              <span key={`s-${peg.key}`} class="bpeg__shadow" style={`left:${peg.x - 3.5 * u}px;top:${peg.y - 0.75 * u}px;width:${7 * u}px;height:${3.5 * u}px`} />
-            ))}
-            {standing.map((peg) => (
-              <span key={peg.key} class="bpeg" style={`left:${peg.x - 4 * u}px;top:${peg.y - 12 * u}px;transform:rotateX(${-tilt}deg)`}>
-                <span class="bpeg__body">
-                  <PegSprite shape={peg.shape} art={peg.art} u={u} outline />
-                  {peg.badge && <span class="bpeg__badge">{peg.badge}</span>}
-                </span>
-              </span>
-            ))}
+        <Turntable class="window__stage" w={tray} h={tray} slab={SLAB} eye={0} stageH={fit.height} nearY={nearY} pose={pose} label={p.label}>
+          <div class="cells" style={`left:${origin}px;top:${origin}px;grid-template-columns:repeat(${SIDE},${cell - 2}px);grid-auto-rows:${cell - 2}px`}>
+            {cells.map((c) => {
+              const hasPeg = p.onInspect !== undefined && inside.some((peg) => peg.cell === c);
+              return hasPeg ? (
+                <button type="button" class="cell" style={`background:${cellColor(grid, c, palette)}`} aria-label={cellLabel(grid, c)} onClick={() => p.onInspect?.(c)} />
+              ) : (
+                <span class="cell" style={`background:${cellColor(grid, c, palette)}`} />
+              );
+            })}
           </div>
-        </div>
+
+          <span class="ring ring--far" style={frame(2, 3)} />
+          <span class="ring" style={frame(1, 3)} />
+          <span class="ring ring--bull" style={frame(0, 0)} />
+
+          {standing.map((peg) => (
+            <span key={`s-${peg.key}`} class="bpeg__shadow" style={`left:${peg.shadow.left}px;top:${peg.shadow.top}px;width:${peg.shadow.w}px;height:${peg.shadow.h}px`} />
+          ))}
+          {standing.map((peg) => (
+            <span key={peg.key} class="bpeg" style={`left:${peg.left}px;top:${peg.top}px;transform:${stand}`}>
+              <span class="bpeg__body">
+                <PegSprite shape={peg.shape} art={peg.art} u={u} outline />
+                {peg.badge && <span class="bpeg__badge">{peg.badge}</span>}
+              </span>
+            </span>
+          ))}
+        </Turntable>
       )}
+      {!p.flat && <TurnButtons tilt={tilt} />}
     </div>
   );
 }

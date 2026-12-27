@@ -18,7 +18,7 @@ export interface Limits {
   watchers: number;
 }
 
-export const DEFAULT_LIMITS: Limits = { rooms: 200, socketsPerIp: 20, creates: 6, misses: 30, messages: 60, strikes: 3, watchers: 24 };
+export const DEFAULT_LIMITS: Limits = { rooms: 200, socketsPerIp: 24, creates: 6, misses: 30, messages: 60, strikes: 3, watchers: 24 };
 
 /** For the browser tests, which play every part from one address. Junk still gets a connection closed. */
 export const NO_LIMITS: Limits = { rooms: Infinity, socketsPerIp: Infinity, creates: Infinity, misses: Infinity, messages: Infinity, strikes: 3, watchers: 24 };

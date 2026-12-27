@@ -12,7 +12,7 @@ const SHORT = 'phone-land';
 /** `scrolls`: the sizes at which a screen is too long to show at once, and scrolls down. Everywhere else it fits. */
 const SCREENS: { name: string; path: string; heading: string; scrolls?: string[] }[] = [
   { name: 'home', path: '/', heading: 'POCKET PALETTE' },
-  { name: 'how', path: '/#/how', heading: 'HOW TO PLAY', scrolls: ['phone', SHORT] },
+  { name: 'how', path: '/#/how', heading: 'HOW TO PLAY' },
   { name: 'options', path: '/#/options', heading: 'OPTIONS', scrolls: [SHORT] },
   { name: 'setup', path: '/#/setup', heading: 'PASS & PLAY', scrolls: [SHORT] },
   { name: 'rules', path: '/#/rules', heading: 'RULES', scrolls: ['phone', SHORT] },
@@ -70,18 +70,18 @@ const towardsMiddle = (label: string, dCol: number, dRow: number): string => {
 /** The sizes at which the colour board lies down (24 across); at the others it stands upright (12 across). */
 const LYING = ['desktop', 'ipad', 'phone-land'];
 
-/** Where the seven guessers put their first and second pegs, as steps from the target. */
-const FIRST: [number, number][] = [[0, 0], [0, 0], [1, 0], [1, 1], [2, 0], [5, 3], [0, 0]];
-const SECOND: [number, number][] = [[1, 0], [0, 1], [1, 1], [0, 0], [2, 2], [6, 2], [1, 0]];
+/** Where the nine guessers put their first and second pegs, as steps from the target. */
+const FIRST: [number, number][] = [[0, 0], [0, 0], [1, 0], [1, 1], [2, 0], [5, 3], [0, 0], [6, 1], [7, 4]];
+const SECOND: [number, number][] = [[1, 0], [0, 1], [1, 1], [0, 0], [2, 2], [6, 2], [1, 0], [7, 1], [5, 5]];
 
-test('shot: a round of eight players, from the hand-over to the winner', async ({ page }, info) => {
+test('shot: a round of ten players, from the hand-over to the winner', async ({ page }, info) => {
   test.slow();
   /** `form`: a screen with a form on it, which may scroll on a phone turned on its side. */
   const shot = async (name: string, form = false): Promise<void> => {
     await page.evaluate(() => document.fonts.ready);
     // Moving parts are shown where they come to rest: the board after it has tilted, the target frame unlit.
     await page.screenshot({ path: `e2e/shots/${name}-${info.project.name}.png`, animations: 'disabled' });
-    // The screens of a game show everything at once, even with all eight players.
+    // The screens of a game show everything at once, even with all ten players.
     await expectSoundLayout(page, { fits: !(form && sizeOf(info) === SHORT) });
   };
   const press = (name: string | RegExp) => page.getByRole('button', { name }).click();
@@ -91,7 +91,7 @@ test('shot: a round of eight players, from the hand-over to the winner', async (
   };
 
   await page.goto('/#/setup');
-  for (let n = 4; n < 8; n++) await press('เพิ่ม จำนวนผู้เล่น');
+  for (let n = 4; n < 10; n++) await press('เพิ่ม จำนวนผู้เล่น');
   for (let goal = 30; goal > 10; goal -= 5) await press('ลด แต้มเส้นชัย');
   await press(/START/);
 
@@ -128,7 +128,7 @@ test('shot: a round of eight players, from the hand-over to the winner', async (
   await shot('menu');
   await press(/BACK/);
   await press(/^A /);
-  for (let g = 5; g < 7; g++) await place(towardsMiddle(target, ...FIRST[g]!));
+  for (let g = 5; g < 9; g++) await place(towardsMiddle(target, ...FIRST[g]!));
   await shot('play-done');
   await press('ไปต่อ');
 
@@ -141,14 +141,14 @@ test('shot: a round of eight players, from the hand-over to the winner', async (
   await shot('handoff-clue2-peek', true);
   await page.getByRole('button', { name: 'ปล่อยนิ้วเพื่อปิดสี' }).dispatchEvent('pointerup');
   await press(/เริ่มปักหมากตัวที่ 2/);
-  for (let g = 0; g < 7; g++) await place(towardsMiddle(target, ...SECOND[g]!));
+  for (let g = 0; g < 9; g++) await place(towardsMiddle(target, ...SECOND[g]!));
   await press('ไปต่อ');
 
   // 09: the reveal, once the pawns have walked to their new scores. The caller leads on 10.
   await expect(page.getByRole('heading', { name: 'REVEAL' })).toBeVisible();
   await expect(page.locator('.rrow__total').first()).toHaveText('10');
   await shot('reveal');
-  // Eight players are the longest list there is: the way on stays on screen without scrolling, in either view.
+  // Ten players are the longest list there is: the way on stays on screen without scrolling, in either view.
   await expect(page.getByRole('button', { name: /FINISH/ })).toBeInViewport({ ratio: 1 });
   await press('2D');
   await shot('reveal-2d');

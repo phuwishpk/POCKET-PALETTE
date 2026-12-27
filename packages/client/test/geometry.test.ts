@@ -1,6 +1,7 @@
 import { cellLabel, cellOf, gridOf } from '@pocket-palette/core';
 import { expect, test } from 'vitest';
-import { ASSIST_BELOW, BOARD_SLAB, HEADROOM, cellAtXY, cellXY, fanPegs, fitBoard, fitWindow, leanOf, loupe, smallestCell, moveAim, pegUnit, ringBox, trackRows, trackSlot } from '../src/board/geometry';
+import { ASSIST_BELOW, BOARD_SLAB, HEADROOM, HOME, between, cellAtXY, cellXY, fanPegs, fitBoard, fitWindow, isHome, leanOf, loupe, smallestCell, moveAim, pegUnit, poseOf, quarterOf, ringBox, standOn, steer, trackRows, trackSlot } from '../src/board/geometry';
+import type { Pose, PoseIn, Turn } from '../src/board/geometry';
 
 const M = gridOf('M');
 
@@ -102,14 +103,14 @@ test('loupe is 3x3 in screen order with holes off-board', () => {
   expect(loupe(M, 'port', 0)).toEqual([null, null, null, null, 0, 24, null, 1, 25]);
 });
 
-test('eight sprites on one cell stay near it and carry one badge', () => {
+test('ten sprites on one cell stay near it and carry one badge', () => {
   const out = fanPegs(
-    Array.from({ length: 8 }, (_, i) => ({ cell: 5, id: i })),
+    Array.from({ length: 10 }, (_, i) => ({ cell: 5, id: i })),
     10,
   );
   expect(Math.max(...out.map((p) => Math.abs(p.dx)))).toBeCloseTo(12.5);
-  expect(out.map((p) => p.badge).filter(Boolean)).toEqual(['x8']);
-  expect(out.map((p) => p.id)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+  expect(out.map((p) => p.badge).filter(Boolean)).toEqual(['x10']);
+  expect(out.map((p) => p.id)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
   expect(fanPegs([{ cell: 1 }, { cell: 2 }], 10).every((p) => p.dx === 0 && p.badge === '')).toBe(true);
   expect(fanPegs([{ cell: 1 }, { cell: 1, ghost: true }], 10).map((p) => p.badge)).toEqual(['x2', '']);
 });
@@ -187,4 +188,158 @@ test('the cells of the close-up stay between 20 and 64 pixels', () => {
   expect(fitWindow({ w: 2000, h: null }, true).cell).toBe(64);
   expect(fitWindow({ w: 0, h: 0 }, true)).toMatchObject({ cell: 20, height: 184 });
   expect(fitWindow({ w: 358, h: 50 }, false).cell).toBe(20);
+});
+
+// ── turning the board by hand ───────────────────────────────────────────────
+
+const CORNER = { w: 52, h: 48 };
+
+/** A board as Board.tsx hands it over, in a room it was fitted to. */
+function boardIn(room: { w: number; h: number }, turn: Turn, flat = false): PoseIn {
+  const fit = fitBoard(room, M, { flat, trackRows: 1 });
+  const lean = leanOf(fit.trayH, fit.tilt);
+  return { w: fit.trayW, h: fit.trayH, tilt: fit.tilt, eye: lean.eye, slab: BOARD_SLAB, nearY: HEADROOM + lean.height, stageH: HEADROOM + lean.height + lean.slab, peg: pegUnit(fit.cell) * 12, room, turn, corner: CORNER };
+}
+
+/** Where a point of the tray (from its middle, `z` above its face) ends up in the room, the way CSS works it out. */
+function onScreen(o: PoseIn, pose: Pose, x: number, y: number, z: number): { x: number; y: number } {
+  const [p, a] = [(pose.pitch * Math.PI) / 180, (pose.yaw * Math.PI) / 180];
+  const [x1, y1] = [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)];
+  const y2 = y1 * Math.cos(p) - z * Math.sin(p) + pose.lift - o.h / 2; // from the near edge at rest, where the eye looks
+  const z2 = y1 * Math.sin(p) + z * Math.cos(p) + pose.push;
+  const seen = o.eye > 0 ? o.eye / (o.eye - z2) : 1;
+  return { x: o.room.w / 2 + pose.dx + x1 * seen * pose.scale, y: o.room.h / 2 - o.stageH / 2 + o.nearY + pose.dy + y2 * seen * pose.scale };
+}
+
+const ROOMS = [
+  { w: 1114, h: 640 },
+  { w: 780, h: 900 },
+  { w: 366, h: 520 },
+  { w: 560, h: 300 },
+  { w: 300, h: 170 },
+  { w: 420, h: 560 },
+];
+
+test('a board nobody has turned lies exactly as it was fitted', () => {
+  for (const room of ROOMS) {
+    const o = boardIn(room, HOME);
+    const pose = poseOf(o);
+    expect(pose).toMatchObject({ yaw: 0, pitch: o.tilt, scale: 1, dx: 0, dy: 0 });
+    // Its near edge stays where it is and as wide as it is.
+    const [left, right] = [onScreen(o, pose, -o.w / 2, o.h / 2, 0), onScreen(o, pose, o.w / 2, o.h / 2, 0)];
+    expect(right.x - left.x).toBeCloseTo(o.w, 6);
+    expect(left.y).toBeCloseTo(room.h / 2 - o.stageH / 2 + o.nearY, 6);
+    // Its far edge is where leanOf says it is.
+    expect(onScreen(o, pose, 0, -o.h / 2, 0).y).toBeCloseTo(room.h / 2 - o.stageH / 2 + HEADROOM, 6);
+  }
+  // Whole turns bring it home.
+  expect(isHome({ yaw: 720, pitch: null })).toBe(true);
+  expect(isHome({ yaw: -360, pitch: null })).toBe(true);
+  expect(isHome({ yaw: 45, pitch: null })).toBe(false);
+  expect(isHome({ yaw: 0, pitch: 10 })).toBe(false);
+});
+
+test('however the board is turned, all of it stays inside the room, and it uses the room it has', () => {
+  for (const room of ROOMS) {
+    for (let yaw = -180; yaw <= 360; yaw += 15) {
+      for (let pitch = 0; pitch <= 180; pitch += 10) {
+        const o = boardIn(room, { yaw, pitch });
+        const pose = poseOf(o);
+        const said = `${JSON.stringify(room)} yaw ${yaw} pitch ${pitch}`;
+        const at = [-1, 1].flatMap((sx) => [-1, 1].flatMap((sy) => [0, -BOARD_SLAB].map((z) => onScreen(o, pose, (sx * o.w) / 2, (sy * o.h) / 2, z))));
+        const [xs, ys] = [at.map((q) => q.x), at.map((q) => q.y)];
+        expect(Math.min(...xs), said).toBeGreaterThanOrEqual(-0.5);
+        expect(Math.max(...xs), said).toBeLessThanOrEqual(room.w + 0.5);
+        expect(Math.min(...ys), said).toBeGreaterThanOrEqual(-0.5);
+        expect(Math.max(...ys), said).toBeLessThanOrEqual(room.h + 0.5);
+        // Turned well away from rest, no corner of its face lies under a button.
+        if (Math.abs(yaw % 360) >= 30) {
+          for (const q of at) expect(q.y < CORNER.h - 1 && (q.x < CORNER.w / 2 || q.x > room.w - CORNER.w / 2), said).toBe(false);
+        }
+        // It is only made smaller when it would not fit otherwise.
+        expect(pose.scale, said).toBeLessThanOrEqual(1);
+        expect(pose.scale, said).toBeGreaterThan(0.2);
+      }
+    }
+  }
+});
+
+test('a small turn is a small change: the board does not jump when it is first taken hold of', () => {
+  for (const room of ROOMS) {
+    const rest = poseOf(boardIn(room, HOME));
+    const nudged = poseOf(boardIn(room, { yaw: 0.01, pitch: rest.pitch + 0.01 }));
+    for (const key of ['lift', 'push', 'dx', 'dy'] as const) expect(Math.abs(nudged[key] - rest[key]), `${JSON.stringify(room)} ${key}`).toBeLessThan(1);
+    expect(Math.abs(nudged.scale - rest.scale)).toBeLessThan(0.01);
+  }
+});
+
+test('a flat board is not turned, and is laid flat by the shortest way after any number of full turns', () => {
+  const flat = { yaw: 0, pitch: 0, lift: 0, push: 0, scale: 1, dx: 0, dy: 0 };
+  expect(poseOf(boardIn({ w: 780, h: 900 }, { yaw: 90, pitch: 120 }, true))).toEqual(flat);
+  expect(poseOf(boardIn({ w: 780, h: 900 }, { yaw: -90, pitch: 120 }, true))).toEqual(flat);
+  expect(poseOf(boardIn({ w: 780, h: 900 }, { yaw: 720, pitch: null }, true))).toEqual({ ...flat, yaw: 720 });
+  expect(poseOf(boardIn({ w: 780, h: 900 }, { yaw: -400, pitch: 20 }, true))).toEqual({ ...flat, yaw: -360 });
+});
+
+test('on its way from one turn to another the board is in its room at every step', () => {
+  expect(between({ yaw: 180, pitch: null }, { yaw: 360, pitch: null }, 0.5, 46)).toEqual({ yaw: 270, pitch: null });
+  expect(between({ yaw: 0, pitch: 100 }, HOME, 0.5, 46)).toEqual({ yaw: 0, pitch: 73 });
+  // The ends are exact: a board that is put back is at home, not next to it.
+  expect(between({ yaw: 10, pitch: 100 }, HOME, 1, 46)).toEqual(HOME);
+  for (const room of ROOMS) {
+    for (let share = 0; share <= 1; share += 1 / 6) {
+      const o = boardIn(room, between({ yaw: 180, pitch: null }, { yaw: 360, pitch: null }, share, boardIn(room, HOME).tilt));
+      const pose = poseOf(o);
+      for (const [x, y] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]] as const) {
+        const at = onScreen(o, pose, x * o.w, y * o.h, 0);
+        const say = `${JSON.stringify(room)} ${share}`;
+        expect(at.x, say).toBeGreaterThanOrEqual(-1);
+        expect(at.x, say).toBeLessThanOrEqual(room.w + 1);
+        expect(at.y, say).toBeGreaterThanOrEqual(-1);
+        expect(at.y, say).toBeLessThanOrEqual(room.h + 1);
+      }
+    }
+  }
+});
+
+test('the d-pad goes the way it points on screen, whichever way the board has been turned', () => {
+  expect(quarterOf(HOME)).toBe(0);
+  expect([44, 46, 90, 180, 270, 359, -90, 450].map((yaw) => quarterOf({ yaw, pitch: null }))).toEqual([0, 1, 1, 2, 3, 0, 3, 1]);
+  const o = boardIn({ w: 1114, h: 640 }, HOME);
+  for (const yaw of [0, 90, 180, 270, -90, 20, 400]) {
+    for (const pitch of [null, 0, 70, 130]) {
+      const turn = { yaw, pitch };
+      const at = { ...o, turn };
+      const pose = poseOf(at);
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        const step = steer(turn, dx, dy);
+        const [from, to] = [onScreen(at, pose, 0, 0, 0), onScreen(at, pose, step.dx * 20, step.dy * 20, 0)];
+        const [mx, my] = [to.x - from.x, to.y - from.y];
+        expect(mx * dx + my * dy, `yaw ${yaw} pitch ${pitch} press ${dx},${dy}`).toBeGreaterThan(0);
+      }
+    }
+  }
+  // Turned a quarter clockwise, the row letters run right to left: "right" is one row back.
+  expect(cellLabel(M, moveAim(M, 'land', cellOf(M, 10, 2), 1, 0, { yaw: 90, pitch: null }))).toBe('B11');
+  expect(cellLabel(M, moveAim(M, 'land', cellOf(M, 10, 2), 0, 1, { yaw: 90, pitch: null }))).toBe('C12');
+  // Half a turn: everything the other way about, in the loupe as well.
+  expect(loupe(M, 'land', 0, { yaw: 180, pitch: null })).toEqual([25, 24, null, 1, 0, null, null, null, null]);
+});
+
+test('a peg stands with its foot on its cell and its shadow under it, from every side', () => {
+  const at = { x: 100, y: 200 };
+  // At rest: 12 units up from the middle of the cell, as wide as 8.
+  expect(standOn(at, { dx: 5, dy: 2 }, 4, 0)).toEqual({ left: 89, top: 154, shadow: { left: 91, top: 199, w: 28, h: 14 }, depth: 202 });
+  // Seen from the other side the fan runs the other way on the tray, so on screen it runs the same way.
+  const behind = standOn(at, { dx: 5, dy: 2 }, 4, 180);
+  expect(behind.left + 16).toBeCloseTo(95, 6);
+  expect(behind.top + 56).toBeCloseTo(190, 6);
+  expect(behind.depth).toBeCloseTo(-198, 6);
+  // From the side the shadow lies across the screen still: along the tray's other axis.
+  const side = standOn(at, { dx: 0, dy: 0 }, 4, 90).shadow;
+  expect(side.w).toBeCloseTo(14, 6);
+  expect(side.h).toBeCloseTo(28, 6);
+  // From below, the near side of the tray is up the screen: the box ends the other way, so the peg does not stand out of the picture.
+  expect(standOn(at, { dx: 5, dy: 2 }, 4, 0, 90).top).toBe(154);
+  expect(standOn(at, { dx: 5, dy: 2 }, 4, 0, 140).top).toBe(154 - 16);
 });

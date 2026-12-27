@@ -7,7 +7,7 @@ import { codeOf, device, guest, host, seats } from './helpers';
  * what each of them plays aloud, and the presses a round is made of.
  */
 
-export const NAMES = ['MALI', 'TON', 'FAH', 'BOSS', 'NAM', 'JAY', 'PIM', 'KEN'] as const;
+export const NAMES = ['MALI', 'TON', 'FAH', 'BOSS', 'NAM', 'JAY', 'PIM', 'KEN', 'ARM', 'MINT'] as const;
 
 /** The choices of the rules screen, by the name of their group. */
 export type Picks = Record<string, string>;

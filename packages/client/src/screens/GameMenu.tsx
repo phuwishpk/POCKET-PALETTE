@@ -2,6 +2,7 @@ import type { View } from '@pocket-palette/core';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { t } from '../i18n';
 import { standings } from '../play/summary';
+import type { MusicStyle } from '../prefs';
 import { prefs, setPref } from '../prefs';
 import { Btn, Twice } from '../ui/controls';
 import { PegSprite } from '../ui/Peg';
@@ -24,7 +25,11 @@ export function GameMenu(p: { view: View; seat: string | null; onSkip?: () => vo
     if (sheet.current && !sheet.current.open) sheet.current.showModal();
   }, []);
   const close = (): void => sheet.current?.close();
-  const sound = prefs.value.sound;
+  const { sound, music } = prefs.value;
+  const cycleMusic = (): void => {
+    const next: MusicStyle = music === 'arcade' ? 'chill' : music === 'chill' ? 'off' : 'arcade';
+    setPref({ music: next });
+  };
   const { view, host } = p;
   const owed = view.waiting?.ids ?? [];
   const waitingFor = view.players.find((player) => player.id === owed[0]) ?? null;
@@ -109,9 +114,14 @@ export function GameMenu(p: { view: View; seat: string | null; onSkip?: () => vo
             <span class="btn__note">{t('gmenu.end')}</span>
           </Twice>
         )}
-        <button type="button" class="toggle" aria-pressed={sound ? 'true' : 'false'} onClick={() => setPref({ sound: !sound })}>
-          SOUND {sound ? 'ON' : 'OFF'}
-        </button>
+        <div class="gmenu__audio">
+          <button type="button" class="toggle" aria-pressed={sound ? 'true' : 'false'} onClick={() => setPref({ sound: !sound })}>
+            SOUND {sound ? 'ON' : 'OFF'}
+          </button>
+          <button type="button" class="toggle" aria-pressed={music !== 'off' ? 'true' : 'false'} onClick={cycleMusic}>
+            BGM {music.toUpperCase()}
+          </button>
+        </div>
         {view.mode === 'local' ? (
           <Btn onClick={p.onQuit}>
             QUIT

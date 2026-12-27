@@ -8,7 +8,7 @@ import type { View } from './view.ts';
  */
 
 /** Both ends say which protocol they speak. A page from an older build is told to fetch the new one. */
-export const PROTOCOL = 4;
+export const PROTOCOL = 5;
 
 /** Ephemeral 8x8 pixel reactions players may send on the reveal and game-over screens. */
 export const REACTIONS = ['wow', 'heart', 'crown', 'question', 'star', 'sweat'] as const;

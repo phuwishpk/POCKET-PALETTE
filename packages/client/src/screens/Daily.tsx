@@ -7,6 +7,7 @@ import { Board } from '../board/Board';
 import type { BoardPeg, TrackData } from '../board/Board';
 import { ASSIST_BELOW, moveAim, smallestCell } from '../board/geometry';
 import type { Fit } from '../board/geometry';
+import { facing } from '../board/orient';
 import { TrackStrip } from '../board/Track';
 import { dailyStats, formatDailyShare, recordDailyGuess, todayKey } from '../daily/store';
 import { t } from '../i18n';
@@ -15,8 +16,9 @@ import { act, link, openRoom } from '../net/link';
 import { me } from '../net/seat';
 import { prefs } from '../prefs';
 import { go, to } from '../router';
-import { Btn, Chip, Row, ScreenHeader, Segmented, Stepper } from '../ui/controls';
+import { Arrow, Btn, Chip, Row, ScreenHeader, Segmented, Stepper } from '../ui/controls';
 import { PegSprite } from '../ui/Peg';
+import { lettersWide } from '../ui/text';
 import { ViewSwitch } from '../ui/ViewSwitch';
 import { isNamed, Who } from './JoinForm';
 
@@ -271,10 +273,10 @@ function PartyDaily({ dateKey, rounds, onBackMode }: { dateKey: string; rounds: 
   return (
     <main class="screen screen--full play">
       <header class="play__top">
-        <a class="back" href={to('/')} aria-label={t('back')}>
-          &lt;
+        <a class="head__back" href={to('/')} aria-label={t('back')}>
+          <Arrow dir="left" />
         </a>
-        <div class="play__chips">
+        <div class="chips play__chips">
           <Chip kind="solid">DAILY R{round.n}/5</Chip>
           <Chip thai>{t(`rules.palette.${round.palette}`)}</Chip>
         </div>
@@ -302,7 +304,7 @@ function PartyDaily({ dateKey, rounds, onBackMode }: { dateKey: string; rounds: 
       />
 
       {stage === 'reveal' && (
-        <ol class="rrows daily__rrows" role="list">
+        <ol class={`rrows daily__rrows${players.length > 4 ? ' rrows--many' : ''}`} role="list">
           {players.map((pl) => {
             const g = roundGuesses[pl.id];
             const sc = g !== undefined ? scoreDailyGuess(round.target, g) : null;
@@ -310,7 +312,11 @@ function PartyDaily({ dateKey, rounds, onBackMode }: { dateKey: string; rounds: 
               <li class="rrow" key={pl.id}>
                 <div class="rrow__in">
                   <PegSprite shape={pl.shape} art={pl.art} u={1.5} />
-                  <span class="rrow__name">{pl.name}</span>
+                  <span class="rrow__fit">
+                    <span class="rrow__name" style={`--len:${Math.max(4, lettersWide(pl.name))}`}>
+                      {pl.name}
+                    </span>
+                  </span>
                   <span class={`chip rrow__gain${sc && sc.points > 0 ? ' chip--leaf' : ''}`}>+{sc?.points ?? 0}</span>
                   <span class="rrow__total">{pl.score}</span>
                 </div>
@@ -329,7 +335,8 @@ function PartyDaily({ dateKey, rounds, onBackMode }: { dateKey: string; rounds: 
                 palette={round.palette}
                 aim={aim}
                 orient={fit.orient}
-                onMove={(dx, dy) => setAim((old) => moveAim(grid, fit.orient, old, dx, dy))}
+                flat={prefs.value.flat}
+                onMove={(dx, dy) => setAim((old) => moveAim(grid, fit.orient, old, dx, dy, facing(prefs.value.flat)))}
               />
             )}
             <Btn kind="solid" big raised disabled={aim === null} onClick={lockTurn}>
@@ -574,10 +581,10 @@ export function Daily() {
   return (
     <main class="screen screen--full play">
       <header class="play__top">
-        <a class="back" href={to('/')} aria-label={t('back')}>
-          &lt;
+        <a class="head__back" href={to('/')} aria-label={t('back')}>
+          <Arrow dir="left" />
         </a>
-        <div class="play__chips">
+        <div class="chips play__chips">
           <Chip kind="solid">DAILY R{round.n}/5</Chip>
           <Chip thai>{t(`rules.palette.${round.palette}`)}</Chip>
         </div>
@@ -614,7 +621,8 @@ export function Daily() {
                 palette={round.palette}
                 aim={aim}
                 orient={fit.orient}
-                onMove={(dx, dy) => setAim((old) => moveAim(grid, fit.orient, old, dx, dy))}
+                flat={prefs.value.flat}
+                onMove={(dx, dy) => setAim((old) => moveAim(grid, fit.orient, old, dx, dy, facing(prefs.value.flat)))}
               />
             )}
             <Btn kind="solid" big raised disabled={aim === null} onClick={lockIn}>

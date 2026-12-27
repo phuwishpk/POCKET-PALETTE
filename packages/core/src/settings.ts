@@ -1,5 +1,5 @@
 import { PALETTES } from './types.ts';
-import type { Mode, Settings } from './types.ts';
+import type { Settings } from './types.ts';
 
 export const DEFAULT_SETTINGS: Settings = Object.freeze({
   cart: 'M',
@@ -33,10 +33,10 @@ export const RULE_PRESETS: Readonly<Record<Preset, Partial<Settings>>> = Object.
   hardcore: Object.freeze({ cart: 'M', palette: 'hard', clues: 1, goal: 40, timer: 30, stack: 'forbid', place: 'turns', bull: 5, near: 3, far: 1, caller: 1 }),
 });
 
-/** Which preset matches `settings` in `mode`/`shared`, or null if customised. */
-export function presetOf(settings: Settings, mode: Mode, shared = false): Preset | null {
+/** Which preset matches `settings`, or null if customised. */
+export function presetOf(settings: Settings): Preset | null {
   for (const id of PRESETS) {
-    const target = normalizeSettings(RULE_PRESETS[id], DEFAULT_SETTINGS, mode, shared);
+    const target = normalizeSettings(RULE_PRESETS[id], DEFAULT_SETTINGS);
     if (
       settings.cart === target.cart &&
       settings.palette === target.palette &&
@@ -72,14 +72,9 @@ const readDaily = (value: unknown, fallback: string | null): string | null =>
  * Merge `patch` into `base` and enforce every rule the settings must obey.
  * `patch` may come straight off the wire: wrong types fall back to `base`.
  */
-export function normalizeSettings(patch: Partial<Settings>, base: Settings, mode: Mode, shared = false): Settings {
+export function normalizeSettings(patch: Partial<Settings>, base: Settings): Settings {
   const p: Record<string, unknown> = patch !== null && typeof patch === 'object' ? (patch as Record<string, unknown>) : {};
   const daily = readDaily(p.daily, base.daily);
-
-  // One shared device (or a room where a device holds more than one seat): always turn by turn.
-  // Placing together is a hidden race, so neither shared screens nor "forbid" could keep pegs secret.
-  const place = mode === 'local' || shared ? 'turns' : oneOf(p.place, ['turns', 'together'] as const, base.place);
-  const stack = mode === 'local' || place === 'together' ? 'allow' : oneOf(p.stack, ['allow', 'forbid'] as const, base.stack);
 
   const bull = clamp(int(p.bull, base.bull), 1, 9);
   const near = clamp(int(p.near, base.near), 0, bull - 1);
@@ -94,8 +89,8 @@ export function normalizeSettings(patch: Partial<Settings>, base: Settings, mode
     teams: oneOf(p.teams, ['off', 'two'] as const, base.teams),
     daily,
     clues: oneOf(p.clues, [1, 2] as const, base.clues),
-    place,
-    stack,
+    place: oneOf(p.place, ['turns', 'together'] as const, base.place),
+    stack: oneOf(p.stack, ['allow', 'forbid'] as const, base.stack),
     timer: oneOf(p.timer, [0, 30, 60] as const, base.timer),
     bull,
     near,

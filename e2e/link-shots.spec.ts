@@ -10,8 +10,8 @@ import { NO_CLOCK, TOGETHER, along, beginGame, cell, clue, openMenu, pausedSheet
  * Pictures of every screen of Link Play at every size, for checking the layout by eye:
  * `e2e/shots/link-<screen>-<project>.png` (not kept in git). Every picture is measured as well.
  *
- * A table of eight is eight browsers on one machine, at seven sizes at once: there is one such
- * table here, and it is used for everything that needs eight (the lobby, two clues, placing together).
+ * A table of ten is ten browsers on one machine, at seven sizes at once: there is one such
+ * table here, and it is used for everything that needs a full table (the lobby, two clues, placing together).
  */
 
 test.afterEach(closeDevices);
@@ -55,12 +55,12 @@ const towardsMiddle = (label: string, dCol: number, dRow: number): string => {
   return String.fromCharCode(65 + row + (row >= 6 ? -dRow : dRow)) + (col + (col >= 12 ? -dCol : dCol) + 1);
 };
 
-/** Where the seven guessers put their first and second pegs, as steps from the target. */
-const FIRST: [number, number][] = [[0, 0], [0, 0], [1, 0], [1, 1], [2, 0], [5, 3], [0, 0]];
-const SECOND: [number, number][] = [[1, 0], [0, 1], [1, 1], [0, 0], [2, 2], [6, 2], [1, 0]];
+/** Where the nine guessers put their first and second pegs, as steps from the target. */
+const FIRST: [number, number][] = [[0, 0], [0, 0], [1, 0], [1, 1], [2, 0], [5, 3], [0, 0], [6, 1], [7, 4]];
+const SECOND: [number, number][] = [[1, 0], [0, 1], [1, 1], [0, 0], [2, 2], [6, 2], [1, 0], [7, 1], [5, 5]];
 
-/** A table of eight with the widest name there can be, and a name in Thai. */
-const EIGHT = ['MALI', 'TON', 'WWWWWWWW', 'สมชายใจดี', 'BOSS', 'NAM', 'JAY', 'PIM'];
+/** A full table with the widest name there can be, and a name in Thai. */
+const FULL = ['MALI', 'TON', 'WWWWWWWW', 'สมชายใจดี', 'BOSS', 'NAM', 'JAY', 'PIM', 'KEN', 'MINT'];
 
 const heading = (page: Page, name: string | RegExp) => page.getByRole('heading', { name });
 const lobby = (page: Page) => heading(page, 'LOBBY');
@@ -72,19 +72,19 @@ const walked = async (page: Page): Promise<void> => {
   await expect.poll(async () => (await page.locator('.rrow__total').allInnerTexts()).join(' ')).toBe((await page.locator('.rrow__gain').allInnerTexts()).map((gain) => gain.slice(1)).join(' '));
 };
 
-test('shot: a table of eight, from the lobby to the winner, and a second game placing together', async ({ browser }, info) => {
-  test.setTimeout(480_000); // eight devices, a lobby and two games
+test('shot: a table of ten, from the lobby to the winner, and a second game placing together', async ({ browser }, info) => {
+  test.setTimeout(600_000); // ten devices, a lobby and two games
   // BOSS's line is in the test's hand.
   let line!: Line;
   const pages = await seatedRoom(
     browser,
-    8,
+    10,
     async (page, seat) => {
       if (seat !== 4) return;
       line = await onTheLine(page);
       return false;
     },
-    EIGHT,
+    FULL,
   );
   const [a, b, c, , boss] = pages as [Page, Page, Page, Page, Page];
   const guessers = pages.slice(1);
@@ -100,7 +100,7 @@ test('shot: a table of eight, from the lobby to the winner, and a second game pl
     await expect(retrying(boss)).toHaveCount(0);
   };
 
-  // A full lobby, and one of the eight has lost the line: BOSS is told over the table, the others on BOSS's seat.
+  // A full lobby, and one of the ten has lost the line: BOSS is told over the table, the others on BOSS's seat.
   await lineDown();
   for (const page of [a, b]) await expect(seatOf(page, 'BOSS')).toContainText('OFFLINE');
   await shot(a, info, 'lobby-host', LONG);
@@ -161,15 +161,15 @@ test('shot: a table of eight, from the lobby to the winner, and a second game pl
   await lineUp();
 
   await placeButton(b).click();
-  for (let g = 1; g < 7; g++) await placeAt(guessers[g]!, towardsMiddle(target, ...FIRST[g]!));
+  for (let g = 1; g < 9; g++) await placeAt(guessers[g]!, towardsMiddle(target, ...FIRST[g]!));
 
-  // The second clue is written with the first one in sight, and the seven pegs it brought.
+  // The second clue is written with the first one in sight, and the nine pegs it brought.
   await a.getByLabel(/คำใบ้ที่ 2/).fill('น้ำตื้น ใส');
   await shot(a, info, 'desk-clue2', FORM);
   await a.getByRole('button', { name: /ส่งคำใบ้/ }).click();
-  for (let g = 0; g < 7; g++) await placeAt(guessers[g]!, towardsMiddle(target, ...SECOND[g]!));
+  for (let g = 0; g < 9; g++) await placeAt(guessers[g]!, towardsMiddle(target, ...SECOND[g]!));
 
-  // The reveal: the host moves the table on, the others wait. Eight players with two pegs each are the longest list there is.
+  // The reveal: the host moves the table on, the others wait. Ten players with two pegs each are the longest list there is.
   for (const page of [a, b]) await walked(page);
   await shot(a, info, 'reveal-host');
   await expect(a.getByRole('button', { name: /NEXT ROUND/ })).toBeInViewport({ ratio: 0.95 });

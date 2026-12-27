@@ -210,6 +210,9 @@ test('aiming at your own first peg warns with own-cell and does not offer to sta
   expect(aimCopy(forbid, 'p2', TARGET)).toEqual({ button: 'play.place', hint: 'err.own-cell' });
   expect(aimCopy(forbid, 'p2', TARGET + 1)).toEqual({ button: 'play.place', hint: 'play.aim.taken' });
   expect(aimCopy(forbid, 'p2', TARGET + 2)).toEqual({ button: 'play.place', hint: 'play.aim.one' });
+  // Placing together, nobody can say that a cell is free: the peg on it would not be shown.
+  const race = viewFor({ ...s, settings: { ...s.settings, stack: 'forbid', place: 'together' } }, null);
+  expect(aimCopy(race, 'p2', TARGET + 2)).toEqual({ button: 'play.place', hint: 'play.aim.race' });
 });
 
 test('awardsOf computes sharpshooter, mind reader, and close call from round history', () => {

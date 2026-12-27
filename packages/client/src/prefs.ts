@@ -30,8 +30,13 @@ export function removeKey(key: string): void {
   }
 }
 
+export type MusicStyle = 'off' | 'arcade' | 'chill';
+
+export const MUSIC_STYLES: readonly MusicStyle[] = ['off', 'arcade', 'chill'];
+
 export interface Prefs {
   sound: boolean;
+  music: MusicStyle;
   lang: 'th' | 'en';
   /** Show the board flat (2D) instead of tilted (3D). */
   flat: boolean;
@@ -39,13 +44,22 @@ export interface Prefs {
 
 const KEY = 'pp.prefs.v1';
 
-const isPrefs = (x: unknown): x is Prefs => {
-  if (typeof x !== 'object' || x === null) return false;
-  const p = x as Record<string, unknown>;
-  return typeof p.sound === 'boolean' && (p.lang === 'th' || p.lang === 'en') && typeof p.flat === 'boolean';
+const isMusicStyle = (x: unknown): x is MusicStyle => x === 'off' || x === 'arcade' || x === 'chill';
+
+const readPrefs = (): Prefs => {
+  const raw = readJSON(KEY, (x): x is Record<string, unknown> => typeof x === 'object' && x !== null);
+  if (!raw || typeof raw.sound !== 'boolean' || (raw.lang !== 'th' && raw.lang !== 'en') || typeof raw.flat !== 'boolean') {
+    return { sound: true, music: 'arcade', lang: 'th', flat: false };
+  }
+  return {
+    sound: raw.sound,
+    music: isMusicStyle(raw.music) ? raw.music : 'arcade',
+    lang: raw.lang,
+    flat: raw.flat,
+  };
 };
 
-export const prefs: Signal<Prefs> = signal(readJSON(KEY, isPrefs) ?? { sound: true, lang: 'th', flat: false });
+export const prefs: Signal<Prefs> = signal(readPrefs());
 
 export function setPref(patch: Partial<Prefs>): void {
   prefs.value = { ...prefs.value, ...patch };

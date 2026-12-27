@@ -14,6 +14,7 @@ import { Btn, Chip } from '../ui/controls';
 import { PegSprite } from '../ui/Peg';
 import { Qr } from '../ui/Qr';
 import { ReactionIcon } from '../ui/Reactions';
+import { lettersWide } from '../ui/text';
 import { ViewSwitch } from '../ui/ViewSwitch';
 import { GameOver } from './GameOver';
 import { roomLink } from './Lobby';
@@ -77,7 +78,11 @@ export function TvScreen(p: {
                 {view.players.map((pl) => (
                   <li class="tv__seat" key={pl.id}>
                     <PegSprite shape={pl.shape} art={pl.art} u={3} />
-                    <span class="tv__seat-name">{pl.name}</span>
+                    <span class="tv__seat-fit">
+                      <span class="tv__seat-name" style={`--len:${Math.max(4, lettersWide(pl.name))}`}>
+                        {pl.name}
+                      </span>
+                    </span>
                     {pl.id === view.hostId && <Chip kind="solid">HOST</Chip>}
                   </li>
                 ))}
@@ -157,7 +162,7 @@ export function TvScreen(p: {
           )}
 
           {isReveal ? (
-            <ol class="rrows tv__rows" role="list">
+            <ol class={`rrows tv__rows${rows.length > 8 ? ' rrows--many' : ''}`} role="list">
               {rows.map((row) => {
                 const react = p.reactions[row.player.id];
                 return (
@@ -178,13 +183,15 @@ export function TvScreen(p: {
               })}
             </ol>
           ) : (
-            <ol class="tseats tv__tseats" role="list">
+            <ol class={`tseats tv__tseats${seats.length > 6 ? ' tseats--many' : ''}`} role="list">
               {seats.map(({ player, state }) => (
                 <li class={`tseat tseat--${state}${!player.connected ? ' tseat--off' : ''}`} key={player.id}>
                   <PegSprite shape={player.shape} art={player.art} u={2} />
                   <div class="tseat__text">
                     <span class="tseat__name">{player.name}</span>
-                    <span class="tseat__state">{t(`table.${state}`)}</span>
+                    <span class="tseat__state">
+                      <span class="thai">{t(state === 'caller' ? 'reveal.caller' : `play.order.${state}`)}</span>
+                    </span>
                   </div>
                   <span class="tseat__score">{player.score}</span>
                 </li>

@@ -71,8 +71,8 @@ test('skip is host-only and works with TIMER off', () => {
   expect(turnOf(run(s, { type: 'skip', by: 'a' }))).toBe('c');
 });
 
-test('together: hidden race, one deadline, stacking always allowed', () => {
-  let s = onlineToPlace1(onlineGame(4, { place: 'together', stack: 'forbid' }));
+test('together: hidden race, one deadline', () => {
+  let s = onlineToPlace1(onlineGame(4, { place: 'together' }));
   expect(waiting(s)).toMatchObject({ key: '1:place1:*', kind: 'place', ids: ['b', 'c', 'd'], seconds: 30 });
   expect(turnOf(s)).toBeNull();
   s = run(s, place('d', 7), place('b', 7));
@@ -93,24 +93,48 @@ test('STACK forbid blocks any occupied cell, in both placing phases', () => {
   expect(err(s, place('b', 10))).toBeNull();
 });
 
-test('a shared device in an online room locks placing to turns and gives its caller +15s for handoff', () => {
+test('together with STACK forbid: the first to a cell has it, and whoever comes second is asked for another', () => {
+  let s = onlineToPlace1(onlineGame(4, { place: 'together', stack: 'forbid' }));
+  s = run(s, place('d', 7));
+  expect(err(s, place('b', 7))).toBe('cell-taken');
+  s = run(s, place('b', 8));
+  // A peg taken back frees its cell.
+  s = run(s, { type: 'unplace', playerId: 'd' });
+  expect(err(s, place('c', 8))).toBe('cell-taken');
+  expect(run(s, place('c', 7)).round!.pegs).toHaveLength(2);
+});
+
+test('together, everyone on one device in a room gets a turn of the clock', () => {
+  let s = createGame({ mode: 'online', seed: 7 });
+  s = run(
+    s,
+    { type: 'join', playerId: 's1', device: 's1', name: 'MALI' },
+    { type: 'join', playerId: 's2', device: 's2', name: 'BOSS' },
+    { type: 'join', playerId: 's3', device: 's2', name: 'TON' },
+    { type: 'join', playerId: 's4', device: 's2', name: 'FAH' },
+    { type: 'setSettings', by: 's1', settings: { place: 'together', timer: 30 } },
+    { type: 'start', by: 's1' },
+    { type: 'pickTarget', playerId: 's1', index: 0 },
+    { type: 'submitClue', playerId: 's1', text: 'sea' },
+  );
+  // Three guessers pass one device round: three times thirty seconds, however many have placed by now.
+  expect(waiting(s)).toEqual({ key: '1:place1:*', kind: 'place', ids: ['s2', 's3', 's4'], seconds: 90 });
+  expect(waiting(run(s, place('s3', 4)))).toEqual({ key: '1:place1:*', kind: 'place', ids: ['s2', 's4'], seconds: 90 });
+});
+
+test('a shared device in an online room keeps the rules the host chose, and gives its caller +15s for handoff', () => {
   let s = createGame({ mode: 'online', seed: 7 });
   s = run(
     s,
     { type: 'join', playerId: 's1', device: 's1', name: 'MALI' },
     { type: 'join', playerId: 's4', device: 's4', name: 'BOSS' },
-    { type: 'setSettings', by: 's1', settings: { place: 'together', timer: 30, clues: 1 } },
-  );
-  expect(s.settings.place).toBe('together');
-
-  // Adding players on s1's device flips placing to turns and allows stack forbid.
-  s = run(
-    s,
+    { type: 'setSettings', by: 's1', settings: { place: 'together', stack: 'forbid', timer: 30, clues: 1 } },
+    // Somebody else sits down at s1's device: nothing the host has set moves.
     { type: 'join', playerId: 's2', device: 's1', name: 'TON' },
     { type: 'join', playerId: 's3', device: 's1', name: 'FAH' },
   );
-  expect(s.settings.place).toBe('turns');
-  s = run(s, { type: 'setSettings', by: 's1', settings: { place: 'together', stack: 'forbid' } });
+  expect(s.settings).toMatchObject({ place: 'together', stack: 'forbid' });
+  s = run(s, { type: 'setSettings', by: 's1', settings: { place: 'turns' } });
   expect(s.settings).toMatchObject({ place: 'turns', stack: 'forbid' });
 
   // s1 shares a device: pick gets 30 + 15 = 45s, clue gets 60 + 15 = 75s, placing stays 30s.

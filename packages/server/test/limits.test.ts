@@ -1,3 +1,4 @@
+import { MAX_PLAYERS } from '@pocket-palette/core';
 import { expect, test } from 'vitest';
 import { CREATE_WINDOW_MS, Counter, DEFAULT_LIMITS, MESSAGE_WINDOW_MS, MISS_WINDOW_MS, NO_LIMITS, limitsFrom } from '../src/limits.ts';
 import { fakeClock } from './helpers.ts';
@@ -63,8 +64,10 @@ test('no limit means nothing is refused and nothing is kept', () => {
 });
 
 test('the limits are the ones the plan names', () => {
-  expect(DEFAULT_LIMITS).toEqual({ rooms: 200, socketsPerIp: 20, creates: 6, misses: 30, messages: 60, strikes: 3, watchers: 24 });
+  expect(DEFAULT_LIMITS).toEqual({ rooms: 200, socketsPerIp: 24, creates: 6, misses: 30, messages: 60, strikes: 3, watchers: 24 });
   expect([CREATE_WINDOW_MS, MISS_WINDOW_MS, MESSAGE_WINDOW_MS]).toEqual([600_000, 600_000, 10_000]);
+  // A full table and its big screen behind one address, all coming back while their old connections still count.
+  expect(DEFAULT_LIMITS.socketsPerIp).toBeGreaterThanOrEqual(2 * (MAX_PLAYERS + 1));
   // Switched off (the browser tests play every part from one address), junk still gets a socket closed.
   expect(NO_LIMITS).toEqual({ rooms: Infinity, socketsPerIp: Infinity, creates: Infinity, misses: Infinity, messages: Infinity, strikes: 3, watchers: 24 });
 });

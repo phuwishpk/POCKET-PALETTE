@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { ART_MIN_INK, SHAPES, STOCK_ART, artOf, artProblem, createGame, decodeArtCode, encodeArtCode, isArt, viewFor } from '../src/index.ts';
+import { ART_MIN_INK, MAX_PLAYERS, SHAPES, STOCK_ART, artOf, artProblem, createGame, decodeArtCode, encodeArtCode, isArt, viewFor } from '../src/index.ts';
 import { err, onlineGame, onlineLobby, run } from './helpers.ts';
 
 /** A plain 2 x 3 block of ink: the smallest head that is allowed. */
@@ -13,9 +13,10 @@ test('the test heads are what they claim to be', () => {
   expect([...DOT].filter((c) => c === '1')).toHaveLength(ART_MIN_INK);
 });
 
-test('the eight stock heads are valid and all different', () => {
+test('every seat has a stock head: they are valid and all different', () => {
+  expect(SHAPES).toHaveLength(MAX_PLAYERS);
   for (const shape of SHAPES) expect(isArt(STOCK_ART[shape])).toBe(true);
-  expect(new Set(Object.values(STOCK_ART)).size).toBe(8);
+  expect(new Set(Object.values(STOCK_ART)).size).toBe(MAX_PLAYERS);
 });
 
 test('isArt wants 64 cells of 0-2 with at least six ink dots', () => {
@@ -110,7 +111,7 @@ test('artProblem compares against stock heads and other players', () => {
 });
 
 test('every player a game hands out has an art field', () => {
-  expect(onlineGame(8).players.every((p) => p.art === null)).toBe(true);
+  expect(onlineGame(10).players.every((p) => p.art === null)).toBe(true);
 });
 
 test('encodeArtCode and decodeArtCode round-trip and reject corrupt codes', () => {

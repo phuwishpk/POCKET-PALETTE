@@ -177,7 +177,8 @@ test('a name nobody can see is no name, and unseen characters cannot tell two na
 test('local setup rejects duplicate or blank names', () => {
   expect(() => createGame({ mode: 'local', seed: 1, players: [{ name: 'A' }, { name: 'a' }, { name: 'B' }] })).toThrow();
   expect(() => createGame({ mode: 'local', seed: 1, players: [{ name: 'A' }, { name: ' ' }, { name: 'B' }] })).toThrow();
-  expect(() => createGame({ mode: 'local', seed: 1, players: Array.from({ length: 9 }, (_, i) => ({ name: `P${i}` })) })).toThrow();
+  expect(createGame({ mode: 'local', seed: 1, players: Array.from({ length: 10 }, (_, i) => ({ name: `P${i}` })) }).players).toHaveLength(10);
+  expect(() => createGame({ mode: 'local', seed: 1, players: Array.from({ length: 11 }, (_, i) => ({ name: `P${i}` })) })).toThrow();
 });
 
 test('endGame and again', () => {

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { expectSoundLayout } from './audit';
 
 test('home shows the menu', async ({ page }) => {
   await page.goto('/');
@@ -28,10 +29,10 @@ test('a browser that cannot run the game is told so by the page itself', async (
 test('language and sound choices stick after a reload', async ({ page }) => {
   await page.goto('/#/options');
   await page.getByRole('button', { name: 'EN', exact: true }).click();
-  await page.getByRole('button', { name: 'OFF', exact: true }).click();
+  await page.getByRole('group', { name: 'Sound', exact: true }).getByRole('button', { name: 'OFF', exact: true }).click();
   await page.reload();
   await expect(page.getByRole('button', { name: 'EN', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('button', { name: 'OFF', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('group', { name: 'Sound', exact: true }).getByRole('button', { name: 'OFF', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.goto('/');
   await expect(page.getByText('Clue with words')).toBeVisible();
 });
@@ -83,7 +84,7 @@ test('setup: the goal, the number of players and their names', async ({ page }) 
   await expect(page.getByRole('textbox')).toHaveCount(3);
 });
 
-test('rules: points follow the steppers, and one shared device always places in turn', async ({ page }) => {
+test('rules: points follow the steppers, and every rule can be changed on one device too', async ({ page }) => {
   await page.goto('/#/setup');
   await page.getByRole('link', { name: /RULES/ }).click();
   await expect(page.getByRole('heading', { name: 'RULES' })).toBeVisible();
@@ -100,12 +101,19 @@ test('rules: points follow the steppers, and one shared device always places in 
   await expect(near.getByRole('button', { name: /^เพิ่ม/ })).toBeDisabled();
   await expect(bull.getByRole('button', { name: /^ลด/ })).toBeDisabled();
 
-  for (const name of ['ลำดับปักหมาก', 'ปักซ้ำช่องเดียวกัน']) {
-    for (const choice of await page.getByRole('group', { name }).getByRole('button').all()) await expect(choice).toBeDisabled();
-  }
-  await expect(page.getByRole('group', { name: 'ลำดับปักหมาก' }).getByRole('button', { name: 'ทีละคน' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('group', { name: 'ปักซ้ำช่องเดียวกัน' }).getByRole('button', { name: 'ซ้ำได้' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByText('เล่นเครื่องเดียว ปักทีละคน ซ้ำช่องได้เสมอ')).toBeVisible();
+  // How pegs go in, and whether they may share a cell: each its own choice, in any order.
+  const place = page.getByRole('group', { name: 'ลำดับปักหมาก' });
+  const stack = page.getByRole('group', { name: 'ปักซ้ำช่องเดียวกัน' });
+  await expect(place.getByRole('button', { name: 'ทีละคน' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(stack.getByRole('button', { name: 'ซ้ำได้' })).toHaveAttribute('aria-pressed', 'true');
+  await stack.getByRole('button', { name: 'ห้ามซ้ำ' }).click();
+  await expect(page.getByText('หมากจะถูกซ่อนไว้')).toHaveCount(0);
+  await place.getByRole('button', { name: 'พร้อมกัน' }).click();
+  await expect(place.getByRole('button', { name: 'พร้อมกัน' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(stack.getByRole('button', { name: 'ห้ามซ้ำ' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText('หมากจะถูกซ่อนไว้')).toBeVisible();
+  await expect(page.getByText('ใครปักก่อนได้ช่องนั้น')).toBeVisible();
+  await expectSoundLayout(page);
 
   await page.getByRole('button', { name: 'S 16x8' }).click();
   await page.getByRole('button', { name: '60S' }).click();
@@ -115,6 +123,9 @@ test('rules: points follow the steppers, and one shared device always places in 
 
   await page.reload();
   await expect(page.getByRole('link', { name: /RULES/ })).toContainText('6/5/1 · CART S');
+  await page.getByRole('link', { name: /RULES/ }).click();
+  await expect(place.getByRole('button', { name: 'พร้อมกัน' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(stack.getByRole('button', { name: 'ห้ามซ้ำ' })).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('a started game is kept on the device until it is cleared', async ({ page }) => {
@@ -513,6 +524,41 @@ test('for the second clue the caller sees the whole board with the first pegs, a
   // The first clue has no pegs to show: it keeps the plain colour.
 });
 
+test('one device, placing together and no sharing: pegs stay hidden until all are in, and a taken cell is refused', async ({ page }) => {
+  await page.goto('/#/rules');
+  await page.getByRole('group', { name: 'ลำดับปักหมาก' }).getByRole('button', { name: 'พร้อมกัน' }).click();
+  await page.getByRole('group', { name: 'ปักซ้ำช่องเดียวกัน' }).getByRole('button', { name: 'ห้ามซ้ำ' }).click();
+  await setupGame(page, { goal: 30, players: 3 });
+  const label = await pickFirstOption(page);
+  const turn = page.getByTestId('turn');
+
+  await expect(turn).toContainText('TON');
+  await placeAt(page, label);
+  // The device goes on to FAH, and nothing on it tells where TON's peg went.
+  await expect(turn).toContainText('FAH');
+  await expect(placedPegs(page)).toHaveCount(0);
+  await placeAt(page, label);
+  await expect(page.getByRole('alert')).toHaveText('ช่องนี้มีหมากแล้ว');
+  await expect(turn).toContainText('FAH');
+  await placeAt(page, neighbour(label));
+  await expect(turn).toContainText('ครบทุกคนแล้ว');
+  await expect(placedPegs(page)).toHaveCount(0);
+  await expectSoundLayout(page, { fits: true });
+
+  // Undo gives FAH the turn back, as in any game on one device.
+  await page.getByRole('button', { name: /^B / }).click();
+  await expect(turn).toContainText('FAH');
+  await placeAt(page, neighbour(label));
+
+  // The second pegs go in with the first ones in sight.
+  await page.getByRole('button', { name: 'ไปต่อ' }).click();
+  await page.getByRole('button', { name: /เริ่มปักหมากตัวที่ 2/ }).click();
+  await expect(turn).toContainText('TON');
+  await expect(placedPegs(page)).toHaveCount(2);
+  await placeAt(page, neighbour(label));
+  await expect(page.getByRole('alert')).toHaveText('ช่องนี้มีหมากแล้ว');
+});
+
 test('a second peg may not stand on your own first peg', async ({ page }) => {
   await setupGame(page, { goal: 30, players: 3 });
   const label = await pickFirstOption(page);
@@ -791,4 +837,85 @@ test('the page cannot be pulled down to reload: overscroll is off on the root, w
   await page.goto('/');
   const overscroll = await page.evaluate(() => [document.documentElement, document.body].map((el) => getComputedStyle(el).overscrollBehaviorY));
   expect(overscroll).toEqual(['none', 'none']);
+});
+
+const yawOf = async (board: import('@playwright/test').Locator): Promise<number> =>
+  Number(/rotateZ\((-?[\d.]+)deg\)/.exec(await board.locator('.tray').evaluate((el) => (el as HTMLElement).style.transform))![1]);
+
+test('while the caller holds the button another finger turns the board, and the next player gets it as it was', async ({ page, hasTouch, browserName, viewport }) => {
+  test.skip(!hasTouch || browserName !== 'chromium', 'a raw touch needs a touch screen and Chrome');
+  test.skip(Math.min(viewport!.width, viewport!.height) < 700, 'on a phone the button and the board are not under two thumbs at once');
+  await setupGame(page, { goal: 30, players: 3 });
+  const board = page.locator('.hand .board');
+  const touch = await page.context().newCDPSession(page);
+  const middle = async (what: import('@playwright/test').Locator): Promise<{ x: number; y: number }> => {
+    const box = (await what.boundingBox())!;
+    return { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) };
+  };
+  const [thumb, finger] = [await middle(page.getByRole('button', { name: 'กดค้างเพื่อดูสี' })), await middle(board)];
+  const points = (dx: number) => [{ ...thumb, id: 1 }, { x: finger.x + dx, y: finger.y, id: 2 }];
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ ...thumb, id: 1 }] });
+  await expect(page.getByTestId('option-1')).toHaveText(/^[A-L]\d{1,2}$/);
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: points(0) });
+  for (let i = 1; i <= 10; i++) await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: points(i * 12) });
+  // It turned under the second finger, and the colours are still up.
+  expect(Math.abs(await yawOf(board))).toBeGreaterThan(30);
+  await expect(page.getByTestId('option-1')).toHaveText(/^[A-L]\d{1,2}$/);
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect(page.getByTestId('option-1')).toHaveText('?');
+
+  // Which side the caller brought forward is a hint: it stays with the caller.
+  await page.getByRole('button', { name: 'เลือกสีหมายเลข 1' }).tap();
+  await page.getByRole('button', { name: /พร้อมแล้ว/ }).tap();
+  await expect(page.getByTestId('turn')).toContainText('TON');
+  expect(await yawOf(page.locator('.play .board'))).toBe(0);
+  await expect(page.getByRole('button', { name: 'กลับมุมเดิม' })).toHaveCount(0);
+});
+
+test('turning the board leaves the keyboard alone: Enter places the peg, and a press of RESET places nothing', async ({ page }) => {
+  await setupGame(page, { goal: 30, players: 3 });
+  await pickFirstOption(page);
+  const turn = page.getByTestId('turn');
+  if ((await page.locator('.play .board').getAttribute('data-flat')) !== null) await page.getByRole('button', { name: '3D', exact: true }).click();
+  await page.getByRole('button', { name: 'D9', exact: true }).click();
+  await page.getByRole('button', { name: 'หมุนกระดาน' }).click();
+  await page.keyboard.press('Enter');
+  await expect(turn).toContainText('FAH');
+  await expect(placedPegs(page)).toHaveCount(1);
+
+  // RESET goes away under the key that presses it. The key, pressed again, turns the board: no peg goes in unasked.
+  await page.getByRole('button', { name: 'D9', exact: true }).click();
+  const back = page.getByRole('button', { name: 'กลับมุมเดิม' });
+  await back.focus();
+  await page.keyboard.press('Enter');
+  await expect(back).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'หมุนกระดาน' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(back).toBeVisible();
+  await expect(turn).toContainText('FAH');
+  await expect(placedPegs(page)).toHaveCount(1);
+});
+
+test('ten players on one device play the daily: the round is shown with everybody on it and the way on in reach', async ({ page }) => {
+  await page.goto('/#/daily');
+  await page.getByRole('button', { name: /เครื่องเดียว/ }).click();
+  const more = page.getByRole('group', { name: /จำนวนผู้เล่น/ }).getByRole('button', { name: /^เพิ่ม/ });
+  while (await more.isEnabled()) await more.click();
+  await page.getByRole('button', { name: /START DAILY/ }).click();
+  await page.getByRole('button', { name: /READY/ }).click();
+  for (let i = 0; i < 10; i++) {
+    await page.getByRole('button', { name: `${'ABCDEFGHIJ'[i]}${i + 3}`, exact: true }).click();
+    await page.getByRole('button', { name: /PLACE/ }).click();
+  }
+  await expect(page.locator('.daily__rrows .rrow')).toHaveCount(10);
+  await page.waitForTimeout(450);
+  await expectSoundLayout(page, { fits: true });
+  const next = page.getByRole('button', { name: /NEXT/ });
+  await expect(next).toBeInViewport({ ratio: 1 });
+  // The board is still there to be looked at, and lies under nothing.
+  const [board, rows] = [(await page.locator('.play .board').boundingBox())!, (await page.locator('.daily__rrows').boundingBox())!];
+  expect(board.height).toBeGreaterThan(200);
+  expect(rows.y >= board.y + board.height - 1 || rows.y + rows.height <= board.y + 1 || rows.x >= board.x + board.width - 1).toBe(true);
+  await next.click();
+  await expect(page.getByRole('button', { name: /READY/ })).toBeVisible();
 });

@@ -1,4 +1,4 @@
-import { ART_SIZE, artOf, cellColor, cellLabel, gridOf } from '@pocket-palette/core';
+import { ART_SIZE, artOf, cellColor, cellLabel, gridOf, teamScores } from '@pocket-palette/core';
 import type { HistoryEntry, Player, View } from '@pocket-palette/core';
 import { t } from '../i18n';
 import { standings } from './summary';
@@ -37,7 +37,7 @@ export function formatResultText(view: View, awards: readonly Award[]): string {
   if (awards.length > 0) {
     lines.push('---');
     for (const a of awards) {
-      lines.push(`${t(`over.award.${a.kind}`)}: ${a.player.name} (${t(`over.award.${a.kind}.sub`, { n: a.count })})`);
+      lines.push(`${t(`award.${a.kind}`)}: ${a.player.name} (${t(`award.${a.kind}.sub`, { n: a.count })})`);
     }
   }
   const best = bestRoundOf(view.history);
@@ -47,6 +47,31 @@ export function formatResultText(view: View, awards: readonly Award[]): string {
     if (clues) lines.push(`TOP ROUND: ${cellLabel(grid, best.target)} "${clues}"`);
   }
   return lines.join('\n');
+}
+
+/** The picture is this wide, and what is written in its boxes keeps this far from its edges. */
+const W = 720;
+const INSET = 60;
+
+/** Pegs and names of the winners, however many there are (half of a table of ten, in teams): as big as they fit side by side. */
+export function winnersRow(names: readonly string[], widthOf: (text: string, px: number) => number): { u: number; xs: number[]; px: number; lines: string[] } {
+  const n = names.length;
+  const room = W - 2 * INSET;
+  // A peg is 8 units wide, and 3 apart from the next.
+  const u = Math.min(8, Math.floor(room / (11 * n - 3)));
+  const left = Math.round((W - (11 * n - 3) * u) / 2);
+  const fit = (lines: string[], from: number): number => {
+    let px = from;
+    while (px > 8 && lines.some((line) => widthOf(line, px) > room)) px--;
+    return px;
+  };
+  let lines = [names.join(' · ')];
+  let px = fit(lines, 34);
+  if (px < 22 && n > 1) {
+    lines = [names.slice(0, Math.ceil(n / 2)).join(' · '), names.slice(Math.ceil(n / 2)).join(' · ')];
+    px = fit(lines, 22);
+  }
+  return { u, xs: names.map((_, i) => left + i * 11 * u), px, lines };
 }
 
 function drawArt(ctx: CanvasRenderingContext2D, player: Player, x: number, y: number, u: number): void {
@@ -78,7 +103,6 @@ export async function renderResultCard(view: View, awards: readonly Award[]): Pr
       /* fallback font is fine */
     }
   }
-  const W = 720;
   const H = 960;
   const canvas = document.createElement('canvas');
   canvas.width = W;
@@ -122,21 +146,23 @@ export async function renderResultCard(view: View, awards: readonly Award[]): Pr
   ctx.fillText(title, W / 2, 180);
 
   if (winners.length > 0) {
-    const u = 8;
-    const spriteW = 8 * u;
-    const gap = 24;
-    const totalW = winners.length * spriteW + (winners.length - 1) * gap;
-    let sx = Math.round((W - totalW) / 2);
-    for (const w of winners.slice(0, 4)) {
-      drawArt(ctx, w, sx, 196, u);
-      sx += spriteW + gap;
-    }
+    const nameFont = (px: number): string => `700 ${px}px "Silkscreen", "Chakra Petch", sans-serif`;
+    const row = winnersRow(
+      winners.map((w) => w.name),
+      (text, px) => {
+        ctx.font = nameFont(px);
+        return ctx.measureText(text).width;
+      },
+    );
+    // Smaller pegs stand on the same line as big ones: 11 units under the title.
+    winners.forEach((w, i) => drawArt(ctx, w, row.xs[i]!, 196 + 11 * (8 - row.u), row.u));
     ctx.fillStyle = INK;
-    ctx.font = '700 34px "Silkscreen", "Chakra Petch", sans-serif';
-    ctx.fillText(winners.map((w) => w.name).join(' · '), W / 2, 326);
+    ctx.font = nameFont(row.px);
+    row.lines.forEach((line, i) => ctx.fillText(line, W / 2, row.lines.length === 1 ? 326 : 306 + i * 24));
     ctx.fillStyle = MOSS;
     ctx.font = '700 22px "Silkscreen", monospace';
-    ctx.fillText(`${winners[0]!.score} PTS`, W / 2, 356);
+    const teams = view.settings.teams === 'two' ? teamScores(view) : null;
+    ctx.fillText(teams ? `A ${teams.A} · B ${teams.B} PTS` : `${winners[0]!.score} PTS`, W / 2, 356);
   }
 
   // Standings (top 4)
@@ -154,6 +180,7 @@ export async function renderResultCard(view: View, awards: readonly Award[]): Pr
     ctx.font = '700 22px "Silkscreen", monospace';
     ctx.fillText(`#${place}`, 66, y + 35);
     drawArt(ctx, player, 122, y + 10, 3);
+    ctx.fillStyle = INK;
     ctx.font = '700 22px "Silkscreen", "Chakra Petch", sans-serif';
     ctx.fillText(player.name, 164, y + 35);
     ctx.textAlign = 'right';
@@ -175,14 +202,14 @@ export async function renderResultCard(view: View, awards: readonly Award[]): Pr
       ctx.strokeStyle = INK;
       ctx.strokeRect(ax, y, cardW, 88);
       ctx.fillStyle = MOSS;
-      ctx.font = '700 13px "Silkscreen", monospace';
-      ctx.fillText(t(`over.award.${a.kind}`), ax + 10, y + 26);
+      ctx.font = '700 13px "Silkscreen", "Chakra Petch", sans-serif';
+      ctx.fillText(t(`award.${a.kind}`), ax + 10, y + 26);
       ctx.fillStyle = INK;
       ctx.font = '700 18px "Silkscreen", "Chakra Petch", sans-serif';
       ctx.fillText(a.player.name, ax + 10, y + 54);
       ctx.fillStyle = MOSS;
       ctx.font = '600 13px "Chakra Petch", sans-serif';
-      ctx.fillText(t(`over.award.${a.kind}.sub`, { n: a.count }), ax + 10, y + 76);
+      ctx.fillText(t(`award.${a.kind}.sub`, { n: a.count }), ax + 10, y + 76);
     });
     y += 104;
   }

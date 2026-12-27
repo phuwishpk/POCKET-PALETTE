@@ -41,6 +41,9 @@ export function RoomGame(p: {
   /** A reveal that was already up when this device opened the game has been seen: its pawns do not walk again. */
   const seen = useRef(view.phase === 'reveal' ? (round?.n ?? null) : null);
 
+  /** The seat of this device whose peg the table waits for; with several of them up at once, the first. */
+  const due = view.waiting?.kind === 'place' ? (view.waiting.ids.find((id) => yours.includes(id)) ?? null) : null;
+
   // Alert the player when a turn transitions onto one of this device's seats (sound + vibrate + browser tab title).
   const activeTurnId =
     view.paused || !round
@@ -50,11 +53,7 @@ export function RoomGame(p: {
           ? round.callerId
           : null
         : view.phase === 'place1' || view.phase === 'place2'
-          ? view.settings.place === 'turns'
-            ? round.turnId !== null && yours.includes(round.turnId)
-              ? round.turnId
-              : null
-            : (yours.find((id) => id !== round.callerId && !round.done.includes(id)) ?? null)
+          ? due
           : null;
   const turnKey = activeTurnId === null || !round ? null : `${round.n}:${view.phase}:${activeTurnId}`;
   const prevTurn = useRef<string | null>(turnKey);
@@ -157,7 +156,8 @@ export function RoomGame(p: {
       />
     );
   } else {
-    const activeSeat = shared ? (round.turnId !== null && yours.includes(round.turnId) ? round.turnId : null) : view.you;
+    // A device that seats several acts for whichever of them is up.
+    const activeSeat = !shared ? view.you : round.turnId !== null && yours.includes(round.turnId) ? round.turnId : due;
     screen = (
       <Play
         view={view}

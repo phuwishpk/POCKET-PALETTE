@@ -88,8 +88,8 @@ test('a save from before characters existed still loads', () => {
 
 test('settings in a save are repaired, not trusted', () => {
   startGame(7);
-  const tampered = { ...(saved() as GameState), settings: { ...DEFAULT_SETTINGS, goal: 9999, place: 'together' } };
-  expect(loadGame(tampered)!.settings).toMatchObject({ goal: 60, place: 'turns', stack: 'allow' });
+  const tampered = { ...(saved() as GameState), settings: { ...DEFAULT_SETTINGS, goal: 9999, place: 'sideways', stack: 'forbid' } };
+  expect(loadGame(tampered)!.settings).toMatchObject({ goal: 60, place: 'turns', stack: 'forbid' });
 });
 
 test('setup problems', () => {
@@ -128,9 +128,9 @@ test('the game seats the first players of the setup with their names, pegs and d
   expect(game.value!.phase).toBe('pick');
   expect(game.value!.settings.goal).toBe(20);
   expect(game.value!.players.map((p) => [p.id, p.name, p.shape, p.art])).toEqual([
-    ['p1', 'mali', 'ring', null],
-    ['p2', 'TON', 'heart', DOT],
-    ['p3', 'ฟ้า', 'crown', null],
+    ['p1', 'mali', 'bolt', null],
+    ['p2', 'TON', 'moon', DOT],
+    ['p3', 'ฟ้า', 'ring', null],
   ]);
 });
 
@@ -158,7 +158,7 @@ test('a damaged setup is repaired piece by piece', () => {
   expect(loadSetup(null)).toEqual(fresh);
   expect(loadSetup('junk')).toEqual(fresh);
   expect(fresh).toMatchObject({ count: 4, names: DEFAULT_NAMES, shapes: [...SHAPES], settings: DEFAULT_SETTINGS });
-  expect(fresh.arts).toEqual(Array(8).fill(null));
+  expect(fresh.arts).toEqual(Array(10).fill(null));
 
   const mended = loadSetup({
     count: 99,
@@ -167,14 +167,42 @@ test('a damaged setup is repaired piece by piece', () => {
     arts: [DOT, 'bad', DOT, STOCK_ART.ring],
     settings: { goal: 12, place: 'together', timer: 45 },
   });
-  expect(mended.count).toBe(8);
+  expect(mended.count).toBe(10);
   expect(mended.names[0]).toBe('OK');
   expect(mended.names[1]).toBe(DEFAULT_NAMES[1]);
   expect(mended.names[2]!.length).toBeLessThanOrEqual(8);
-  expect(mended.names).toHaveLength(8);
-  expect(mended.shapes).toEqual([...SHAPES]); // not a full set of eight: back to the default order
-  expect(mended.arts).toEqual([DOT, null, null, null, null, null, null, null]); // bad, copied and stock drawings are dropped
-  expect(mended.settings).toMatchObject({ goal: 10, place: 'turns', timer: DEFAULT_SETTINGS.timer });
+  expect(mended.names).toHaveLength(10);
+  expect(mended.shapes).toEqual([...SHAPES]); // not a full set: back to the default order
+  expect(mended.arts).toEqual([DOT, ...Array(9).fill(null)]); // bad, copied and stock drawings are dropped
+  expect(mended.settings).toMatchObject({ goal: 10, place: 'together', timer: DEFAULT_SETTINGS.timer });
+});
+
+test('a setup kept from when a table seated eight keeps its seats, and gains the two new ones', () => {
+  const old = {
+    count: 8,
+    names: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'],
+    shapes: ['ring', 'cube', 'pyra', 'gem', 'plus', 'crown', 'heart', 'orb'],
+    arts: [null, DOT, null, null, null, null, null, null],
+    teams: ['B', 'B', 'A', 'A', 'A', 'B', 'A', 'B'],
+    settings: { goal: 25 },
+  };
+  const now = loadSetup(old);
+  expect(now.count).toBe(8);
+  expect(now.names).toEqual([...old.names, ...DEFAULT_NAMES.slice(8)]);
+  expect(now.shapes).toEqual([...old.shapes, 'moon', 'bolt']);
+  expect(now.arts).toEqual([...old.arts, null, null]);
+  expect(now.teams).toEqual([...old.teams, 'A', 'B']);
+  expect(now.settings.goal).toBe(25);
+  // Eight shapes, but not eight different ones: that is no order to keep.
+  expect(loadSetup({ ...old, shapes: [...old.shapes.slice(1), 'cube'] }).shapes).toEqual([...SHAPES]);
+  expect(loadSetup({ ...old, shapes: [...old.shapes.slice(1), 'star'] }).shapes).toEqual([...SHAPES]);
+});
+
+test('a full table of ten starts a game, every player with a head of their own', () => {
+  patchSetup({ count: 10 });
+  expect(startGame(7)).toBe(true);
+  expect(game.value!.players).toHaveLength(10);
+  expect(new Set(game.value!.players.map((p) => p.shape)).size).toBe(10);
 });
 
 test('choosing a stock peg another seat holds swaps the two', () => {
@@ -212,7 +240,7 @@ test('a look that cannot be worn never pushes out the seat that had it first', (
   setSeatLook(0, { shape: 'orb', art: 'junk' });
   expect(setup.value.arts[0]).toBeNull();
   const before = setup.value;
-  setSeatLook(8, { shape: 'orb', art: BOX });
+  setSeatLook(10, { shape: 'orb', art: BOX });
   setSeatLook(-1, { shape: 'orb', art: BOX });
   expect(setup.value).toBe(before);
 });

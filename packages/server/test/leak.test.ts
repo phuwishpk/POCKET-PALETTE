@@ -178,7 +178,7 @@ function randomGame(seed: number, seen: Seen, steps = 400): Played {
     const round = s.round;
     switch (s.phase) {
       case 'lobby':
-        if (s.players.filter((p) => p.connected).length < 3 && s.players.length < 8) sitDown();
+        if (s.players.filter((p) => p.connected).length < 3 && s.players.length < 10) sitDown();
         else sendAs(s.hostId, { type: 'start' });
         break;
       case 'pick':
@@ -325,7 +325,7 @@ test('no message ever tells a guesser or a watcher the target before the reveal'
       const placing = state.phase === 'place1' ? 1 : state.phase === 'place2' ? 2 : null;
       if (state.settings.place === 'together' && placing !== null) {
         for (const peg of round.pegs) {
-          if (peg.n === placing && !to.includes(peg.playerId)) leaks.push(`seed ${seed}: [${to.join(',') || 'watcher'}] was shown a peg still being placed`);
+          if (peg.n === placing && !(to.length === 1 && to[0] === peg.playerId)) leaks.push(`seed ${seed}: [${to.join(',') || 'watcher'}] was shown a peg still being placed`);
         }
       }
     });
@@ -344,7 +344,8 @@ test('no message ever tells a guesser or a watcher the target before the reveal'
   expect(total.pauses).toBeGreaterThan(50);
   // Nothing was sent down a connection that had already ended.
   expect(total.late).toBe(0);
-});
+  // Three hundred whole games take about five seconds here, and longer on a machine that is also in use.
+}, 30_000);
 
 // ── every button, pressed by everyone, at every moment ──────────────────────
 

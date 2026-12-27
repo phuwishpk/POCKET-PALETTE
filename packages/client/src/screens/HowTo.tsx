@@ -1,58 +1,54 @@
 import { DEFAULT_SETTINGS } from '@pocket-palette/core';
+import { useEffect, useState } from 'preact/hooks';
 import { t } from '../i18n';
-import { to } from '../router';
-import { Btn, Chip, RingDiagram, ScreenHeader } from '../ui/controls';
+import { go } from '../router';
+import { Btn, ScreenHeader } from '../ui/controls';
+import { PICTURES } from './HowToPictures';
 
-const STEPS = [1, 2, 3, 4, 5];
+const LAST = PICTURES.length;
 
+/** How to play, one step at a time: a picture with arrows to what matters, and a sentence or two. */
 export function HowTo() {
-  const { bull, near, far, caller } = DEFAULT_SETTINGS;
+  const [step, setStep] = useState(1);
+  const Shown = PICTURES[step - 1]!;
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.key === 'ArrowRight') setStep((now) => Math.min(LAST, now + 1));
+      if (e.key === 'ArrowLeft') setStep((now) => Math.max(1, now - 1));
+    };
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+  }, []);
+
   return (
     <main class="screen">
       <div class="page page--wide">
         <ScreenHeader title="HOW TO PLAY" sub={t('how.sub')} back="/" />
-        <div class="how">
-          <ol class="steps" role="list">
-            {STEPS.map((n) => (
-              <li class="step">
-                <span class="step__n" aria-hidden="true">
-                  {n}
-                </span>
-                <span>{t(`how.${n}`)}</span>
-              </li>
-            ))}
-          </ol>
-
-          <section class="card card--raised">
-            <h2 class="card__title">{t('how.points')}</h2>
-            <div class="points">
-              <RingDiagram bull={bull} near={near} far={far} />
-              <ul class="legend" role="list">
-                <li class="legend__row">
-                  <Chip kind="solid">BULL</Chip>
-                  <span class="legend__pts">+{bull}</span>
-                  {t('how.bull')}
-                </li>
-                <li class="legend__row">
-                  <Chip kind="moss">NEAR</Chip>
-                  <span class="legend__pts">+{near}</span>
-                  {t('how.near')}
-                </li>
-                <li class="legend__row">
-                  <Chip kind="leaf">FAR</Chip>
-                  <span class="legend__pts">+{far}</span>
-                  {t('how.far')}
-                </li>
-              </ul>
+        <div class="guide">
+          <Shown />
+          <div class="guide__side">
+            <section class="guide__text" aria-live="polite">
+              <span class="guide__n" aria-hidden="true">
+                {step}
+              </span>
+              <h2 class="guide__title">{t(`how.${step}.title`)}</h2>
+              <p class="guide__body">{t(`how.${step}`, { n: DEFAULT_SETTINGS.caller })}</p>
+            </section>
+            <div class="guide__nav">
+              <Btn thai disabled={step === 1} onClick={() => setStep(step - 1)}>
+                {t('how.back')}
+              </Btn>
+              <span class="guide__at" role="img" aria-label={t('how.step', { n: step, of: LAST })}>
+                {step}/{LAST}
+              </span>
+              {/* One button all the way through, so the keyboard stays on it; on the last step it leads out. */}
+              <Btn kind="solid" thai onClick={() => (step === LAST ? go('/') : setStep(step + 1))}>
+                {t(step === LAST ? 'how.done' : 'how.next')}
+              </Btn>
             </div>
-            <p class="note">{t('how.caller', { n: caller })}</p>
-            <p class="note">{t('how.stack')}</p>
-          </section>
-        </div>
-        <div class="page__end">
-          <Btn kind="solid" raised href={to('/')}>
-            OK
-          </Btn>
+          </div>
         </div>
       </div>
     </main>

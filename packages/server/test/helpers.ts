@@ -8,7 +8,7 @@ import { Room } from '../src/room.ts';
 import type { Clock, Peer, RoomConfig, SavedRoom } from '../src/room.ts';
 import type { SnapshotStore } from '../src/snapshots.ts';
 
-export const NAMES = ['MALI', 'TON', 'FAH', 'BOSS', 'NAM', 'JAY', 'PIM', 'KAO'];
+export const NAMES = ['MALI', 'TON', 'FAH', 'BOSS', 'NAM', 'JAY', 'PIM', 'KAO', 'ARM', 'MINT'];
 export const CODE = 'ABCD';
 export const config: RoomConfig = { graceMs: 30_000, maxWatchers: 24 };
 

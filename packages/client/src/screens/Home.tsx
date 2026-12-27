@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { t } from '../i18n';
 import { game } from '../local/store';
 import { lastRoom } from '../net/seat';
+import type { MusicStyle } from '../prefs';
 import { prefs, setPref } from '../prefs';
 import { go, to } from '../router';
 import { Arrow, Chip, Segmented } from '../ui/controls';
@@ -61,7 +62,11 @@ function DemoBoard({ kind, cols, rows, pegs }: { kind: 'mini' | 'hero'; cols: nu
 }
 
 export function Home() {
-  const { sound, lang } = prefs.value;
+  const { sound, music, lang } = prefs.value;
+  const cycleMusic = (): void => {
+    const next: MusicStyle = music === 'arcade' ? 'chill' : music === 'chill' ? 'off' : 'arcade';
+    setPref({ music: next });
+  };
   const saved = game.value;
   /** The room this device sat in last, while its seat is likely still kept. */
   const room = lastRoom();
@@ -95,7 +100,7 @@ export function Home() {
           <div class="home__brand">
             <div class="chips">
               <Chip kind="solid">COLOR CART 01</Chip>
-              <Chip>3-8 PLAYERS</Chip>
+              <Chip>3-10 PLAYERS</Chip>
             </div>
             <h1 class="logo" aria-label="POCKET PALETTE">
               POCKET
@@ -186,6 +191,9 @@ export function Home() {
               />
               <button type="button" class="toggle" aria-pressed={sound ? 'true' : 'false'} onClick={() => setPref({ sound: !sound })}>
                 SOUND {sound ? 'ON' : 'OFF'}
+              </button>
+              <button type="button" class="toggle" aria-pressed={music !== 'off' ? 'true' : 'false'} onClick={cycleMusic}>
+                BGM {music.toUpperCase()}
               </button>
             </div>
             <div class="home__hints">

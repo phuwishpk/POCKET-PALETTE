@@ -60,7 +60,7 @@ test('create a room, friends join by code and by link, and the lobby shows every
 
   for (const page of [a, b, c]) {
     await expect(seats(page)).toHaveText(['MALI', 'TON', 'FAH']);
-    await expect(page.getByText('3 / 8')).toBeVisible();
+    await expect(page.getByText('3 / 10')).toBeVisible();
     await expect(page.getByTestId('room-code')).toHaveText(code);
     await expect(page.getByText('LINK OK')).toBeVisible();
   }
@@ -210,19 +210,19 @@ test('a seat held in a room is taken up again, whichever way its player comes ba
   await expect(seatOf(a, 'TON')).toContainText('OFFLINE');
 });
 
-test('a full table: names, rules and buttons keep to one line each, and a ninth player may only look on', async ({ browser }) => {
-  test.setTimeout(180_000); // nine devices: on a tablet in WebKit they have taken 80 of the 90 seconds `slow` allows
+test('a full table: names, rules and buttons keep to one line each, and an eleventh player may only look on', async ({ browser }) => {
+  test.setTimeout(240_000); // eleven devices: on a tablet in WebKit nine of them have taken 80 of the 90 seconds `slow` allows
   const a = await host(browser, 'MALI');
   const code = await codeOf(a);
   // The widest name there can be, and a name in Thai.
-  const names = ['TON', 'WWWWWWWW', 'สมชายใจดี', 'BOSS', 'NAM', 'JAY', 'PIM'];
+  const names = ['TON', 'WWWWWWWW', 'สมชายใจดี', 'BOSS', 'NAM', 'JAY', 'PIM', 'KEN', 'MINT'];
   const friends: Page[] = [];
   for (const name of names) friends.push(await guest(browser, code, name));
   const b = friends[0]!;
 
   for (const page of [a, b]) {
     await expect(seats(page)).toHaveText(['MALI', ...names]);
-    await expect(page.getByText('8 / 8')).toBeVisible();
+    await expect(page.getByText('10 / 10')).toBeVisible();
     await expect(page.getByText('EMPTY')).toHaveCount(0);
     await page.evaluate(() => document.fonts.ready);
     for (const name of await seats(page).all()) expect(await linesOf(name), await name.innerText()).toBe(1);
@@ -235,7 +235,7 @@ test('a full table: names, rules and buttons keep to one line each, and a ninth 
   await a.getByRole('button', { name: /BOSS/ }).click();
   expect(await linesOf(seatOf(a, 'BOSS').getByText(/เชิญออก/))).toBe(1);
 
-  // A ninth player is told why there is no seat, and is offered what is left: to look on.
+  // An eleventh player is told why there is no seat, and is offered what is left: to look on.
   const late = await device(browser);
   await late.goto(`/#/r/${code}`);
   await late.getByLabel(/ชื่อ/).fill('LATE');
@@ -249,7 +249,7 @@ test('a full table: names, rules and buttons keep to one line each, and a ninth 
   await expect(late.getByRole('button', { name: /JOIN ROOM/ })).toHaveCSS('background-color', 'rgb(203, 220, 122)');
   for (const name of [/JOIN ROOM/, /WATCH ONLY/]) expect(await linesOf(late.getByRole('button', { name }), true)).toBe(1);
   await expectSoundLayout(late);
-  await expect(seats(a)).toHaveCount(8);
+  await expect(seats(a)).toHaveCount(10);
   await watch.click();
   await expect(late.getByRole('heading', { name: 'LOBBY' })).toBeVisible();
   await expect(seats(late)).toHaveText(['MALI', ...names]);
@@ -516,11 +516,11 @@ test('only the host changes the rules; everyone sees the change', async ({ brows
     await expect(group(page, 'ปักซ้ำช่องเดียวกัน').getByRole('button', { name: 'ห้ามซ้ำ' })).toHaveAttribute('aria-pressed', 'true');
   }
 
-  // Placing together always lets pegs share a cell: that choice is locked, for the host too.
+  // Placing together leaves the other choice as it was, and open.
   await group(a, 'ลำดับปักหมาก').getByRole('button', { name: 'พร้อมกัน' }).click();
-  await expect(group(a, 'ปักซ้ำช่องเดียวกัน').getByRole('button', { name: 'ซ้ำได้' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(group(a, 'ปักซ้ำช่องเดียวกัน').getByRole('button', { name: 'ห้ามซ้ำ' })).toBeDisabled();
-  await group(a, 'ลำดับปักหมาก').getByRole('button', { name: 'ทีละคน' }).click();
+  await expect(group(b, 'ลำดับปักหมาก').getByRole('button', { name: 'พร้อมกัน' })).toHaveAttribute('aria-pressed', 'true');
+  await group(a, 'ปักซ้ำช่องเดียวกัน').getByRole('button', { name: 'ซ้ำได้' }).click();
+  await expect(group(b, 'ปักซ้ำช่องเดียวกัน').getByRole('button', { name: 'ซ้ำได้' })).toHaveAttribute('aria-pressed', 'true');
   await group(a, 'ปักซ้ำช่องเดียวกัน').getByRole('button', { name: 'ห้ามซ้ำ' }).click();
   await expect(group(b, 'ปักซ้ำช่องเดียวกัน').getByRole('button', { name: 'ห้ามซ้ำ' })).toHaveAttribute('aria-pressed', 'true');
   await expectSoundLayout(b);
@@ -629,7 +629,7 @@ test('someone looking on sees the lobby without a player’s buttons, and can as
   w.on('websocket', (line) => lines.push(line.url()));
   await watcher(browser, code, w);
   await expect(seats(w)).toHaveText(['MALI']);
-  await expect(w.getByText('1 / 8')).toBeVisible();
+  await expect(w.getByText('1 / 10')).toBeVisible();
   await expect(w.getByTestId('room-code')).toHaveText(code);
   await expect(w.getByRole('img', { name: /QR/ })).toBeVisible();
   for (const name of [/START GAME/, /LEAVE/]) await expect(w.getByRole('button', { name })).toHaveCount(0);

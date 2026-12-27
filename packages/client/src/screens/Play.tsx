@@ -7,7 +7,7 @@ import { Board } from '../board/Board';
 import type { BoardPeg } from '../board/Board';
 import { ASSIST_BELOW, moveAim, smallestCell } from '../board/geometry';
 import type { Fit } from '../board/geometry';
-import { rememberOrient } from '../board/orient';
+import { facing, rememberOrient } from '../board/orient';
 import { listOf, t } from '../i18n';
 import { aimCopy, seatStates } from '../play/summary';
 import { prefs } from '../prefs';
@@ -135,7 +135,8 @@ export function Play(p: {
 }) {
   const { view } = p;
   const round = view.round;
-  const waitKey = view.waiting?.key ?? null;
+  /** One wait of one seat: placing together, several seats of a device go through the same wait. */
+  const waitKey = view.waiting ? `${view.waiting.key}/${p.seat ?? ''}` : null;
 
   // The aim and the last refusal belong to one wait. When the turn moves on they are simply
   // no longer current: nobody is led to the cell the player before them chose.
@@ -180,7 +181,7 @@ export function Play(p: {
   /** One step in a screen direction; the first step puts the aim in the middle of the board. */
   const move = (dx: number, dy: number): void => {
     if (!canPlace) return;
-    setAimed((was) => ({ key: waitKey, cell: moveAim(grid, orient, was !== null && was.key === waitKey ? was.cell : null, dx, dy) }));
+    setAimed((was) => ({ key: waitKey, cell: moveAim(grid, orient, was !== null && was.key === waitKey ? was.cell : null, dx, dy, facing(prefs.value.flat)) }));
     setRefused(null);
     setLate(null);
   };
@@ -216,7 +217,8 @@ export function Play(p: {
       // Enter on a button presses that button. On a cell of the board, or on nothing, it places the peg.
       if (from?.closest('button, a') && !from.closest('.cell')) return;
       e.preventDefault();
-      place();
+      // A key still down from before, on a button that has gone since say, places nothing.
+      if (!e.repeat) place();
     }
   };
   // One listener for the life of the screen, set up before the first key can arrive; it always runs the newest handler.
@@ -291,6 +293,8 @@ export function Play(p: {
   const seats = seatStates(view);
   const stateOf = (player: Player): string => seats.find((seat) => seat.player.id === player.id)?.state ?? 'next';
 
+  /** One device for several players: place, then pass it on. */
+  const passOn = view.settings.place === 'together' ? 'play.sub.secret' : 'play.sub';
   /** In a room: what this device's own part is right now. */
   const part = p.watching
     ? 'play.sub.watch'
@@ -298,8 +302,10 @@ export function Play(p: {
       ? calling
         ? 'play.sub.soon'
         : canPlace
-          ? 'play.sub'
-          : 'play.sub.later'
+          ? passOn
+          : view.yours.every((id) => id === round.callerId || round.done.includes(id))
+            ? 'play.sub.placed'
+            : 'play.sub.later'
       : me === null
         ? 'play.sub.watch'
         : iCall
@@ -375,7 +381,7 @@ export function Play(p: {
               t('play.together', { n: round.placing ?? 1 })
             )}
           </div>
-          <span class="play__sub">{allDone ? hint : t(online ? part : 'play.sub')}</span>
+          <span class="play__sub">{allDone ? hint : t(online ? part : passOn)}</span>
         </div>
 
         {seconds !== null &&
@@ -387,7 +393,7 @@ export function Play(p: {
           ))}
 
         <div
-          class="order"
+          class={`order${guessers.length > 7 ? ' order--many' : ''}`}
           role="img"
           aria-label={`${t('play.order')}: ${guessers.map((player) => `${player.name} ${t(`play.order.${stateOf(player)}`)}`).join(', ')}`}
         >
@@ -471,7 +477,7 @@ export function Play(p: {
             </>
           )
         ) : assist ? (
-          <Assist grid={grid} palette={palette} orient={orient} aim={aim} onMove={move} />
+          <Assist grid={grid} palette={palette} orient={orient} flat={prefs.value.flat} aim={aim} onMove={move} />
         ) : (
           <>
             <span class={`play__swatch${aim === null ? ' play__swatch--none' : ''}`} style={aim === null ? undefined : `background:${cellColor(grid, aim, palette)}`} />
@@ -555,7 +561,7 @@ export function Play(p: {
               {view.players.length} / {MAX_PLAYERS}
             </span>
           </h2>
-          <ol class="tseats" role="list" aria-label={t('play.players')}>
+          <ol class={`tseats${seats.length > 6 ? ' tseats--many' : ''}`} role="list" aria-label={t('play.players')}>
             {seats.map(({ player, state }) => (
               <li class={`tseat tseat--${state}${player.id === p.seat ? ' tseat--me' : ''}${player.connected ? '' : ' tseat--off'}`} key={player.id}>
                 <span class="peg-tile">

@@ -53,6 +53,18 @@ function headPaths(art: string): { ink: string; leaf: string } {
   return hit;
 }
 
+/** A peg inside a drawing of its own, 8 x 14 units from the corner it is put at, with the pale outline of the board's pegs. */
+export function PegPaths({ shape }: { shape: Shape }) {
+  const head = headPaths(artOf({ shape }));
+  return (
+    <>
+      <path d={head.ink + STAND_INK} fill="var(--glint)" stroke="var(--glint)" stroke-width="1.2" />
+      <path d={head.ink + STAND_INK} fill="var(--ink)" />
+      <path d={head.leaf + STAND_LEAF} fill="var(--leaf)" />
+    </>
+  );
+}
+
 /**
  * A pixel peg, `u` screen pixels per unit. Pegs are ink with a leaf highlight;
  * on the colour board they get a pale outline so they read on every shade.

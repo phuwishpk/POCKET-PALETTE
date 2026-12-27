@@ -14,7 +14,7 @@ const safari = existsSync(webkit.executablePath()) ? { browserName: 'webkit' as 
 
 /**
  * How many tests run at once. Every test opens a browser page for each player in it, and a table of
- * eight is eight pages: on a machine that is also in use, more than a few at a time runs it out of
+ * ten is ten pages: on a machine that is also in use, more than a few at a time runs it out of
  * memory. `PW_WORKERS=7 npm run e2e` on a machine with memory to spare.
  */
 export const WORKERS = Number(process.env.PW_WORKERS) || 4;

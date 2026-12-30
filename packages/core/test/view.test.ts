@@ -79,7 +79,7 @@ test('final is true only at a reveal that ends the game', () => {
 });
 
 test('paused shows in the view', () => {
-  const v = viewFor(run(onlineGame(3), { type: 'disconnect', playerId: 'c' }), 'a');
+  const v = viewFor(run(onlineGame(2), { type: 'disconnect', playerId: 'b' }), 'a');
   expect(v.paused).toBe(true);
   expect(v.waiting).toBeNull();
 });

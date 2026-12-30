@@ -295,21 +295,21 @@ describe('coming and going', () => {
     expect(lastView(peers[1]).hostId).toBe('s2');
   });
 
-  test('fewer than three connected pauses the game and stops its clock', () => {
-    const { room, peers, tokens, clock } = atPlace1(3, { timer: 30 });
-    room.drop(peers[2]);
+  test('fewer than two connected pauses the game and stops its clock', () => {
+    const { room, peers, tokens, clock } = atPlace1(2, { timer: 30 });
+    room.drop(peers[1]);
     expect(lastView(peers[0]).paused).toBe(true);
     expect(timeLeft(peers[0])).toBeNull();
-    room.act(peers[1], 9, { type: 'placePeg', cell: 5 });
-    expect(peers[1].sent.at(-1)).toEqual({ t: 'error', code: 'paused', id: 9 });
+    room.act(peers[0], 9, { type: 'skip' });
+    expect(peers[0].sent.at(-1)).toEqual({ t: 'error', code: 'paused', id: 9 });
     clock.advance(600_000);
     expect(lastView(peers[0]).phase).toBe('place1'); // nothing runs out while the game is stopped
     expect(lastView(peers[0]).round!.done).toEqual([]);
-    room.resume(peer(), tokens[2]);
+    room.resume(peer(), tokens[1]);
     expect(lastView(peers[0]).paused).toBe(false);
     expect(timeLeft(peers[0])).toBe(30_000); // whoever is up gets the whole time again
     clock.advance(30_000);
-    expect(lastView(peers[0]).round!.done).toEqual(['s2']);
+    expect(lastView(peers[0]).phase).toBe('clue2'); // the only guesser ran out of time
   });
 
   test('a connection that was never part of the room, or has already gone, ends without a trace', () => {

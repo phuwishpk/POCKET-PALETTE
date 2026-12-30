@@ -9,7 +9,8 @@ export const NAME_MAX = 8;
 export const CLUE_MAX = 24;
 /** As many as there are peg shapes: every player at a table has a head of their own. */
 export const MAX_PLAYERS = 10;
-export const MIN_PLAYERS = 3;
+/** One to call and one to guess. */
+export const MIN_PLAYERS = 2;
 
 const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
@@ -127,7 +128,7 @@ export function nextCaller(s: GameState): string {
   return s.players[from % ids.length]!.id;
 }
 
-/** An online game stops while fewer than three active players are connected. */
+/** An online game stops while fewer than two active players are connected. */
 export const isPaused = (s: GameState): boolean =>
   s.mode === 'online' && inGame(s.phase) && s.players.filter((p) => p.connected && !p.pending).length < MIN_PLAYERS;
 

@@ -150,6 +150,8 @@ describe('playing through the hub', () => {
     const { hub, clock } = newHub();
     const { code, wires, tokens } = hubRoom(hub, 3);
     play(wires[0], { type: 'start' });
+    wires[1].session.end();
+    expect(lastView(wires[0]).paused).toBe(false); // two are enough
     wires[2].session.end();
     expect(player(wires[0], 's3')).toMatchObject({ connected: false, away: false });
     expect(lastView(wires[0]).paused).toBe(true);

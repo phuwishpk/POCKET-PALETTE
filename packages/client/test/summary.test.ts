@@ -141,7 +141,7 @@ test('what each player is doing: calling, placing now, done, or waiting', () => 
   s = play(placing({ place: 'together' }), peg('c', 9));
   expect(states(s)).toEqual(['MALI caller', 'TON now', 'FAH done', 'BOSS now']);
   // A game that waits for players keeps the turn where it was.
-  s = play(placing(), { type: 'disconnect', playerId: 'c' }, { type: 'disconnect', playerId: 'd' });
+  s = play(placing(), { type: 'disconnect', playerId: 'a' }, { type: 'disconnect', playerId: 'c' }, { type: 'disconnect', playerId: 'd' });
   expect(viewFor(s, null).paused).toBe(true);
   expect(states(s)).toEqual(['MALI caller', 'TON now', 'FAH next', 'BOSS next']);
   // No round, nothing to say.

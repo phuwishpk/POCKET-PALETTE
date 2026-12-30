@@ -57,7 +57,11 @@ test('setup: the goal, the number of players and their names', async ({ page }) 
   await expect(players.getByRole('status')).toHaveText('4');
   await players.getByRole('button', { name: /^ลด/ }).click();
   await expect(players.getByRole('status')).toHaveText('3');
+  await players.getByRole('button', { name: /^ลด/ }).click();
+  await expect(players.getByRole('status')).toHaveText('2');
   await expect(players.getByRole('button', { name: /^ลด/ })).toBeDisabled();
+  await expect(page.getByRole('textbox')).toHaveCount(2);
+  await players.getByRole('button', { name: /^เพิ่ม/ }).click();
   await expect(page.getByRole('textbox')).toHaveCount(3);
 
   const start = page.getByRole('button', { name: /START/ });
@@ -918,4 +922,27 @@ test('ten players on one device play the daily: the round is shown with everybod
   expect(rows.y >= board.y + board.height - 1 || rows.y + rows.height <= board.y + 1 || rows.x >= board.x + board.width - 1).toBe(true);
   await next.click();
   await expect(page.getByRole('button', { name: /READY/ })).toBeVisible();
+});
+
+test('two players on one device play to the winner', async ({ page }) => {
+  await setupGame(page, { goal: 10, players: 2 });
+  for (let round = 1; round <= 3; round++) {
+    const label = await pickFirstOption(page);
+    for (const peg of [1, 2]) {
+      await expect(page.getByTestId('turn')).toContainText(round % 2 ? 'TON' : 'MALI');
+      await placeAt(page, peg === 1 ? label : neighbour(label));
+      await expectSoundLayout(page, { fits: true });
+      await page.getByRole('button', { name: 'ไปต่อ' }).click();
+      if (peg === 1) await page.getByRole('button', { name: /เริ่มปักหมากตัวที่ 2/ }).click();
+    }
+    // The guesser: on target (5) and next to it (3). The caller: one for each of the two.
+    await expect(page.getByRole('heading', { name: 'REVEAL' })).toBeVisible();
+    await expect(page.getByText('+8')).toHaveCount(1);
+    await expect(page.getByText('+2')).toHaveCount(1);
+    await expectSoundLayout(page, { fits: true });
+    await page.getByRole('button', { name: round === 3 ? /FINISH/ : /NEXT ROUND/ }).click();
+  }
+  // Level on 10 after two rounds, the game goes on; the third leaves TON in front on 18.
+  await expect(page.getByTestId('winner')).toHaveText('TON');
+  await expectSoundLayout(page, { fits: true });
 });

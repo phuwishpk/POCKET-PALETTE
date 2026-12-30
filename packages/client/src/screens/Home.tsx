@@ -100,7 +100,7 @@ export function Home() {
           <div class="home__brand">
             <div class="chips">
               <Chip kind="solid">COLOR CART 01</Chip>
-              <Chip>3-10 PLAYERS</Chip>
+              <Chip>2-10 PLAYERS</Chip>
             </div>
             <h1 class="logo" aria-label="POCKET PALETTE">
               POCKET

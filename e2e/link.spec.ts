@@ -670,26 +670,25 @@ test('someone looking on sees the lobby without a player’s buttons, and can as
   await expect(seatOf(w, 'WIN')).toContainText('YOU');
 });
 
-test('the game starts with three connected players; who comes later may only watch', async ({ browser }) => {
+test('the game starts with two connected players; who comes later may only watch', async ({ browser }) => {
   const a = await host(browser, 'MALI');
   const code = await codeOf(a);
   const start = a.getByRole('button', { name: /START GAME/ });
   await expect(start).toBeDisabled();
-  await expect(a.getByText(/อย่างน้อย 3 คน/)).toBeVisible();
+  await expect(a.getByText(/อย่างน้อย 2 คน/)).toBeVisible();
   const b = await guest(browser, code, 'TON');
-  await expect(start).toBeDisabled();
+  await expect(start).toBeEnabled();
+  await expect(a.getByText(/อย่างน้อย 2 คน/)).toHaveCount(0);
   await expect(b.getByText(/รอ MALI กดเริ่มเกม/)).toBeVisible();
   await expect(a.getByText(/รอ MALI กดเริ่มเกม/)).toHaveCount(0);
-  const c = await guest(browser, code, 'FAH');
-  await expect(start).toBeEnabled();
-  await expect(a.getByText(/อย่างน้อย 3 คน/)).toHaveCount(0);
 
   // A seat whose player is away does not count.
-  await c.getByRole('link', { name: 'ย้อนกลับ' }).click();
-  await expect(seatOf(a, 'FAH')).toContainText('OFFLINE');
+  await b.getByRole('link', { name: 'ย้อนกลับ' }).click();
+  await expect(seatOf(a, 'TON')).toContainText('OFFLINE');
   await expect(start).toBeDisabled();
-  await c.goBack();
-  await expect(seatOf(c, 'FAH')).toContainText('YOU');
+  await b.goBack();
+  await expect(seatOf(b, 'TON')).toContainText('YOU');
+  const c = await guest(browser, code, 'FAH');
   await expect(start).toBeEnabled();
 
   await start.click();

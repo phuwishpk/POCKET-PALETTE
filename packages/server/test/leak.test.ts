@@ -170,7 +170,7 @@ function randomGame(seed: number, seen: Seen, steps = 400): Played {
   const moveOn = (): void => {
     const s = state();
     if (isPaused(s)) {
-      if (s.players.length < 3) sendAs(s.hostId, { type: 'endGame' });
+      if (s.players.length < 2) sendAs(s.hostId, { type: 'endGame' });
       else if (d.chance(0.7)) comeBack(d.pick(s.players.filter((p) => !p.connected)).id);
       else clock.advance(31_000);
       return;
@@ -178,7 +178,7 @@ function randomGame(seed: number, seen: Seen, steps = 400): Played {
     const round = s.round;
     switch (s.phase) {
       case 'lobby':
-        if (s.players.filter((p) => p.connected).length < 3 && s.players.length < 10) sitDown();
+        if (s.players.length < 10 && (s.players.filter((p) => p.connected).length < 2 || d.chance(0.3))) sitDown();
         else sendAs(s.hostId, { type: 'start' });
         break;
       case 'pick':
@@ -203,7 +203,7 @@ function randomGame(seed: number, seen: Seen, steps = 400): Played {
         break;
       }
       case 'reveal':
-        sendAs(s.hostId, { type: s.players.length < 3 ? 'endGame' : 'next' });
+        sendAs(s.hostId, { type: s.players.length < 2 ? 'endGame' : 'next' });
         break;
       case 'gameover':
         sendAs(s.hostId, { type: 'again' });
@@ -420,6 +420,7 @@ const MOMENTS: Record<string, () => Table> = {
   },
   'paused for lack of players': () => {
     const table = atPlace1(3);
+    table.room.drop(table.peers[1]);
     table.room.drop(table.peers[2]);
     return table;
   },

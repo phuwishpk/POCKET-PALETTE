@@ -13,15 +13,26 @@ test('a local game is created seated and waiting in the lobby', () => {
   expect(s.players.every((p) => p.score === 0 && p.connected && !p.away)).toBe(true);
 });
 
-test('start needs three players and deals three distinct target options', () => {
-  const two = createGame({ mode: 'local', seed: 1, players: [{ name: 'A' }, { name: 'B' }] });
-  expect(err(two, { type: 'start', by: 'p1' })).toBe('need-players');
+test('start needs two players and deals three distinct target options', () => {
+  const one = createGame({ mode: 'local', seed: 1, players: [{ name: 'A' }] });
+  expect(err(one, { type: 'start', by: 'p1' })).toBe('need-players');
   const s = localGame(3);
   expect(s.phase).toBe('pick');
   expect(s.round).toMatchObject({ n: 1, callerId: 'p1', target: null, clues: [], pegs: [], void: false, gains: null });
   expect(new Set(s.round!.options).size).toBe(3);
   expect(s.round!.options.every((cell) => isCell(g, cell))).toBe(true);
   expect(err(s, { type: 'start', by: 'p1' })).toBe('bad-phase');
+});
+
+test('two players: they call in turn, one guesses, and both can score', () => {
+  let s = toPlace1(localGame(2, { clues: 1 }));
+  expect(guessOrder(s)).toEqual(['p2']);
+  s = run(s, place('p2', s.round!.target!), { type: 'next', by: 'p1' });
+  expect(s.phase).toBe('reveal');
+  expect(s.round!.gains).toEqual({ p1: 1, p2: 5 });
+  s = run(s, { type: 'next', by: 'p1' });
+  expect(s.round).toMatchObject({ n: 2, callerId: 'p2' });
+  expect(guessOrder(s)).toEqual(['p1']);
 });
 
 test('full local round, turn by turn', () => {

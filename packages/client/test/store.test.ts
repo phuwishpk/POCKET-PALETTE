@@ -69,7 +69,7 @@ test('broken or foreign saves are ignored', () => {
     { ...good, round: { ...good.round, callerId: 'nobody' } },
     { ...good, round: { ...good.round, options: 'abc' } },
     { ...good, round: { ...good.round, pegs: [{ playerId: 'p2', n: 1, cell: 99999 }] } },
-    { ...good, players: good.players.slice(0, 2) },
+    { ...good, players: good.players.slice(0, 1) },
     { ...good, players: good.players.map((p) => ({ ...p, shape: 'blob' })) },
     { ...good, players: good.players.map((p) => ({ ...p, id: 'same' })) },
     { ...good, players: good.players.map((p) => ({ ...p, score: 'lots' })) },

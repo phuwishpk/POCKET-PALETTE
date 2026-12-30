@@ -391,8 +391,8 @@ test('closing the tab mid-turn and coming back lands on the same turn', async ({
 
   const pocket = b.context();
   await b.close();
-  // Two players are left connected: the game waits (see the next test), and the turn is still TON's.
-  await expect(pausedSheet(a)).toBeVisible();
+  // Two players are left connected, which is enough: the game does not stop, and the turn is still TON's.
+  await expect(pausedSheet(a)).toHaveCount(0);
   const again = await pocket.newPage();
   await again.goto(address);
   await expect(turn(again)).toContainText('TON');
@@ -415,50 +415,57 @@ test('closing the tab mid-turn and coming back lands on the same turn', async ({
   await expect(again.getByTestId('clue-2')).toHaveText('น้ำ ใส');
 });
 
-test('when a third player leaves the game waits, and goes on when someone returns', async ({ browser }) => {
-  const [a, b, c] = (await startedRoom(browser, 3, NO_CLOCK)) as [Page, Page, Page];
-  const address = c.url();
+test('two players in a room: the game waits when one drops out, and goes on when they return', async ({ browser }) => {
+  const [a, b] = (await startedRoom(browser, 2, NO_CLOCK)) as [Page, Page];
+  const address = a.url();
   await pick(a);
   await clue(a, 1, 'ทะเล');
   await expect(placeButton(b)).toBeVisible();
 
-  const pocket = c.context();
-  await c.close();
-  for (const page of [a, b]) {
-    const sheet = pausedSheet(page);
-    await expect(sheet).toBeVisible();
-    await expect(sheet).toContainText('รอผู้เล่นกลับมา ต้องมีอย่างน้อย 3 คน');
-    await expect(sheet).toContainText('FAH');
-    await expect(sheet).not.toContainText('TON');
-    await expectSoundLayout(page, { fits: true });
-  }
-  // Nothing moves meanwhile: TON cannot place.
-  await expect(placeButton(b)).toHaveCount(0);
-  // Only the host can end a game that waits.
-  await expect(pausedSheet(a).getByRole('button', { name: /END GAME/ })).toBeVisible();
-  await expect(pausedSheet(b).getByRole('button', { name: /END GAME/ })).toHaveCount(0);
+  const guestPocket = b.context();
+  await b.close();
+  const sheet = pausedSheet(a);
+  await expect(sheet).toContainText('รอผู้เล่นกลับมา ต้องมีอย่างน้อย 2 คน');
+  await expect(sheet).toContainText('TON');
+  await expectSoundLayout(a, { fits: true });
+  await expect(sheet.getByRole('button', { name: /END GAME/ })).toBeVisible();
   // The sheet is not to be put aside, however often that is tried.
   for (let press = 0; press < 3; press++) await a.keyboard.press('Escape');
-  await expect(pausedSheet(a)).toBeVisible();
-  await expect(pausedSheet(a).getByRole('button', { name: /END GAME/ })).toBeVisible();
+  await expect(sheet).toBeVisible();
 
-  const back = await pocket.newPage();
-  await back.goto(address);
-  for (const page of [a, b, back]) {
+  const guest = await guestPocket.newPage();
+  await guest.goto(address);
+  for (const page of [a, guest]) {
     await expect(pausedSheet(page)).toHaveCount(0);
     await expect(turn(page)).toContainText('TON');
   }
-  await placeAt(b, 'C11');
-  await expect(turn(back)).toContainText('FAH');
+
+  // Only the host can end a game that waits; and nothing moves meanwhile: TON cannot place.
+  const hostPocket = a.context();
+  await a.close();
+  await expect(pausedSheet(guest)).toContainText('MALI');
+  await expect(pausedSheet(guest).getByRole('button', { name: /END GAME/ })).toHaveCount(0);
+  await expect(placeButton(guest)).toHaveCount(0);
+  await expectSoundLayout(guest, { fits: true });
+  const back = await hostPocket.newPage();
+  await back.goto(address);
+  await expect(pausedSheet(guest)).toHaveCount(0);
+
+  // The round is played out, and then it is TON's to call.
+  await placeAt(guest, 'C11');
+  await clue(back, 2, 'น้ำ ใส');
+  await placeAt(guest, 'C12');
+  await back.getByRole('button', { name: /NEXT ROUND/ }).click();
+  await expect(guest.getByRole('heading', { name: 'CALLER' })).toBeVisible();
 
   // The host ends a game that cannot go on.
-  await b.close();
-  const sheet = pausedSheet(a);
-  await sheet.getByRole('button', { name: /END GAME/ }).click();
+  await guest.close();
+  const last = pausedSheet(back);
+  await last.getByRole('button', { name: /END GAME/ }).click();
   await expect(over(back)).toHaveCount(0); // one press is only the question
-  await sheet.getByRole('button', { name: /แตะซ้ำเพื่อจบเกม/ }).click();
-  for (const page of [a, back]) await expect(over(page)).toBeVisible();
-  await expect(pausedSheet(a)).toHaveCount(0);
+  await last.getByRole('button', { name: /แตะซ้ำเพื่อจบเกม/ }).click();
+  await expect(over(back)).toBeVisible();
+  await expect(pausedSheet(back)).toHaveCount(0);
 });
 
 test('the host can skip the player being waited for, remove a player, and end the game', async ({ browser }) => {
@@ -662,34 +669,33 @@ test('the menu marks a player whose line is down, on every screen', async ({ bro
   await expect(pausedSheet(a)).toHaveCount(0);
 });
 
-test('a game left with two players cannot go on: its host ends it, and a new one can begin', async ({ browser }) => {
-  const [a, b, c] = (await startedRoom(browser, 3, NO_CLOCK)) as [Page, Page, Page];
+test('a game left with one player cannot go on: its host ends it, and a new one can begin', async ({ browser }) => {
+  const [a, c] = (await startedRoom(browser, 2, NO_CLOCK)) as [Page, Page];
   await pick(a);
   await clue(a, 1, 'ทะเล');
 
-  // FAH gives the seat up for good. Nobody may sit down in a game under way: no return would be enough.
+  // TON gives the seat up for good. Nobody may sit down in a game under way: no return would be enough.
   const menu = await openMenu(c);
   await menu.getByRole('button', { name: /LEAVE/ }).click();
   await expect(turn(c)).toBeVisible(); // one press is only the question
   await menu.getByRole('button', { name: /แตะซ้ำเพื่อออก/ }).click();
   await expect(c).toHaveURL(at('/link'));
-  for (const page of [a, b]) {
+  for (const page of [a]) {
     const sheet = pausedSheet(page);
-    await expect(sheet).toContainText('เหลือผู้เล่น 2 คน เกมนี้เล่นต่อไม่ได้แล้ว');
+    await expect(sheet).toContainText('เหลือผู้เล่น 1 คน เกมนี้เล่นต่อไม่ได้แล้ว');
     await expect(sheet).not.toContainText('รอผู้เล่นกลับมา');
     await expect(sheet).not.toContainText('สัญญาณหลุด');
     await expectSoundLayout(page, { fits: true });
   }
-  await expect(pausedSheet(b)).toContainText('รอ MALI จบเกม');
   await expect(pausedSheet(a)).not.toContainText('รอ MALI');
 
   const sheet = pausedSheet(a);
   await sheet.getByRole('button', { name: /END GAME/ }).click();
   await sheet.getByRole('button', { name: /แตะซ้ำเพื่อจบเกม/ }).click();
-  for (const page of [a, b]) await expect(over(page)).toBeVisible();
-  // The table is open again: back in the lobby FAH may sit down like anybody else.
+  await expect(over(a)).toBeVisible();
+  // The table is open again: back in the lobby TON may sit down like anybody else.
   await a.getByRole('button', { name: /PLAY AGAIN/ }).click();
-  for (const page of [a, b]) await expect(seats(page)).toHaveText(['MALI', 'TON']);
+  await expect(seats(a)).toHaveText(['MALI']);
   await expect(a.getByRole('button', { name: /START GAME/ })).toBeDisabled();
 });
 
@@ -743,8 +749,8 @@ test('in a game, a press made while the line is down is not kept for later', asy
   const menu = await openMenu(b);
   await expect(menu.getByRole('button', { name: /LEAVE/ })).toBeDisabled();
   await menu.getByRole('button', { name: /BACK/ }).click();
-  // The others are told whose line it is that is down. The turn is still TON's.
-  await expect(pausedSheet(c)).toContainText('TON');
+  // Two others are still connected: the game does not stop. The turn is still TON's.
+  await expect(pausedSheet(c)).toHaveCount(0);
   await expect(placedPegs(c)).toHaveCount(0);
   await up(b, guestLine);
   await expect(pausedSheet(c)).toHaveCount(0);

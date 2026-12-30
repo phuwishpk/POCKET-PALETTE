@@ -1,10 +1,11 @@
+import { MIN_PLAYERS } from '@pocket-palette/core';
 import type { View } from '@pocket-palette/core';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { listOf, t } from '../i18n';
 import { Btn, Twice } from '../ui/controls';
 
 /**
- * Laid over the table while a game in a room waits: with fewer than three players connected nothing
+ * Laid over the table while a game in a room waits: with fewer than two players connected nothing
  * can be played. It is not to be put aside. It goes when the game goes on, is ended, or is left.
  * `onEnd` is the host's: only the host can end a game that waits.
  */
@@ -25,7 +26,7 @@ export function Paused(p: { view: View; onEnd?: () => void; onLeave: () => void;
   const { view } = p;
   const gone = view.players.filter((player) => !player.connected);
   /** So few are left at the table that no return would be enough: nobody may sit down in a game under way. */
-  const few = view.players.length < 3;
+  const few = view.players.length < MIN_PLAYERS;
   const host = view.players.find((player) => player.id === view.hostId) ?? null;
 
   return (

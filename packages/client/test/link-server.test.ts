@@ -109,14 +109,14 @@ test('the link and the server itself: getting in, a refusal, a cut line, a resta
   expect(link.value).toMatchObject({ phase: 'on', you: 's1', watching: false, deadline: null });
   expect(seatFor(room)).toMatchObject({ you: 's1' });
 
-  // Someone else sits down with the code, and shows up here.
-  const ton = await device(port, { t: 'join', v: PROTOCOL, room, name: 'TON' });
-  await until(() => expect(names()).toEqual(['MALI', 'TON']));
-
-  // A refusal names the press it answers: two players cannot start a game.
+  // A refusal names the press it answers: nobody can start a game alone.
   const id = act({ type: 'start' });
   await until(() => expect(link.value.refusal).toEqual({ id, code: 'need-players' }));
   expect(link.value.phase).toBe('on');
+
+  // Someone else sits down with the code, and shows up here.
+  const ton = await device(port, { t: 'join', v: PROTOCOL, room, name: 'TON' });
+  await until(() => expect(names()).toEqual(['MALI', 'TON']));
 
   // The line is cut under the page, which comes back to its seat by itself.
   lines.at(-1)!.close();

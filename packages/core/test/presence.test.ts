@@ -12,7 +12,6 @@ test('joining', () => {
   expect(err(s, { type: 'join', playerId: 'a', name: 'AGAIN' })).toBe('already-joined');
   expect(err(s, { type: 'join', playerId: 'c', name: 'mali' })).toBe('name-taken');
   expect(err(s, { type: 'join', playerId: 'c', name: ' ' })).toBe('name-invalid');
-  expect(err(s, { type: 'start', by: 'a' })).toBe('need-players');
   expect(err(s, { type: 'pickShape', playerId: 'b', shape: 'gem' })).toBe('shape-taken');
   expect(err(s, { type: 'pickShape', playerId: 'b', shape: 'star' as never })).toBe('shape-taken');
   expect(run(s, { type: 'pickShape', playerId: 'b', shape: 'ring' }).players[1].shape).toBe('ring');
@@ -32,16 +31,18 @@ test('room holds 10', () => {
   expect(err(s, { type: 'join', playerId: 'z', name: 'ZED' })).toBe('room-full');
 });
 
-test('starting needs three connected players and the host', () => {
+test('starting needs two connected players and the host', () => {
   let s = createGame({ mode: 'online', seed: 1 });
-  for (const [i, name] of NAMES.slice(0, 3).entries()) s = run(s, { type: 'join', playerId: 'abc'[i], name });
+  for (const [i, name] of NAMES.slice(0, 2).entries()) s = run(s, { type: 'join', playerId: 'ab'[i], name });
   expect(err(s, { type: 'start', by: 'b' })).toBe('not-host');
-  expect(err(run(s, { type: 'disconnect', playerId: 'c' }), { type: 'start', by: 'a' })).toBe('need-players');
+  expect(err(run(s, { type: 'disconnect', playerId: 'b' }), { type: 'start', by: 'a' })).toBe('need-players');
   expect(run(s, { type: 'start', by: 'a' }).phase).toBe('pick');
 });
 
-test('fewer than 3 connected pauses the game', () => {
+test('fewer than 2 connected pauses the game', () => {
   let s = run(onlineGame(3), { type: 'disconnect', playerId: 'c' });
+  expect(isPaused(s)).toBe(false); // two are enough
+  s = run(s, { type: 'disconnect', playerId: 'b' });
   expect(s.players[2]).toMatchObject({ connected: false, away: false });
   expect(isPaused(s)).toBe(true);
   expect(waiting(s)).toBeNull();
@@ -57,10 +58,10 @@ test('fewer than 3 connected pauses the game', () => {
 
 test('a paused game does not play on for away players until it resumes', () => {
   let s = onlineToPlace1(onlineGame(3));
-  s = run(s, { type: 'disconnect', playerId: 'b' }, { type: 'away', playerId: 'b' });
+  s = run(s, { type: 'disconnect', playerId: 'c' }, { type: 'disconnect', playerId: 'b' }, { type: 'away', playerId: 'b' });
   expect(isPaused(s)).toBe(true);
   expect(s.round!.done).toEqual([]);
-  expect(err(s, { type: 'away', playerId: 'c' })).toBe('stale'); // c never disconnected
+  expect(err(s, { type: 'away', playerId: 'a' })).toBe('stale'); // a never disconnected
   s = run(s, { type: 'connect', playerId: 'b' });
   expect(turnOf(s)).toBe('b'); // back in time: keeps the turn
 });

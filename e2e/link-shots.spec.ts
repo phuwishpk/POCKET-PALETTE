@@ -230,14 +230,22 @@ test('shot: a watcher, a round called off, and a game that waits', async ({ brow
   await expect(c.getByText('รอบนี้ยกเลิก ไม่มีใครได้แต้ม')).toBeVisible();
   await shot(c, info, 'reveal-off');
 
-  // FAH calls. BOSS's line goes down: with two players connected the game waits.
+  // FAH calls. The lines of all but one player go down: the game waits.
   await a.getByRole('button', { name: /NEXT ROUND/ }).click();
   await expect(heading(c, 'CALLER')).toBeVisible();
   await d.close();
-  for (const page of [a, c, w]) await expect(pausedSheet(page)).toBeVisible();
+  const address = c.url();
+  const pocket = c.context();
+  await c.close();
+  for (const page of [a, w]) await expect(pausedSheet(page)).toBeVisible();
   await shot(a, info, 'paused-host');
-  await shot(c, info, 'paused-guest', FORM);
   await shot(w, info, 'paused-watch');
+  const back = await pocket.newPage();
+  await back.goto(address);
+  await expect(pausedSheet(a)).toHaveCount(0);
+  await a.close();
+  await expect(pausedSheet(back)).toBeVisible();
+  await shot(back, info, 'paused-guest', FORM);
 });
 
 test('shot: the way into a room, a player who is removed, and the first screen with a room to go back to', async ({ browser }, info) => {
